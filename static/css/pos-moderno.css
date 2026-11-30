@@ -1815,109 +1815,83 @@ body {
     position: sticky !important;
     box-shadow: 0 -2px 15px rgba(0,0,0,0.1) !important;
 }
-/* FORZAR SCROLL EN CARRITO MÓVIL */
-#carritoOffcanvas .offcanvas-body {
-    overflow: hidden !important;
+
+
+/* ===== CARRITO OFFCANVAS MÓVIL (FIX DEFINITIVO) ===== */
+#carritoOffcanvas {
     display: flex !important;
     flex-direction: column !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
 }
 
+#carritoOffcanvas .offcanvas-header {
+    flex-shrink: 0 !important;
+}
+
+#carritoOffcanvas .offcanvas-body {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+}
+
+/* El scroll va en el contenedor de los items */
 #carritoOffcanvas .carrito-contenido {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
-    flex: 1 !important;
-    max-height: calc(100vh - 200px) !important;
+    padding-bottom: 0 !important;
+    /* Forzar que el scroll esté aquí */
+    overscroll-behavior: contain !important;
 }
 
-
-
-/* MEJORAS PARA FOOTER MÓVIL - CORRECCIÓN BOTÓN RECORTADO */
-.carrito-footer {
+/* Asegurar que el footer no se encoja ni se desplace */
+#carritoOffcanvas .carrito-footer {
     flex-shrink: 0 !important;
-    padding: 1rem !important;
-    position: sticky !important;
+    position: relative !important;
+    bottom: auto !important;
+    z-index: 10 !important;
+    background: #fff !important;
+    padding: 0.75rem 1rem !important;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
     box-shadow: 0 -2px 15px rgba(0,0,0,0.1) !important;
 }
 
-
-
-
-
-/* Asegurar que el contenido tenga espacio para el footer */
-
-/* Corrección para iOS Safari */
-@supports (-webkit-touch-callout: none) {
-
-}
-
-
-@supports (-webkit-touch-callout: none) {
-    .carrito-footer {
-        padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
-    }
-
-    .carrito-footer .btn {
-        min-height: 58px !important;
-    }
-}
-
-
-
-
-/* ===== ESTILOS ESPECÍFICOS PARA CARRITO MÓVIL ===== */
-/* #carritoOffcanvas tiene clase d-md-none (oculto en escritorio) */
-/* Los selectores son específicos para el offcanvas móvil */ */
-
-/*  (#carritoOffcanvas) */ */
-/* El carrito móvil está OCULTO en escritorio por d-md-none */
-
-/* ===== TAMAÑO OPTIMIZADO BOTÓN MÓVIL ===== */
-/* Botón más compacto pero completamente visible */
 #carritoOffcanvas .carrito-footer {
+    flex-shrink: 0 !important;
     position: sticky !important;
-/* } */
+    bottom: 0 !important;
+    z-index: 10 !important;
+    background: #fff !important;
+    padding: 0.75rem 1rem !important;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+    box-shadow: 0 -2px 15px rgba(0,0,0,0.1) !important;
+}
 
 #carritoOffcanvas .carrito-footer .btn {
     width: 100% !important;
-    height: auto !important;
-    min-height: 48px !important;  /* Más compacto */
-    padding: 0.6rem 1rem !important;  /* Menos padding */
-    font-size: 1rem !important;  /* Tamaño de fuente normal */
+    min-height: 48px !important;
+    padding: 0.6rem 1rem !important;
+    font-size: 1rem !important;
     font-weight: 600 !important;
     border-radius: 8px !important;
-    background: #28a745 !important;  /* Color sólido en lugar de gradiente */
-    border: 1px solid #28a745 !important;
-    box-shadow: 0 2px 6px rgba(40, 167, 69, 0.3) !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
 }
 
-/* Asegurar que el contenido tenga espacio adecuado */
-#carritoOffcanvas .offcanvas-body {
-    padding-bottom: 100px !important;  /* Menos espacio reservado */
-    display: flex !important;
-    flex-direction: column !important;
-}
-
-#carritoOffcanvas .carrito-contenido {
-    flex: 1 !important;
-    overflow-y: auto !important;
-}
-
-/* Corrección para dispositivos pequeños */
 @media (max-width: 375px) {
     #carritoOffcanvas .carrito-footer .btn {
         min-height: 44px !important;
         padding: 0.5rem 0.8rem !important;
         font-size: 0.95rem !important;
     }
-
-    #carritoOffcanvas .offcanvas-body {
-        padding-bottom: 90px !important;
-    }
 }
 
 /* Estos estilos SOLO aplican al carrito móvil (#carritoOffcanvas) */
 
-}

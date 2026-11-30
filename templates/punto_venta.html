@@ -9,6 +9,108 @@
     <link href="{{ url_for('static', filename='css/pos-moderno.css') }}" rel="stylesheet">
     {% include '_csrf_head.html' %}
     <link href="{{ url_for('static', filename='css/responsive.css') }}" rel="stylesheet">
+
+    <style>
+        /* Asegurar que el navbar sea el punto de referencia */
+        nav.navbar {
+            position: relative;
+        }
+
+        /* ===== MENÚ HAMBURGUESA (MÓVIL) ===== */
+        .menu-movil {
+            flex-direction: column;
+            width: 100%;
+            padding: 15px;
+            gap: 8px;
+            background-color: #0d6efd;
+            border-radius: 8px;
+            margin-top: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            z-index: 1050;
+        }
+        /* Ocultar por defecto usando d-none (Bootstrap) */
+        .menu-movil.d-none {
+            display: none !important;
+        }
+        
+        .menu-movil .btn {
+            width: 100%;
+            margin-bottom: 8px;
+            text-align: left;
+            justify-content: flex-start;
+            border: none;
+            background: rgba(255,255,255,0.1);
+            padding: 10px 15px;
+            border-radius: 6px;
+            color: white;
+        }
+        .menu-movil .btn:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        .menu-movil .btn i {
+            margin-right: 10px;
+            width: 20px;
+            text-align: center;
+        }
+        .menu-movil .navbar-text {
+            width: 100%;
+            text-align: center;
+            margin: 10px 0;
+            color: rgba(255,255,255,0.8);
+        }
+        .menu-movil .dashboard-rapido {
+            width: 100%;
+            text-align: center;
+            margin: 10px 0;
+            color: white;
+        }
+
+        /* En escritorio, el menú se muestra en fila (como siempre) */
+        @media (min-width: 768px) {
+            .menu-movil {
+                display: flex !important;
+                flex-direction: row;
+                align-items: center;
+                width: auto;
+                padding: 0;
+                gap: 0;
+                position: static;
+                box-shadow: none;
+                background: transparent;
+                margin-top: 0;
+            }
+            /* Restaurar el aspecto de los botones en escritorio */
+            .menu-movil .btn {
+                width: auto;
+                margin-bottom: 0;
+                background: transparent;
+                border: 1px solid rgba(255,255,255,0.5);
+                padding: 0.25rem 0.5rem;
+                color: white;
+            }
+            .menu-movil .btn:hover {
+                background: rgba(255,255,255,0.1);
+            }
+            .menu-movil .btn i {
+                margin-right: 5px;
+                width: auto;
+            }
+            .menu-movil .navbar-text {
+                width: auto;
+                text-align: right;
+                margin: 0 10px;
+            }
+            .menu-movil .dashboard-rapido {
+                width: auto;
+                text-align: left;
+                margin: 0 10px;
+            }
+        }
+    </style>
 </head>
 <body>
 
@@ -19,11 +121,13 @@
                 <i class="fas fa-bread-slice me-2"></i>
                 <strong class="d-none d-md-inline">Panadería POS</strong>
             </a>
-            <div class="d-flex align-items-center">
+
+            <!-- Contenedor de botones (colapsable en móvil, visible en escritorio) -->
+            <div id="menuBotonesMovil" class="menu-movil align-items-center w-100 d-none">
                 <a class="btn btn-outline-light btn-sm me-2" href="{{ url_for('dashboard') }}" title="Volver a Inicio">
-                    <i class="fas fa-home"></i> <span class="d-none d-md-inline">Inicio</span>
+                    <i class="fas fa-home"></i> <span>Inicio</span>
                 </a>
-                
+
                 <!-- Dashboard en Tiempo Real -->
                 <div class="dashboard-rapido me-4">
                     <span class="badge bg-info">
@@ -37,21 +141,26 @@
                     <i class="fas fa-user me-1"></i>
                     {{ session.username }}
                 </div>
-                
+
                 <!-- 🆕 BOTÓN DE HISTORIAL DE VENTAS / ANULAR -->
                 <a class="btn btn-outline-warning btn-sm me-2" href="{{ url_for('ventas_del_dia') }}" target="_blank" title="Ventas del día y anulaciones">
-                    <i class="fas fa-history"></i> <span class="d-none d-md-inline">Ventas de Hoy</span>
+                    <i class="fas fa-history"></i> <span>Ventas de Hoy</span>
                 </a>
 
                 <!-- 🆕 BOTÓN DE BAJA DE INVENTARIO (Feature 30 Oct 2026) -->
                 <a class="btn btn-outline-danger btn-sm me-2" href="{{ url_for('baja_inventario') }}" target="_blank" title="Registrar baja de inventario (vencimiento o rotura)">
-                    <i class="fas fa-box-open"></i> <span class="d-none d-md-inline">Baja de Inventario</span>
+                    <i class="fas fa-box-open"></i> <span>Baja de Inventario</span>
                 </a>
 
                 <a class="btn btn-outline-light btn-sm" href="/logout">
                     <i class="fas fa-sign-out-alt"></i>
                 </a>
             </div>
+
+            <!-- Botón hamburguesa (solo móvil, movido a la derecha) -->
+            <button class="btn btn-outline-light btn-sm d-md-none ms-auto" type="button" onclick="toggleMenuMovil()" id="btnHamburguesa">
+                <i class="fas fa-bars"></i>
+            </button>
         </div>
     </nav>
 
@@ -97,8 +206,8 @@
                         <!-- Barra de Búsqueda Mejorada -->
                         <div class="search-header sticky-top bg-white p-3 border-bottom">
                             <div class="row g-2 search-controls">
-                                <!-- Campo para Código de Barras -->
-                                <div class="col-md-3 col-sm-12">
+                                <!-- Campo para Código de Barras (solo escritorio) -->
+                                <div class="col-md-3 col-sm-12 d-none d-md-block">
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text bg-warning text-dark" title="Escanea o escribe el código de barras">
                                             <i class="fas fa-barcode"></i>
@@ -379,6 +488,55 @@
         </div>
     </div>      
 
+
+    <!-- ============================================= -->
+    <!-- MODAL DE CONFIRMACIÓN DE VENTA (RESTAURADO)   -->
+    <!-- ============================================= -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-check-circle me-2"></i>
+                        <span id="modalTitulo">Venta Exitosa</span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <i class="fas fa-receipt fa-3x text-success mb-3"></i>
+                    <h5 id="modalMessage">Venta procesada correctamente</h5>
+                    <p class="mb-1"><strong>Total: </strong><span id="modalTotal" class="text-success">$0</span></p>
+                    <p class="mb-1"><strong>Documento: </strong><span id="modalDocumento">N/A</span></p>
+                    <p class="mb-1"><strong>Número: </strong><span id="modalNumero">N/A</span></p>
+                    <p class="mb-0"><strong>Método: </strong><span id="modalMetodo">Efectivo</span></p>
+                    
+                    <!-- INFORMACIÓN ADICIONAL PARA POS -->
+                    <div id="posInfo" class="mt-3 p-2 bg-light rounded" style="display: none;">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle"></i>
+                            Documento equivalente POS - No válido como factura electrónica
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i> Cerrar
+                    </button>
+                    <button onclick="imprimirFactura()" class="btn btn-success">
+                        <i class="fas fa-print me-1"></i>
+                        <span id="btnImprimirTexto">Imprimir Recibo</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-info" onclick="exportarXML()" id="btnExportarXML" style="display: none;">
+                        <i class="fas fa-file-export me-1"></i> Exportar XML
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTENEDOR DE NOTIFICACIONES TOAST (RESTAURADO) -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer" style="z-index: 1055;"></div>
+
     <!-- 🆕 SCRIPT PARA REINICIO AUTOMÁTICO -->
     <script>
 
@@ -387,12 +545,15 @@
     console.log("🏪 Tenant ID para carrito:", tenant_id);
 
         // Configurar reinicio automático al cerrar modal de confirmación
-        document.getElementById('confirmModal').addEventListener('hidden.bs.modal', function () {
-            console.log('🔄 Modal cerrado - Reiniciando sistema...');
-            if (typeof reiniciarSistemaParaNuevaVenta === 'function') {
-                reiniciarSistemaParaNuevaVenta();
-            }
-        });
+        const confirmModalElement = document.getElementById('confirmModal');
+        if (confirmModalElement) {
+            confirmModalElement.addEventListener('hidden.bs.modal', function () {
+                console.log('🔄 Modal cerrado - Reiniciando sistema...');
+                if (typeof reiniciarSistemaParaNuevaVenta === 'function') {
+                    reiniciarSistemaParaNuevaVenta();
+                }
+            });
+        }
     </script>
 
     <!-- Botón Flotante de Reportes -->
@@ -458,15 +619,43 @@ function abrirReporteConSeguridad(url) {
 
 // 🆕 FUNCIÓN DE NOTIFICACIÓN (si no existe)
 function mostrarNotificacion(mensaje, tipo = 'info') {
-    // Usar la función existente o crear una básica
-    if (typeof mostrarNotificacionOriginal === 'function') {
-        mostrarNotificacionOriginal(mensaje, tipo);
-    } else if (typeof mostrarNotificacion === 'function' && mostrarNotificacion !== arguments.callee) {
-        mostrarNotificacion(mensaje, tipo);
-    } else {
-        // Fallback básico
-        alert(mensaje);
+    let container = document.getElementById('toastContainer');
+    // Si no existe, lo creamos sobre la marcha
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toastContainer';
+        container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+        container.style.zIndex = '1055';
+        document.body.appendChild(container);
     }
+
+    const colores = {
+        'success': 'bg-success text-white',
+        'error': 'bg-danger text-white',
+        'warning': 'bg-warning text-dark',
+        'info': 'bg-info text-dark'
+    };
+
+    const toastId = 'toast_' + Date.now();
+    const colorClass = colores[tipo] || colores['info'];
+
+    const toastHTML = `
+        <div id="${toastId}" class="toast align-items-center ${colorClass} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body">
+                    ${mensaje}
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    `;
+
+    container.insertAdjacentHTML('beforeend', toastHTML);
+    const toastElement = document.getElementById(toastId);
+    const toast = new bootstrap.Toast(toastElement, { delay: 4000 });
+    toast.show();
+
+    toastElement.addEventListener('hidden.bs.toast', () => toastElement.remove());
 }
 </script>
 
@@ -744,30 +933,39 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
         }
 
         function configurarEventosCliente() {
-            document.querySelectorAll('input[name="tipo_persona"]').forEach(radio => {
-                radio.addEventListener('change', function() {
-                    const tipoDocSelect = document.getElementById('tipo_documento');
-                    if (this.value === 'J') {
-                        tipoDocSelect.innerHTML = `
-                            <option value="31" selected>NIT</option>
-                            <option value="41">Pasaporte</option>
-                        `;
-                        document.getElementById('documentoHelp').textContent = 'Para NIT: agregar dígito de verificación';
-                    } else {
-                        tipoDocSelect.innerHTML = `
-                            <option value="13">Cédula de Ciudadanía</option>
-                            <option value="22">Cédula de Extranjería</option>
-                            <option value="41">Pasaporte</option>
-                            <option value="11">Registro Civil</option>
-                        `;
-                        document.getElementById('documentoHelp').textContent = 'Número completo del documento';
-                    }
+            const radiosTipoPersona = document.querySelectorAll('input[name="tipo_persona"]');
+            if (radiosTipoPersona.length > 0) {
+                radiosTipoPersona.forEach(radio => {
+                    radio.addEventListener('change', function() {
+                        const tipoDocSelect = document.getElementById('tipo_documento');
+                        if (!tipoDocSelect) return;
+                        if (this.value === 'J') {
+                            tipoDocSelect.innerHTML = `
+                                <option value="31" selected>NIT</option>
+                                <option value="41">Pasaporte</option>
+                            `;
+                            const help = document.getElementById('documentoHelp');
+                            if (help) help.textContent = 'Para NIT: agregar dígito de verificación';
+                        } else {
+                            tipoDocSelect.innerHTML = `
+                                <option value="13">Cédula de Ciudadanía</option>
+                                <option value="22">Cédula de Extranjería</option>
+                                <option value="41">Pasaporte</option>
+                                <option value="11">Registro Civil</option>
+                            `;
+                            const help = document.getElementById('documentoHelp');
+                            if (help) help.textContent = 'Número completo del documento';
+                        }
+                    });
                 });
-            });
+            }
             
-            document.getElementById('documento').addEventListener('input', function(e) {
-                validarDocumento(this.value);
-            });
+            const documentoInput = document.getElementById('documento');
+            if (documentoInput) {
+                documentoInput.addEventListener('input', function(e) {
+                    validarDocumento(this.value);
+                });
+            }
         }
 
         function validarDocumento(documento) {
@@ -879,29 +1077,41 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
 
         // FUNCIÓN DE CONFIGURACIÓN DE MODAL
         function configurarModalVenta(respuesta) {
-            const esPOS = !respuesta.tipo_documento || respuesta.tipo_documento === 'POS';
-            
-            document.getElementById('modalTitulo').textContent = 
-                esPOS ? 'Recibo POS Generado' : 'Factura Electrónica Generada';
-            
-            document.getElementById('btnImprimirTexto').textContent = 
-                esPOS ? 'Imprimir Recibo' : 'Imprimir Factura';
-            
-            document.getElementById('modalDocumento').textContent = 
-                esPOS ? 'RECIBO POS' : 'FACTURA ELECTRÓNICA';
-            
-            document.getElementById('modalNumero').textContent = 
-                respuesta.numero_factura || `POS${respuesta.consecutivo_pos || respuesta.venta_id}`;
-            
-            document.getElementById('posInfo').style.display = esPOS ? 'block' : 'none';
-            document.getElementById('btnExportarXML').style.display = esPOS ? 'none' : 'block';
-            
-            window.ultimaVentaId = respuesta.venta_id;
-            window.tipoDocumento = respuesta.tipo_documento || 'POS';
-            window.ultimoTotal = respuesta.total || 0;
+        // 🛡️ BLINDAJE 1: Validar que la respuesta no venga vacía
+        if (!respuesta || (!respuesta.venta_id && !respuesta.numero_factura)) {
+            console.error("❌ Error crítico: El servidor no devolvió los datos de la venta.", respuesta);
+            alert("Hubo un error al generar el recibo (Respuesta vacía del servidor). Revisa la consola.");
+            return;
         }
 
-        // FUNCIÓN PRINCIPAL DE VENTA - VERSIÓN MEJORADA
+        const esPOS = !respuesta.tipo_documento || respuesta.tipo_documento === 'POS';
+        
+        // 🛡️ BLINDAJE 2: Validar que cada elemento del DOM exista antes de modificarlo
+        const tituloEl = document.getElementById('modalTitulo');
+        if (tituloEl) tituloEl.textContent = esPOS ? 'Recibo POS Generado' : 'Factura Electrónica Generada';
+        
+        const btnImprimirEl = document.getElementById('btnImprimirTexto');
+        if (btnImprimirEl) btnImprimirEl.textContent = esPOS ? 'Imprimir Recibo' : 'Imprimir Factura';
+        
+        const docEl = document.getElementById('modalDocumento');
+        if (docEl) docEl.textContent = esPOS ? 'RECIBO POS' : 'FACTURA ELECTRÓNICA';
+        
+        const numEl = document.getElementById('modalNumero');
+        if (numEl) numEl.textContent = respuesta.numero_factura || `POS${respuesta.consecutivo_pos || respuesta.venta_id}`;
+        
+        const posInfoEl = document.getElementById('posInfo');
+        if (posInfoEl) posInfoEl.style.display = esPOS ? 'block' : 'none';
+        
+        const btnXmlEl = document.getElementById('btnExportarXML');
+        if (btnXmlEl) btnXmlEl.style.display = esPOS ? 'none' : 'block';
+        
+        // Estas variables globales siempre se asignan (no dependen del DOM)
+        window.ultimaVentaId = respuesta.venta_id;
+        window.tipoDocumento = respuesta.tipo_documento || 'POS';
+        window.ultimoTotal = respuesta.total || 0;
+    }
+
+    // FUNCIÓN PRINCIPAL DE VENTA - VERSIÓN MEJORADA
         async function procesarVenta() {
             if (carrito.length === 0) {
                 mostrarNotificacion('❌ El carrito está vacío', 'error');
@@ -1031,7 +1241,18 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                         document.getElementById('btnImprimirTexto').textContent = 'Imprimir Comprobante';
                         document.getElementById('modalDocumento').textContent = 'COMPROBANTE DONACIÓN';
                     } else {
-                        configurarModalVenta(resultado);
+                        // 🛡️ BLINDAJE: Solo llamar a configurarModalVenta si el backend envió los datos completos
+                        if (resultado.venta_id && resultado.tipo_documento) {
+                            configurarModalVenta(resultado);
+                        } else {
+                            // Si el backend no envía tipo_documento, forzamos los datos en el objeto para que el modal no falle
+                            console.warn("El backend no envió todos los datos. Forzando datos para el recibo.");
+                            resultado.tipo_documento = 'POS';
+                            resultado.numero_factura = resultado.numero_factura || `POS${resultado.venta_id}`;
+                            
+                            // Llamamos a la función con el objeto ya completado
+                            configurarModalVenta(resultado);
+                        }
                     }
                     
                     document.getElementById('modalTotal').textContent = `$${resultado.total.toLocaleString()}`;
@@ -1726,9 +1947,30 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                     mostrarNotificacion("✅ " + producto.nombre + " agregado al carrito", "success");
                     document.getElementById("codigoBarrasInput").value = "";
                     codigoBarrasBuffer = "";
-                } else {
+                                } else {
                     mostrarNotificacion("❌ Producto no encontrado: " + codigo, "error");
                 }
+                }) // <-- Cierre del .then
+            .catch(function(error) { // <-- Manejo de error del fetch
+                console.error("Error:", error);
+                mostrarNotificacion("❌ Error al buscar producto", "error");
+            });
+    } // <-- Cierre de la función buscarProductoPorCodigo
+
+    // 🆕 Toggle del menú hamburguesa (solo móvil)
+    function toggleMenuMovil() {
+        const menu = document.getElementById('menuBotonesMovil');
+        if (menu) {
+            // Si tiene d-none, lo quitamos (mostrar); si no, lo agregamos (ocultar)
+            if (menu.classList.contains('d-none')) {
+                menu.classList.remove('d-none');
+            } else {
+                menu.classList.add('d-none');
+            }
+        }
+    }
+
+    
     </script>
 
     <!-- ============================================= -->
