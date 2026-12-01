@@ -1,7 +1,7 @@
-# 🗂️ CONTEXTO MAESTRO — PanaderíaPro (Bakery ERP) — v9.24
+# 🗂️ CONTEXTO MAESTRO — PanaderíaPro (Bakery ERP) — v9.25
 
-**Última actualización:** 16 de Noviembre, 2026
-**Último commit:** `34b449e` (feat: healthcheck y control de versión)
+**Última actualización:** 29 de Noviembre, 2026
+**Último commit:** `41c8faa` (fix(pos): actualizar subtotal movil y unificar offcanvas)
 **HANDOFF anterior:** `HANDOFF_v9.5.md` (histórico congelado, ver raíz del proyecto)
 **Bitácoras históricas:** `bitacora/2026-10-sesiones.md`, `bitacora/2026-11-sesiones.md`
 **Tenants de prueba:** `bitacora/tenants_prueba.md` (incluye `tenant_31` y `tenant_34`)
@@ -9,7 +9,8 @@
 ---
 
 ▼▼▼ INICIO DEL BLOQUE DE SESIONES (AQUÍ SE AGREGA LA SESIÓN NUEVA ARRIBA DEL TODO) ▼▼▼
-**Sesión 20 Nov:** DT-Fase G-Responsive (Parte 2). Migración masiva de 37 templates fáciles al `layout_erp.html`. Se estandarizó el uso de lupa en buscadores, se eliminaron botones redundantes ("Volver al Dashboard"), se cargó Chart.js globalmente y se aisló el CSS de facturas/recibos para no romper el layout. Commits: `a8b0374` a `829cd26`.
+**Sesión 29 Nov:** **Cierre Fase G-Responsive (12/12).** Migración completa de los 12 templates restantes. Mejoras UX en POS: grid de 2 columnas en móvil, lógica del botón (+) arreglada (evita duplicación exponencial), offcanvas unificado con selector de pago/donación, código de barras oculto en móvil. **Bug pendiente:** El menú hamburguesa del POS se despliega pero no se contrae (DT-MEDIA-Menu-hamburguesa-POS). Commits: `55c38c4` a `41c8faa` (sin commitear cambios locales del menú).
+**Sesión 20 Nov:** DT-Fase G-Responsive (Parte 2). Migración masiva de 37 templates fáciles al `layout_erp.html`. ... Se estandarizó el uso de lupa en buscadores, se eliminaron botones redundantes ("Volver al Dashboard"), se cargó Chart.js globalmente y se aisló el CSS de facturas/recibos para no romper el layout. Commits: `a8b0374` a `829cd26`.
 
 **Sesión 16 Nov:** DTs BAJAS de Fase C/E. C-3-resto: implementada feature de healthcheck (`/api/health`) + mapeo de 4 columnas al ORM. C-4, C-6, E-5: cerradas como falso positivo (columnas ya alineadas ORM ↔ BD). Commit: `34b449e`.
 **Sesión 15 Nov:** Cierre de DT-Fase F-I18N (traducciones cruzadas corregidas a mano), `docs/ESTRUCTURA_TENANT.md` creado (42 tablas), y DT-Fase F-BAK (81 archivos `.bak` movidos a `_BACKUP_BAKS`). Commits: `e2333cc`, `8f7e227`, `6ddcc91`.
@@ -50,7 +51,7 @@
 
 ### 📋 Próximos pasos
 
-1. **DT-Fase G-Responsive (Parte 3)** (🟡 Media). Migrar los 11 templates restantes que tienen `<nav>` propio (POS, productos externos, gestión de clientes, etc.). Bloqueante para producción (~2-3 h).
+1. **Fix Bug Menú Hamburguesa POS** (🟡 Media). El menú móvil se despliega pero no se contrae. Requiere diagnóstico profundo de CSS (`position: absolute` vs `d-none`). (~1 h).
 2. **Fase G — Dockerización** (~22-32 h).
 ▲▲▲ FIN DE LA SECCIÓN 1 ▲▲▲
 
@@ -124,6 +125,7 @@
 | 11 | Reportes Profesionales | ✅ (i18n 100% + donaciones separadas + rotación <7d + rediseño Productos Populares) |
 
 **Features recientes (AQUÍ SE AGREGA EL COMMIT NUEVO ARRIBA DEL TODO):**
+- **Fase G-Responsive (29 Nov):** `55c38c4` a `41c8faa` (migración 12 templates, mejoras UX POS, fix lógica carrito).
 - **Fase F (14 Nov):** `179fb0b` (8 columnas muertas), `d8f703d` (idioma en DDL), `34dbc84` (bloque vacío + recibo POS con moneda dinámica).
 - **Fase F (13 Nov):** `15bc439` (`_test_tenant_schema.py`), `6905d84` (DDL canónico + `_migrar_tenants.py` + eliminar auto-reparación en runtime), `9ad0030` (`_cleanup_tenants_huerfanos.py`), `99bb28f` (eliminar cierre diario legacy: 563 líneas).
 - **Fase E + fix HistorialInventario (12 Nov):** `9b71016` — `OrdenProduccion.completar_produccion()` ahora registra movimiento de producto terminado en `HistorialInventario`.
@@ -228,7 +230,15 @@ Prioridad	DT	Descripción
 
 🟡 DTs BAJAS Fase F pendientes (AQUÍ SE AGREGA LO NUEVO DEBAJO)
 Prioridad	DT	Descripción	Estimación
-🟡 Media | DT-Fase G-Responsive (Parte 3) | Migrar los 11 templates restantes con `<nav>` propio (POS, productos externos, etc.). | ~2-3 h |
+🟡 MEDIA | DT-MEDIA-Menu-hamburguesa-POS | El menú móvil del POS se despliega pero no se contrae. El CSS `position: absolute` y `d-none` colisionan. | ~1 h |
+🟡 MEDIA | DT-MEDIA-IVA-por-producto | El POS maneja IVA 0% global. Para producción fiscal, agregar `tasa_iva` a `ProductoExterno`, migrar BD y actualizar lógica. | ~2-3 h |
+🟡 MEDIA | DT-MEDIA-Migrar-produccion_diaria | `produccion_diaria.html` (60 KB, 1000+ líneas) es standalone. Migrarlo es complejo. | ~2-3 h |
+🟢 BAJA | DT-BAJA-Auditar-factura.html | `templates/factura.html` es sospechoso de huérfano. El `git log` muestra modificaciones recientes. Auditar antes de borrar. | ~15 min |
+🟢 BAJA | DT-BAJA-Acceso-produccion.html | `produccion.html` se accede solo por URL directa (`/producir_receta/<id>`). Verificar si `recetas.html` tiene botón visible. | ~15 min |
+🟢 BAJA | DT-BAJA-extra_js-block | `layout_erp.html` no tiene `{% block extra_js %}`. Agregar el bloque al layout. | ~20 min |
+🟢 BAJA | DT-BAJA-i18n-templates-externos | `dashboard_externos.html` y otros no tienen `{{ _() }}` en sus cadenas. | ~30 min |
+🟢 BAJA | DT-BAJA-Auditar-permisos-personalizados | Auditar `permisos_requeridos()` en `app.py` para confirmar que prioriza `permisos_usuario` sobre el rol. | ~30 min |
+🟢 BAJA | DT-BAJA-Banner-demo-tapa-offcanvas | El banner amarillo del demo (solo en tenant_27) tapa el offcanvas del carrito móvil. | ~15 min |
 🟢 BAJA | DT-BAJA-Tabla-Mantenimientos | La tabla en `mantenimientos.html` se desborda en móvil. Revisar en Fase G. | ~30 min |
 🟢 BAJA | DT-BAJA-Auditar-configurar_stock | Verificar si `configurar_stock.html` es un template huérfano (no referenciado en `app.py`). | ~15 min |
 🟢 BAJA | DT-Fase E-6 | Mojibake en commit messages (usar VS Code para guardar el _commit_msg.txt en UTF-8). | ~5 min |
@@ -400,7 +410,7 @@ D — Sincronización + DT abiertas	Script SQL para alinear tenants, resolver DT
 E — Tenant virgen	tenant_34, flujo login → POS → venta → cierre → reporte	~2 h	✅ 12 Nov (tarde)
 F — Documentación y limpieza	docs/ESTRUCTURA_TENANT.md, eliminar código huérfano, DTs BAJAS	~6-8 h	🟡 Parte 1 y 2 cerradas (13-14 Nov) — continuación pendiente
 F — Documentación y limpieza | ... | ~6-8 h | 🟡 Parte 1 y 2 cerradas (13-14 Nov) — continuación pendiente |
-G — Responsive | Auditoría y migración al `layout_erp.html`. 37 templates fáciles migrados (✅ 20 Nov). Faltan 11 templates con `<nav>` propio. | ~2-3 h | 🟡 En progreso (Parte 3 pendiente) |
+G — Responsive | Auditoría y migración al `layout_erp.html`. 12/12 templates migrados. POS standalone con mejoras UX. | ~2-3 h | ✅ 29 Nov |
 | G — Dockerización | requirements.txt completo, .mo commiteados, .env.example, Dockerfile + docker-compose.yml | ~22-32 h | ⏸️ Pendiente |
 ▲▲▲ FIN DE LA SECCIÓN 9 ▲▲▲			
 ▼▼▼ INICIO DE LA SECCIÓN 10 ▼▼▼
@@ -419,7 +429,7 @@ Demo: fases 1-12 completas (~9.972 filas), contraseña demo2026, idioma = pap.
 
 1️⃣1️⃣ Estado actual (resumen ejecutivo)
 Aspecto	Estado
-Último commit	34b449e en origin/main (pusheado)
+Último commit	`41c8faa` en origin/main (pusheado)
 Módulos	11/11 completos (100%)
 Fase A (auditoría modelos)	✅ 12 Nov — 43 modelos ↔ 42 tablas, cero huérfanos
 Fase B (auditoría app.py)	✅ 12 Nov — 229 queries raw clasificadas, 0 huérfanas
@@ -444,11 +454,13 @@ DT críticas abiertas	0
 DT medias abiertas	0
 Fase F (continuación)	✅ 15 Nov — DT-Fase F-I18N cerrada (commit e2333cc) + docs/ESTRUCTURA_TENANT.md (8f7e227) + DT-Fase F-BAK cerrada (6ddcc91)
 DTs BAJAS C/E (16 Nov)	✅ 16 Nov — C-3-resto implementada como feature (34b449e). C-4, C-6, E-5 cerradas como falso positivo.
-Fase G-Responsive (Parte 2)	✅ 20 Nov — 37 templates fáciles migrados a `layout_erp.html`. Estandarización de lupa, Chart.js global y aislamiento de CSS.
+Fase G-Responsive (Parte 3)	✅ 29 Nov — 12/12 templates migrados. POS standalone mejorado (grid 2 col, offcanvas unificado, botón + arreglado).
 ...
-DT bajas abiertas	~3: E-6, Tabla-Mantenimientos, Auditar-configurar_stock.
-Siguiente tarea	Fase G-Responsive (Parte 3): migrar los 11 templates con `<nav>` propio.
-Working tree   limpio (post commit 829cd26)
+DT críticas abiertas	0
+DT medias abiertas	3 (Menu-hamburguesa-POS, IVA-por-producto, Migrar-produccion_diaria)
+DT bajas abiertas	~7 (Factura.html, Acceso-produccion, extra_js-block, i18n-externos, permisos-personalizados, Banner-demo-offcanvas).
+Siguiente tarea	Fix Bug Menú Hamburguesa POS (DT-MEDIA-Menu-hamburguesa-POS).
+Working tree   sucio (cambios locales en `punto_venta.html`, `pos-moderno.js`, `app.py`).
 
 Fase actual	Fase F (parte 1 cerrada, parte 2 cerrada, continuación pendiente)
 Dockerización	Fase G, ~22-32 h (post Fase F parte 2)
@@ -461,7 +473,7 @@ Dockerización	Fase G, ~22-32 h (post Fase F parte 2)
 📞 Cómo continuar en un chat nuevo
 Pegar este archivo como contexto inicial con esta instrucción:
 
-"Soy Mauricio, desarrollador de PanaderíaPro (Bakery ERP). Adjunto el HANDOFF.md v9.22 con el contexto actual. Por favor actúa como instructor guiando paso a paso, con la metodología del HANDOFF: un paso a la vez, diagnóstico antes de modificar, soluciones de raíz, verificación con psql/PowerShell Select-String, commit tras cada fix verificado. Al insertar bloques, muéstrame ANTES → DESPUÉS con número de línea exacto. Tú me das LUZ VERDE cuando los cambios estén 100% validados. Yo aplico los cambios en mi editor. "Primera tarea: Fase G-Responsive (Parte 3). Migrar los 11 templates restantes que tienen `<nav>` propio (punto_venta.html, productos_externos.html, gestion_clientes.html, etc.) al `layout_erp.html`. La estrategia es: borrar su navbar interno, borrar su CSS de navbar, y verificar que no se rompa nada. Empieza con diagnóstico de `punto_venta.html`."
+"Soy Mauricio, desarrollador de PanaderíaPro (Bakery ERP). Adjunto el HANDOFF.md v9.25 con el contexto actual. Por favor actúa como instructor guiando paso a paso, con la metodología del HANDOFF: un paso a la vez, diagnóstico antes de modificar, soluciones de raíz, verificación con psql/PowerShell Select-String, commit tras cada fix verificado. Al insertar bloques, muéstrame ANTES → DESPUÉS con número de línea exacto. Tú me das LUZ VERDE cuando los cambios estén 100% validados. Yo aplico los cambios en mi editor. "Primera tarea: **Diagnosticar a profundidad y solucionar el Bug del Menú Hamburguesa en el POS (DT-MEDIA-Menu-hamburguesa-POS)**. El menú se despliega pero no se contrae. El CSS `position: absolute` y `d-none` están colisionando. Los cambios locales en `punto_venta.html` y `pos-moderno.js` están sin commitear, pero el código funciona bien excepto por este bug. Empieza con un diagnóstico del CSS y JS."
 ▲▲▲ FIN DE LA SECCIÓN 12 ▲▲▲
 
 ▼▼▼ INICIO DE LA SECCIÓN 13 (AQUÍ SE ACTUALIZA EL ROADMAP) ▼▼▼
@@ -482,7 +494,7 @@ Semana	Foco	Estado
 1 (5-11 Nov)	✅ CERRADA: Commit 2 + DTs de Fase D	✅
 2 (12-18 Nov)	✅ CERRADA: Fases A + B + C + E + Fase F parte 1 y 2	✅
 3 (19-25 Nov)	✅ CERRADA (15-16 Nov): DT-Fase F-I18N + docs + F-BAK + DTs C/E (C-3-resto, C-4, C-6, E-5)	✅
-4 (26-2 Dic)	Fase G: Dockerfile + docker-compose.yml + .env.example	⏸️
+4 (26-2 Dic)	Fase G: Dockerfile + docker-compose.yml + .env.example	⏸️ (Pendiente por Bug Menú POS)
 5 (3-9 Dic)	Fase G: WSGI production + SSL + Nginx	⏸️
 6 (10-16 Dic)	Fase G: Backup automático + /health + logging	⏸️
 7 (17-23 Dic)	Fase G: Deploy a VPS real + hardening	⏸️

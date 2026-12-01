@@ -1439,5 +1439,34 @@ Fase G (Responsive): 🟡 37 templates fáciles migrados y pulidos. Faltan los 1
 Working tree: limpio (post commit 829cd26).
 
 Próxima tarea: Migrar los 11 templates difíciles con <nav> propio (empezando por punto_venta.html).
+
+
+## Sesión 29 de Noviembre, 2026 — Cierre Fase G-Responsive (12/12) y Mejoras UX en POS
+
+**Contexto:** Se retomó la Fase G-Responsive (Parte 3) para migrar los 12 templates restantes que tenían `<nav>` propio. Durante la sesión, se descubrió que el POS (Punto de Venta) requería un tratamiento especial (fullscreen) y se aprovechó para resolver múltiples bugs de usabilidad en móvil.
+
+**Logros principales:**
+1. **Migración 12/12 Templates:** Se migraron exitosamente los 12 templates restantes al `layout_erp.html` (reportes externos, gestión de usuarios, configuración de facturación, productos externos, recetas, clientes, etc.). Se aisló el CSS con wrappers (`.wrapper-*`) y se conservaron todos los scripts.
+2. **POS Standalone:** Se decidió mantener el POS como standalone (fullscreen) en lugar de migrarlo al layout, para no perder el espacio horizontal crítico para el cajero.
+3. **Mejoras UX en POS (Móvil):**
+   - Se forzó un grid de 2 columnas para las tarjetas de productos en móvil (CSS Grid).
+   - Se arregló la lógica del botón (+): ahora agrega 1 producto a la vez (o la cantidad escrita) y no duplica exponencialmente. El contador refleja las unidades totales.
+   - Se unificó el offcanvas del carrito móvil (se eliminó un duplicado) y se agregó el selector de método de pago (Efectivo/Transferencia), el toggle de donación y los botones de Limpiar/Actualizar.
+   - Se actualizó el subtotal móvil.
+   - Se ocultó el código de barras en móvil para liberar espacio.
+4. **Botón de Acceso a Permisos:** Se agregó el botón "Permisos" en `gestion_usuarios.html` y `editar_usuario.html` (ya que la ruta existía pero no era accesible desde la UI).
+5. **Fixes en `app.py`:** Se corrigió la ruta `/toggle_usuario` para que acepte `POST` y se hicieron los decoradores `@permisos_requeridos` y `@licencia_premium_requerida` JSON-aware (para peticiones AJAX).
+
+**Problema Pendiente (DT-MEDIA-Menu-hamburguesa-POS):**
+- **Síntoma:** El menú hamburguesa del POS móvil se despliega pero no se contrae al hacer clic de nuevo. Además, aparece una barra azul "fantasma" superpuesta.
+- **Diagnóstico:** El CSS `position: absolute` y las reglas `d-none` de Bootstrap están colisionando. El contenedor se muestra pero no vuelve a ocultarse.
+- **Ubicación:** `templates/punto_venta.html` (CSS en `<head>` líneas 20-41 y JS en líneas 1866-1873).
+- **Acción:** Se dejó el working tree sucio para diagnosticar y solucionar en el próximo chat.
+
+**Commits:**
+- `55c38c4` a `41c8faa` (12 templates migrados + fixes UX).
+- **Working tree:** Sucio (cambios locales en `punto_venta.html`, `pos-moderno.js`, `app.py`).
+
+**Estado de la Fase G:** 12/12 templates migrados. El POS está funcional excepto por el bug del menú hamburguesa.
 ---
 
