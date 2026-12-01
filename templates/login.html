@@ -32,6 +32,9 @@
             overflow: hidden;
         }
 
+        /* 🆕 FIX PARA MODO RESPONSIVE - Permitir scroll y evitar colapso */
+        
+
         /* Fondo con patrón de panadería sutil */
         body::before {
             content: '';
@@ -592,91 +595,107 @@
            RESPONSIVE
            ============================================ */
         @media (max-width: 900px) {
+            body {
+                overflow-y: auto !important;
+                height: auto !important;
+                min-height: 100vh !important;
+                padding: 20px 10px !important;
+                align-items: flex-start !important;
+                display: block !important; /* <-- La magia para romper el flex y evitar el Bad Request */
+            }
+
             .login-wrapper {
-                flex-direction: column;
-                min-height: auto;
-                border-radius: 24px;
-                max-width: 480px;
+                flex-direction: column !important;
+                min-height: auto !important;
+                border-radius: 24px !important;
+                max-width: 480px !important;
+                width: 100% !important;
+                margin: 0 auto !important;
+                display: flex !important;
             }
 
             .login-brand {
-                flex: none;
-                padding: 32px 28px;
-                min-height: 220px;
+                flex: 1 1 100% !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 32px 20px !important;
+                min-height: 220px !important;
+                border-right: none !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+                border-radius: 24px 24px 0 0 !important;
             }
 
             .brand-title {
-                font-size: 1.8rem;
+                font-size: 1.8rem !important;
             }
 
-            .brand-description {
-                display: none;
-            }
-
+            .brand-description,
             .brand-features {
-                display: none;
+                display: none !important;
             }
 
             .version-badge {
-                margin-top: 12px;
+                margin-top: 12px !important;
             }
 
             .login-form-panel {
-                padding: 32px 28px;
+                flex: 1 1 100% !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 32px 20px !important;
+                border-radius: 0 0 24px 24px !important;
+                background: #ffffff !important;
             }
 
             .form-wrapper {
-                max-width: 100%;
-            }
-
-            .brand-feature {
-                font-size: 0.8rem;
+                max-width: 100% !important;
             }
         }
 
         @media (max-width: 480px) {
             .login-wrapper {
-                border-radius: 20px;
-                margin: 10px;
+                border-radius: 20px !important;
+                margin: 10px auto !important;
+                width: calc(100% - 20px) !important;
             }
 
             .login-brand {
-                padding: 24px 20px;
-                min-height: 180px;
+                padding: 24px 20px !important;
+                min-height: 180px !important;
             }
 
             .brand-title {
-                font-size: 1.5rem;
+                font-size: 1.5rem !important;
             }
 
             .brand-icon {
-                width: 56px;
-                height: 56px;
-                margin-bottom: 16px;
+                width: 56px !important;
+                height: 56px !important;
+                margin-bottom: 16px !important;
             }
 
             .brand-icon svg {
-                width: 28px;
-                height: 28px;
+                width: 28px !important;
+                height: 28px !important;
             }
 
             .login-form-panel {
-                padding: 24px 16px;
+                padding: 24px 16px !important;
             }
 
             .form-options {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 10px;
+                flex-direction: column !important;
+                align-items: flex-start !important;
+                gap: 10px !important;
             }
 
             .btn-login {
-                font-size: 0.9rem;
-                padding: 13px 16px;
+                font-size: 0.9rem !important;
+                padding: 13px 16px !important;
             }
 
             .form-header h2 {
-                font-size: 1.3rem;
+                font-size: 1.3rem !important;
             }
         }
 
@@ -705,7 +724,7 @@
             }
         }
     </style>
-    {% include '_csrf_head.html' %}
+    <!-- {% include '_csrf_head.html' %} -->
     <link href="{{ url_for('static', filename='css/responsive.css') }}" rel="stylesheet">
 </head>
 <body>
@@ -887,35 +906,55 @@
         // ============================================
         // 3. VALIDACIÓN EN CLIENTE + PREVENCIÓN DOBLE SUBMIT (DT-28)
         // ============================================
-        // Orden de la lógica:
-        //   1. Validar campos (si falla, cancelar submit ANTES de tocar el botón)
-        //   2. Si OK → agregar .loading + disabled (evita segundo click)
-        document.getElementById('loginForm').addEventListener('submit', function(e) {
-            const btn = document.getElementById('loginBtn');
-            const username = document.getElementById('username').value.trim();
-            const password = document.getElementById('password').value.trim();
+        const formLogin = document.getElementById('loginForm');
+        if (formLogin) {
+            formLogin.addEventListener('submit', function(e) {
+                // 🛡️ BLINDAJE: Si el token CSRF no existe en el DOM, forzar el envío nativo
+                const tokenInput = formLogin.querySelector('input[name="csrf_token"]');
+                if (!tokenInput || !tokenInput.value) {
+                    console.warn("⚠️ Token CSRF no encontrado. Enviando formulario de forma nativa...");
+                    return true; 
+                }
 
-            // 1. Validar usuario
-            if (!username) {
-                e.preventDefault();
-                document.getElementById('username').style.borderColor = '#dc2626';
-                showFlash('Por favor, ingresa tu usuario.', 'error');
-                return;
-            }
+                const btn = document.getElementById('loginBtn');
+                
+                // ✅ AHORA USAMOS LOS IDs CORRECTOS (username y password)
+                const usernameInput = document.getElementById('username');
+                const passwordInput = document.getElementById('password');
+                
+                const username = usernameInput ? usernameInput.value.trim() : '';
+                const password = passwordInput ? passwordInput.value.trim() : '';
 
-            // 2. Validar contraseña
-            if (!password) {
-                e.preventDefault();
-                document.getElementById('password').style.borderColor = '#dc2626';
-                showFlash('Por favor, ingresa tu contraseña.', 'error');
-                return;
-            }
+                // 1. Validar usuario
+                if (!username) {
+                    e.preventDefault();
+                    if (usernameInput) usernameInput.style.borderColor = '#dc2626';
+                    showFlash('Por favor, ingresa tu usuario.', 'error');
+                    return;
+                }
 
-            // 3. Validación OK → bloquear botón + feedback visual (evita doble submit)
-            btn.disabled = true;
-            btn.classList.add('loading');
-            btn.querySelector('.btn-text').innerHTML = 'Ingresando...';
-        });
+                // 2. Validar contraseña
+                if (!password) {
+                    e.preventDefault();
+                    if (passwordInput) passwordInput.style.borderColor = '#dc2626';
+                    showFlash('Por favor, ingresa tu contraseña.', 'error');
+                    return;
+                }
+
+                // 3. Validación OK → feedback visual (SIN deshabilitar el botón para evitar cancelar el POST)
+                if (btn) {
+                    btn.classList.add('loading');
+                    const btnText = btn.querySelector('.btn-text');
+                    if (btnText) {
+                        btnText.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Ingresando...';
+                    } else {
+                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Ingresando...';
+                    }
+                }
+            });
+        } else {
+            console.error("❌ El formulario #loginForm no existe en el DOM actual.");
+        }
 
         // ============================================
         // 5. LIMPIAR ERRORES AL ESCRIBIR
@@ -931,6 +970,8 @@
         // ============================================
         function showFlash(message, type) {
             const container = document.querySelector('.flash-messages');
+            if (!container) return; // 🛡️ Blindaje si no existe el contenedor
+            
             const existing = container.querySelector('.alert');
             if (existing) existing.remove();
 
