@@ -9,6 +9,17 @@
 ---
 
 ▼▼▼ INICIO DEL BLOQUE DE SESIONES (AQUÍ SE AGREGA LA SESIÓN NUEVA ARRIBA DEL TODO) ▼▼▼
+**Sesión 1 Dic:** **Cierre Fase G-Responsive (parcial) + fixes POS + Login.** 
+- POS: arreglado menú hamburguesa (div mal cerrado), scroll offcanvas (flexbox), 
+  restaurado modal de venta (#confirmModal borrado en 41c8faa), botones visibles en escritorio.
+- Login: responsive CSS (media queries), JS blindado, CSRF desactivado temporalmente 
+  en app.py (WTF_CSRF_ENABLED = False). **NOTA DOCKER: reactivar en producción con HTTPS.**
+- Migrados 6 templates de base.html a layout_erp.html: ventas_del_dia, baja_inventario, 
+  historial_depositos, historial_pagos, mi_perfil, reportes.
+- Nuevas utilidades: _auditoria_responsive.py, _auditoria_layouts.py, _auditoria_huerfanos.py.
+- **Pendiente Fase G-Responsive:** 15 templates huérfanos con HTML completo 
+  (control_diario, gestion_financiera, activos_fijos, dashboard, produccion_diaria, etc.).
+- Commits: 7ca3e4b, 78e8453, f6e3b05, 8f663f0.
 **Sesión 29 Nov:** **Cierre Fase G-Responsive (12/12).** Migración completa de los 12 templates restantes. Mejoras UX en POS: grid de 2 columnas en móvil, lógica del botón (+) arreglada (evita duplicación exponencial), offcanvas unificado con selector de pago/donación, código de barras oculto en móvil. **Bug pendiente:** El menú hamburguesa del POS se despliega pero no se contrae (DT-MEDIA-Menu-hamburguesa-POS). Commits: `55c38c4` a `41c8faa` (sin commitear cambios locales del menú).
 **Sesión 20 Nov:** DT-Fase G-Responsive (Parte 2). Migración masiva de 37 templates fáciles al `layout_erp.html`. ... Se estandarizó el uso de lupa en buscadores, se eliminaron botones redundantes ("Volver al Dashboard"), se cargó Chart.js globalmente y se aisló el CSS de facturas/recibos para no romper el layout. Commits: `a8b0374` a `829cd26`.
 
