@@ -1,121 +1,111 @@
-{% extends "base.html" %}
+{% extends "layout_erp.html" %}
 
 {% block title %}Ventas del Día{% endblock %}
 
 {% block content %}
-<style>
-    /* Ocultar el menú lateral para que esta pantalla sea rápida y enfocada */
-    .sidebar { display: none !important; }
-    /* Expandir el contenido principal al 100% de la pantalla */
-    .col-md-9.ms-sm-auto.col-lg-10.px-md-4 { width: 100% !important; max-width: 100% !important; flex: 0 0 100% !important; }
-    /* Ajuste por si la clase es diferente en tu diseño */
-    main { width: 100% !important; max-width: 100% !important; padding: 0 !important; }
-</style>
-
-<div class="container mt-4" style="max-width: 1200px;">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <div>
-            <h2><i class="fas fa-receipt"></i> Ventas del Día</h2>
+            <h2 class="mb-1"><i class="fas fa-receipt text-primary"></i> Ventas del Día</h2>
             <p class="text-muted mb-0">Haz clic en "Anular" si el cajero cometió un error.</p>
         </div>
-        <div>
-            <h4 class="text-muted text-end mb-2">{{ hoy.strftime('%d/%m/%Y') }}</h4>
-            <a href="{{ url_for('punto_venta') }}" class="btn btn-primary btn-sm">
-                <i class="fas fa-arrow-left"></i> Volver al POS
-            </a>
+        <div class="text-end">
+            <h4 class="text-muted mb-2">{{ hoy.strftime('%d/%m/%Y') }}</h4>
         </div>
     </div>
 
     <div class="card shadow-sm">
-        <div class="card-body">
-            <table class="table table-hover table-striped align-middle">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Recibo</th>
-                        <th>Hora</th>
-                        <th>Cajero</th>
-                        <th>Método</th>
-                        <th>Total</th>
-                        <th>Estado</th>
-                        <th class="text-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for venta in ventas %}
-                    <tr class="{% if venta.estado == 'ANULADA' %}table-danger opacity-75{% endif %}">
-                        <td><strong>POS-{{ "%06d" % venta.consecutivo_pos }}</strong></td>
-                        <td>{{ venta.fecha_hora.strftime('%H:%M:%S') }}</td>
-                        <td>{{ venta.usuario_asociado.nombre_completo if venta.usuario_asociado else 'N/A' }}</td>
-                        <td>{{ venta.metodo_pago | capitalize }}</td>
-                        <td>
-                            {% if venta.estado == 'ANULADA' %}
-                                <span class="text-muted"><s>${{ "{:,.0f}".format(venta.total) }}</s></span>
-                            {% elif venta.es_donacion %}
-                                <span class="text-info" title="Donación — sin ingreso"><strong>$0</strong></span>
-                            {% else %}
-                                ${{ "{:,.0f}".format(venta.total) }}
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if venta.estado == 'ANULADA' %}
-                                <span class="badge bg-danger mb-1">Anulada</span>
-                                <br>
-                                <small class="text-danger fw-bold d-block" style="max-width: 150px;">
-                                    Motivo: {{ venta.motivo_anulacion | replace('_', ' ') | title }}
-                                </small>
-                                {% if venta.observacion_anulacion %}
-                                <small class="text-muted fst-italic d-block text-truncate" style="max-width: 150px;" title="{{ venta.observacion_anulacion }}">
-                                    "{{ venta.observacion_anulacion }}"
-                                </small>
-                                {% endif %}
-                            {% elif venta.es_donacion %}
-                                <span class="badge bg-info text-dark" title="Donación: {{ venta.motivo_donacion or 'Sin motivo registrado' }}">
-                                    <i class="fas fa-gift me-1"></i>Donación
-                                </span>
-                                {% if venta.motivo_donacion %}
-                                <br>
-                                <small class="text-muted fst-italic d-block text-truncate" style="max-width: 150px;" title="{{ venta.motivo_donacion }}">
-                                    "{{ venta.motivo_donacion }}"
-                                </small>
-                                {% endif %}
-                            {% elif venta.estado == 'COMPLETADA' %}
-                                <span class="badge bg-success">Completada</span>
-                            {% endif %}
-                        </td>
-                        <td class="text-center">
-                            {% if venta.estado == 'COMPLETADA' %}
-                                {% if venta.es_donacion %}
-                                    <button class="btn btn-sm btn-outline-warning" 
-                                            onclick="abrirModalAnulacion({{ venta.id }}, 'POS-{{ "%06d" % venta.consecutivo_pos }}', true)"
-                                            title="Anular donación (requiere rol admin)">
-                                        <i class="fas fa-gift"></i> Anular donación
-                                    </button>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Recibo</th>
+                            <th>Hora</th>
+                            <th>Cajero</th>
+                            <th>Método</th>
+                            <th>Total</th>
+                            <th>Estado</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for venta in ventas %}
+                        <tr class="{% if venta.estado == 'ANULADA' %}table-danger opacity-75{% endif %}">
+                            <td><strong>POS-{{ "%06d" % venta.consecutivo_pos }}</strong></td>
+                            <td>{{ venta.fecha_hora.strftime('%H:%M:%S') }}</td>
+                            <td>{{ venta.usuario_asociado.nombre_completo if venta.usuario_asociado else 'N/A' }}</td>
+                            <td>{{ venta.metodo_pago | capitalize }}</td>
+                            <td>
+                                {% if venta.estado == 'ANULADA' %}
+                                    <span class="text-muted"><s>${{ "{:,.0f}".format(venta.total) }}</s></span>
+                                {% elif venta.es_donacion %}
+                                    <span class="text-info" title="Donación — sin ingreso"><strong>$0</strong></span>
                                 {% else %}
-                                    <button class="btn btn-sm btn-danger" 
-                                            onclick="abrirModalAnulacion({{ venta.id }}, 'POS-{{ "%06d" % venta.consecutivo_pos }}', false)">
-                                        <i class="fas fa-ban"></i> Anular
+                                    ${{ "{:,.0f}".format(venta.total) }}
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if venta.estado == 'ANULADA' %}
+                                    <span class="badge bg-danger mb-1">Anulada</span>
+                                    <br>
+                                    <small class="text-danger fw-bold d-block" style="max-width: 150px;">
+                                        Motivo: {{ venta.motivo_anulacion | replace('_', ' ') | title }}
+                                    </small>
+                                    {% if venta.observacion_anulacion %}
+                                    <small class="text-muted fst-italic d-block text-truncate" style="max-width: 150px;" title="{{ venta.observacion_anulacion }}">
+                                        "{{ venta.observacion_anulacion }}"
+                                    </small>
+                                    {% endif %}
+                                {% elif venta.es_donacion %}
+                                    <span class="badge bg-info text-dark" title="Donación: {{ venta.motivo_donacion or 'Sin motivo registrado' }}">
+                                        <i class="fas fa-gift me-1"></i>Donación
+                                    </span>
+                                    {% if venta.motivo_donacion %}
+                                    <br>
+                                    <small class="text-muted fst-italic d-block text-truncate" style="max-width: 150px;" title="{{ venta.motivo_donacion }}">
+                                        "{{ venta.motivo_donacion }}"
+                                    </small>
+                                    {% endif %}
+                                {% elif venta.estado == 'COMPLETADA' %}
+                                    <span class="badge bg-success">Completada</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                {% if venta.estado == 'COMPLETADA' %}
+                                    {% if venta.es_donacion %}
+                                        <button class="btn btn-sm btn-outline-warning" 
+                                                onclick="abrirModalAnulacion({{ venta.id }}, 'POS-{{ "%06d" % venta.consecutivo_pos }}', true)"
+                                                title="Anular donación (requiere rol admin)">
+                                            <i class="fas fa-gift"></i> Anular donación
+                                        </button>
+                                    {% else %}
+                                        <button class="btn btn-sm btn-danger" 
+                                                onclick="abrirModalAnulacion({{ venta.id }}, 'POS-{{ "%06d" % venta.consecutivo_pos }}', false)">
+                                            <i class="fas fa-ban"></i> Anular
+                                        </button>
+                                    {% endif %}
+                                {% else %}
+                                    <button class="btn btn-sm btn-outline-secondary" disabled>
+                                        <i class="fas fa-check"></i> Procesada
                                     </button>
                                 {% endif %}
-                            {% else %}
-                                <button class="btn btn-sm btn-outline-secondary" disabled>
-                                    <i class="fas fa-check"></i> Procesada
-                                </button>
-                            {% endif %}
-                            
-                            <a href="{{ url_for('recibo_pos', venta_id=venta.id) }}" target="_blank" class="btn btn-sm btn-outline-primary" title="Ver Recibo">
-                                <i class="fas fa-print"></i>
-                            </a>
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
-                            <i class="fas fa-info-circle"></i> No hay ventas registradas hoy.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                                
+                                <a href="{{ url_for('recibo_pos', venta_id=venta.id) }}" target="_blank" class="btn btn-sm btn-outline-primary" title="Ver Recibo">
+                                    <i class="fas fa-print"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                <i class="fas fa-info-circle"></i> No hay ventas registradas hoy.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
@@ -129,7 +119,6 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <!-- Aviso condicional: donación vs venta normal -->
                 <div id="avisoDonacion" class="alert alert-warning d-none">
                     <i class="fas fa-gift me-2"></i>
                     <strong>Estás a punto de anular una DONACIÓN.</strong><br>
@@ -168,7 +157,9 @@
         </div>
     </div>
 </div>
+{% endblock %}
 
+{% block extra_js %}
 <script>
     let modalAnulacionObj;
 

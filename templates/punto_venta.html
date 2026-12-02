@@ -83,6 +83,12 @@
                 background: transparent;
                 margin-top: 0;
             }
+
+            /* 🆕 FIX: Forzar que el menú se vea en escritorio aunque tenga d-none */
+            .menu-movil.d-none {
+                display: flex !important;
+            }
+
             /* Restaurar el aspecto de los botones en escritorio */
             .menu-movil .btn {
                 width: auto;

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "layout_erp.html" %}
 
 {% block title %}Historial de Pagos - Panadería POS{% endblock %}
 
@@ -228,7 +228,7 @@
     {% endif %}
 
     <!-- Tabla -->
-    <div class="tabla-container">
+    <div class="tabla-container table-responsive"></div>
         {% if pagos %}
         <table>
             <thead>

@@ -1,5 +1,4 @@
-{% extends "base.html" %}
-
+{% extends "layout_erp.html" %}
 {% block title %}Historial de Depósitos - Panadería POS{% endblock %}
 
 {% block content %}
@@ -239,40 +238,42 @@
     <!-- Tabla -->
     <div class="tabla-container">
         {% if depositos %}
-        <table>
-            <thead>
-                <tr>
-                    <th>Fecha</th>
-                    <th>Banco</th>
-                    <th>Descripción</th>
-                    <th>Cuenta</th>
-                    <th>Referencia</th>
-                    <th>Estado</th>
-                    <th class="text-end">Monto</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for dep in depositos %}
-                <tr>
-                    <td>{{ dep.fecha_deposito.strftime('%d/%m/%Y') if dep.fecha_deposito else '—' }}</td>
-                    <td class="banco-cell">{{ dep.banco or '—' }}</td>
-                    <td>
-                        {{ dep.descripcion or '—' }}
-                        {% if dep.metodo_deposito %}
-                        <br><small class="text-muted">Método: {{ dep.metodo_deposito }}</small>
-                        {% endif %}
-                    </td>
-                    <td>{{ dep.cuenta_bancaria or '—' }}</td>
-                    <td>{% if dep.referencia %}<small>{{ dep.referencia }}</small>{% else %}—{% endif %}</td>
-                    <td>
-                        {% set estado_lower = (dep.estado or 'registrado')|lower %}
-                        <span class="badge-estado {{ estado_lower }}">{{ dep.estado or 'REGISTRADO' }}</span>
-                    </td>
-                    <td class="monto-cell">${{ "{:,.0f}".format(dep.monto or 0) }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Banco</th>
+                        <th>Descripción</th>
+                        <th>Cuenta</th>
+                        <th>Referencia</th>
+                        <th>Estado</th>
+                        <th class="text-end">Monto</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dep in depositos %}
+                    <tr>
+                        <td>{{ dep.fecha_deposito.strftime('%d/%m/%Y') if dep.fecha_deposito else '—' }}</td>
+                        <td class="banco-cell">{{ dep.banco or '—' }}</td>
+                        <td>
+                            {{ dep.descripcion or '—' }}
+                            {% if dep.metodo_deposito %}
+                            <br><small class="text-muted">Método: {{ dep.metodo_deposito }}</small>
+                            {% endif %}
+                        </td>
+                        <td>{{ dep.cuenta_bancaria or '—' }}</td>
+                        <td>{% if dep.referencia %}<small>{{ dep.referencia }}</small>{% else %}—{% endif %}</td>
+                        <td>
+                            {% set estado_lower = (dep.estado or 'registrado')|lower %}
+                            <span class="badge-estado {{ estado_lower }}">{{ dep.estado or 'REGISTRADO' }}</span>
+                        </td>
+                        <td class="monto-cell">${{ "{:,.0f}".format(dep.monto or 0) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
         <!-- Paginación -->
         {% if total_paginas > 1 %}

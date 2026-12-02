@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "layout_erp.html" %}
 
 {% block title %}Mi Perfil - Panadería POS{% endblock %}
 
@@ -262,6 +262,10 @@
     </div>
 </div>
 
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
 <script>
 (function() {
     const estadoDiv = document.getElementById('reset-demo-estado');
@@ -288,7 +292,6 @@
                 if (data.in_progress) {
                     mostrarEstado('warning', '🔄 Reset en curso... No cierres esta ventana.');
                     if (btnReset) btnReset.disabled = true;
-                    // Seguir haciendo polling cada 10 seg
                     if (!pollInterval) {
                         pollInterval = setInterval(chequearEstado, 10000);
                     }
@@ -298,7 +301,6 @@
                         clearInterval(pollInterval);
                         pollInterval = null;
                     }
-                    // DT-24 fix: mostrar estado del ultimo reset
                     if (data.exitoso === true && data.timestamp) {
                         mostrarEstado('success', 'Ultimo reset: EXITOSO (' + data.timestamp + ')');
                     } else if (data.exitoso === false) {
@@ -315,10 +317,8 @@
             });
     }
 
-    // Chequeo inicial
     chequearEstado();
 
-    // Confirmar reset
     if (btnConfirmar) {
         btnConfirmar.addEventListener('click', function() {
             btnConfirmar.disabled = true;
@@ -337,7 +337,6 @@
                     if (data.success) {
                         mostrarEstado('warning', '🔄 Reset iniciado. Tarda ~5 min. No cierres esta ventana.');
                         if (btnReset) btnReset.disabled = true;
-                        // Iniciar polling
                         if (!pollInterval) {
                             pollInterval = setInterval(chequearEstado, 10000);
                         }
@@ -358,5 +357,4 @@
     }
 })();
 </script>
-{% endif %}
 {% endblock %}

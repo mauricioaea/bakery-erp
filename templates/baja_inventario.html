@@ -1,14 +1,9 @@
-{% extends "base.html" %}
+{% extends "layout_erp.html" %}
 
 {% block title %}{{ _('Baja de Inventario') }}{% endblock %}
 
 {% block content %}
-<style>
-    /* Ocultar el menú lateral para que esta pantalla sea rápida y enfocada */
-    .sidebar { display: none !important; }
-    .col-md-9.ms-sm-auto.col-lg-10.px-md-4 { width: 100% !important; max-width: 100% !important; flex: 0 0 100% !important; }
-    main { width: 100% !important; max-width: 100% !important; padding: 0 !important; }
-</style>
+
 
 <div class="container mt-4" style="max-width: 1100px;">
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -52,20 +47,22 @@
                         </div>
                     </div>
 
-                    <table class="table table-sm align-middle" id="tablaCarrito">
-                        <thead class="table-light">
-                            <tr>
-                                <th>{{ _('Producto') }}</th>
-                                <th class="text-center" style="width: 80px;">{{ _('Cant.') }}</th>
-                                <th class="text-end" style="width: 100px;">{{ _('Costo U.') }}</th>
-                                <th class="text-end" style="width: 100px;">{{ _('Subtotal') }}</th>
-                                <th class="text-center" style="width: 50px;"></th>
-                            </tr>
-                        </thead>
-                        <tbody id="carritoTbody">
-                            <tr id="filaVacia"><td colspan="5" class="text-center text-muted py-3"><em>Sin productos seleccionados</em></td></tr>
-                        </tbody>
-                    </table>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle" id="tablaCarrito">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>{{ _('Producto') }}</th>
+                                    <th class="text-center" style="width: 80px;">{{ _('Cant.') }}</th>
+                                    <th class="text-end" style="width: 100px;">{{ _('Costo U.') }}</th>
+                                    <th class="text-end" style="width: 100px;">{{ _('Subtotal') }}</th>
+                                    <th class="text-center" style="width: 50px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="carritoTbody">
+                                <tr id="filaVacia"><td colspan="5" class="text-center text-muted py-3"><em>Sin productos seleccionados</em></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
