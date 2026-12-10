@@ -3,7 +3,7 @@
 **Última actualización:** 29 de Noviembre, 2026
 **Último commit:** `41c8faa` (fix(pos): actualizar subtotal movil y unificar offcanvas)
 **HANDOFF anterior:** `HANDOFF_v9.5.md` (histórico congelado, ver raíz del proyecto)
-**Bitácoras históricas:** `bitacora/2026-10-sesiones.md`, `bitacora/2026-11-sesiones.md`
+**Bitácoras históricas:** `bitacora/2026-10-sesiones.md`, `bitacora/2026-11-sesiones.md`, `bitacora/2026-12-sesiones.md`
 **Tenants de prueba:** `bitacora/tenants_prueba.md` (incluye `tenant_31` y `tenant_34`)
 
 ---
