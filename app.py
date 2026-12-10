@@ -1267,11 +1267,7 @@ app.config['PERMANENT_SESSION_LIFETIME'] = 3600
 # Tokens CSRF firmados. Complementa la validación por Origin/Referer
 # existente en _validar_origen_csrf() (defensa en profundidad).
 csrf = CSRFProtect(app)
-
-
-# 🛡️ FIX DEFINITIVO PARA DESARROLLO: Desactivar CSRF temporalmente
-# NOTA: En producción (Docker + HTTPS), restaurar a True o quitar esta línea
-app.config['WTF_CSRF_ENABLED'] = False
+# app.config['WTF_CSRF_ENABLED'] = False  # <-- Comentado: CSRF reactivado
 
 # =============================================
 # =============================================

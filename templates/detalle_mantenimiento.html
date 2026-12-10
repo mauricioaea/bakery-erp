@@ -4,148 +4,126 @@
 
 {% block extra_css %}
 <style>
+    /* ============================================ */
+    /* CSS específico del Detalle de Mantenimiento  */
+    /* Scoped dentro de .wrapper-detalle_mantenimiento */
+    /* ============================================ */
+    .wrapper-detalle_mantenimiento {
+        font-family: 'Arial', sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+    }
+    
     .wrapper-detalle_mantenimiento * {
-        /* Aislamiento preventivo */
         box-sizing: border-box;
     }
     
-        body {
-            font-family: 'Arial', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .container {
-            max-width: 700px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 15px;
-            padding: 30px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-        }
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-            border-bottom: 2px solid #f0f0f0;
-            padding-bottom: 15px;
-        }
-        .header h1 {
-            color: #333;
-            font-size: 1.5em;
-        }
-        .btn {
-            padding: 10px 20px;
-            border-radius: 25px;
-            text-decoration: none;
-            font-weight: bold;
-            border: none;
-            cursor: pointer;
-            display: inline-block;
-        }
-        .btn-secondary {
-            background: #6c757d;
-            color: white;
-        }
-        .btn-primary {
-            background: #667eea;
-            color: white;
-        }
-        .btn:hover {
-            transform: scale(1.05);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        }
-        .detail-card {
-            background: #f8f9fa;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 20px;
-        }
-        .detail-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 10px 0;
-            border-bottom: 1px solid #eee;
-        }
-        .detail-row:last-child {
-            border-bottom: none;
-        }
-        .detail-label {
-            font-weight: bold;
-            color: #555;
-        }
-        .detail-value {
-            color: #333;
-            text-align: right;
-            max-width: 60%;
-        }
-        .descripcion-box {
-            background: white;
-            padding: 15px;
-            border-radius: 8px;
-            margin-top: 10px;
-            border-left: 4px solid #667eea;
-        }
-        .notas-box {
-            background: #fff8e1;
-            padding: 15px;
-            border-radius: 8px;
-            margin-top: 10px;
-            border-left: 4px solid #ffc107;
-        }
-        .badge {
-            padding: 4px 12px;
-            border-radius: 15px;
-            font-size: 0.8em;
-            font-weight: bold;
-        }
-        .badge-preventivo { background: #17a2b8; color: white; }
-        .badge-correctivo { background: #ffc107; color: black; }
-        .badge-reparacion { background: #fd7e14; color: white; }
-        .badge-ACTIVO { background: #28a745; color: white; }
-        .badge-MANTENIMIENTO { background: #ffc107; color: black; }
-        .badge-INACTIVO { background: #dc3545; color: white; }
-        .actions {
-            display: flex;
-            gap: 10px;
-            margin-top: 20px;
-            flex-wrap: wrap;
-        }
-        @media (max-width: 768px) {
-            .container { padding: 20px; }
-            .detail-row { flex-direction: column; align-items: flex-start; gap: 5px; }
-            .detail-value { text-align: left; max-width: 100%; }
-            .header { flex-direction: column; gap: 10px; text-align: center; }
-            .actions { justify-content: center; }
-        }
+    .wrapper-detalle_mantenimiento .container {
+        max-width: 700px;
+        margin: 0 auto;
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+    .wrapper-detalle_mantenimiento .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        border-bottom: 2px solid #f0f0f0;
+        padding-bottom: 15px;
+    }
+    .wrapper-detalle_mantenimiento .header h1 {
+        color: #333;
+        font-size: 1.5em;
+    }
+    .wrapper-detalle_mantenimiento .btn {
+        padding: 10px 20px;
+        border-radius: 25px;
+        text-decoration: none;
+        font-weight: bold;
+        border: none;
+        cursor: pointer;
+        display: inline-block;
+    }
+    .wrapper-detalle_mantenimiento .btn-secondary { background: #6c757d; color: white; }
+    .wrapper-detalle_mantenimiento .btn-primary { background: #667eea; color: white; }
+    .wrapper-detalle_mantenimiento .btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+    .wrapper-detalle_mantenimiento .detail-card {
+        background: #f8f9fa;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    .wrapper-detalle_mantenimiento .detail-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 0;
+        border-bottom: 1px solid #eee;
+    }
+    .wrapper-detalle_mantenimiento .detail-row:last-child {
+        border-bottom: none;
+    }
+    .wrapper-detalle_mantenimiento .detail-label {
+        font-weight: bold;
+        color: #555;
+    }
+    .wrapper-detalle_mantenimiento .detail-value {
+        color: #333;
+        text-align: right;
+        max-width: 60%;
+    }
+    .wrapper-detalle_mantenimiento .descripcion-box {
+        background: white;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 10px;
+        border-left: 4px solid #667eea;
+    }
+    .wrapper-detalle_mantenimiento .notas-box {
+        background: #fff8e1;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 10px;
+        border-left: 4px solid #ffc107;
+    }
+    .wrapper-detalle_mantenimiento .badge {
+        padding: 4px 12px;
+        border-radius: 15px;
+        font-size: 0.8em;
+        font-weight: bold;
+    }
+    .wrapper-detalle_mantenimiento .badge-preventivo { background: #17a2b8; color: white; }
+    .wrapper-detalle_mantenimiento .badge-correctivo { background: #ffc107; color: black; }
+    .wrapper-detalle_mantenimiento .badge-reparacion { background: #fd7e14; color: white; }
+    .wrapper-detalle_mantenimiento .badge-ACTIVO { background: #28a745; color: white; }
+    .wrapper-detalle_mantenimiento .badge-MANTENIMIENTO { background: #ffc107; color: black; }
+    .wrapper-detalle_mantenimiento .badge-INACTIVO { background: #dc3545; color: white; }
+    .wrapper-detalle_mantenimiento .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+        flex-wrap: wrap;
+    }
 
-            /* Ajustes para móvil */
-        @media (max-width: 768px) {
-            .header {
-                padding: 15px !important;
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 10px;
-            }
-            .header h1 {
-                font-size: 1.3em !important;
-                margin-bottom: 0 !important;
-            }
-            .header .btn {
-                width: 100%;
-                text-align: center;
-            }
-            .actions {
-                flex-direction: column;
-                gap: 10px;
-            }
-            .actions .btn {
-                width: 100%;
-                text-align: center;
-            }
-        }
-    
+    /* MÓVILES */
+    @media (max-width: 768px) {
+        .wrapper-detalle_mantenimiento .container { padding: 20px; }
+        .wrapper-detalle_mantenimiento .detail-row { flex-direction: column; align-items: flex-start; gap: 5px; }
+        .wrapper-detalle_mantenimiento .detail-value { text-align: left; max-width: 100%; }
+        .wrapper-detalle_mantenimiento .header { flex-direction: column; gap: 10px; text-align: center; }
+        .wrapper-detalle_mantenimiento .actions { justify-content: center; }
+        .wrapper-detalle_mantenimiento .header { padding: 15px !important; flex-direction: column; align-items: flex-start; gap: 10px; }
+        .wrapper-detalle_mantenimiento .header h1 { font-size: 1.3em !important; margin-bottom: 0 !important; }
+        .wrapper-detalle_mantenimiento .header .btn { width: 100%; text-align: center; }
+        .wrapper-detalle_mantenimiento .actions { flex-direction: column; gap: 10px; }
+        .wrapper-detalle_mantenimiento .actions .btn { width: 100%; text-align: center; }
+    }
 </style>
 {% endblock %}
 
@@ -157,6 +135,7 @@
             <a href="{{ url_for('listar_mantenimientos', activo_id=mantenimiento.activo_fijo_id) }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left me-1"></i> Volver
             </a>
+        </div> <!-- 🛠️ ¡ESTE ERA EL DIV QUE FALTABA! -->
 
         <!-- Activo relacionado -->
         <div style="background: #e8f4fd; padding: 15px; border-radius: 8px; margin-bottom: 20px;">

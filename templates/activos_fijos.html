@@ -1,558 +1,284 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Activos Fijos - Panadería</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: 'Arial', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            overflow: hidden;
-        }
-        .header {
-            background: white;
-            padding: 30px;
-            text-align: center;
-            border-bottom: 3px solid #f8f9fa;
-        }
-        .header h1 {
-            color: #333;
-            margin-bottom: 10px;
-            font-size: 2.5em;
-        }
-        .subtitle {
-            color: #666;
-            font-size: 1.2em;
-        }
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            padding: 20px;
-            background: #f8f9fa;
-        }
-        .metric-card {
-            background: white;
-            padding: 20px;
-            border-radius: 10px;
-            text-align: center;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            border-left: 4px solid #ffc107;
-        }
-        .metric-value {
-            font-size: 2em;
-            font-weight: bold;
-            color: #333;
-            margin-bottom: 5px;
-        }
-        .metric-label {
-            color: #666;
-            font-size: 0.9em;
-        }
-        .actions-bar {
-            background: #ffc107;
-            padding: 15px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .btn {
-            padding: 10px 20px;
-            border-radius: 25px;
-            text-decoration: none;
-            font-weight: bold;
-            transition: all 0.3s ease;
-            border: none;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            white-space: nowrap;
-        }
-        .btn-primary {
-            background: #007bff;
-            color: white;
-        }
-        .btn-success {
-            background: #28a745;
-            color: white;
-        }
-        .btn-warning {
-            background: #ffc107;
-            color: black;
-        }
-        .btn:hover {
-            transform: scale(1.05);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        }
-        .content {
-            padding: 20px;
-        }
-        .assets-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-            gap: 20px;
-            margin-top: 20px;
-        }
-        .asset-card {
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            border: 1px solid #e9ecef;
-            transition: transform 0.3s ease;
-        }
-        .asset-card:hover {
-            transform: translateY(-5px);
-        }
-        .asset-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            margin-bottom: 15px;
-            gap: 10px;
-        }
-        .asset-name {
-            font-size: 1.2em;
-            font-weight: bold;
-            color: #333;
-            flex: 1;
-        }
-        .asset-category {
-            background: #e9ecef;
-            padding: 5px 10px;
-            border-radius: 15px;
-            font-size: 0.8em;
-            color: #666;
-            white-space: nowrap;
-        }
-        .asset-details {
-            margin-bottom: 15px;
-        }
-        .asset-detail {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 5px;
-            font-size: 0.9em;
-        }
-        .asset-value {
-            font-weight: bold;
-            color: #333;
-        }
-        .asset-actions {
-            display: flex;
-            gap: 10px;
-            margin-top: 15px;
-        }
-        .btn-sm {
-            padding: 8px 12px;
-            font-size: 0.8em;
-            min-height: 32px;
-        }
-        .empty-state {
-            text-align: center;
-            padding: 40px;
-            color: #666;
-        }
-        .empty-state i {
-            font-size: 3em;
-            margin-bottom: 15px;
-            opacity: 0.5;
-        }
-        .flash-messages {
-            margin-bottom: 20px;
-        }
-        .alert {
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 15px;
-            text-align: center;
-        }
-        .alert-success {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
-        }
-        .alert-error {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
-        }
-        .back-btn {
-            background: #6c757d;
-            color: white;
-            padding: 10px 20px;
-            border-radius: 25px;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            margin: 20px;
-            transition: all 0.3s ease;
-        }
-        .back-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-        }
+{% extends "layout_erp.html" %}
 
-        /* ===== MEDIA QUERIES CORREGIDAS PARA MÓVILES ===== */
-        
-        /* MÓVILES (0px - 767px) */
-        @media (max-width: 767px) {
-            body {
-                padding: 10px;
-                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                min-height: 100vh;
-            }
-            
-            .container {
-                border-radius: 10px;
-                margin: 0 auto;
-            }
-            
-            .header {
-                padding: 20px 15px;
-            }
-            
-            .header h1 {
-                font-size: 1.8em;
-                margin-bottom: 8px;
-            }
-            
-            .subtitle {
-                font-size: 1em;
-                line-height: 1.4;
-            }
-            
-            .metrics-grid {
-                grid-template-columns: 1fr 1fr;
-                gap: 15px;
-                padding: 15px;
-            }
-            
-            .metric-card {
-                padding: 15px;
-                border-left-width: 3px;
-            }
-            
-            .metric-value {
-                font-size: 1.5em;
-            }
-            
-            .metric-label {
-                font-size: 0.8em;
-            }
-            
-            /* CORRECCIÓN CRÍTICA: Barra de acciones */
-            .actions-bar {
-                padding: 12px 15px;
-                flex-direction: column;
-                align-items: stretch;
-                gap: 12px;
-            }
-            
-            .actions-bar > div:first-child {
-                text-align: center;
-                width: 100%;
-            }
-            
-            .actions-bar h3 {
-                text-align: center;
-                font-size: 1.1em;
-                margin: 0;
-                color: black;
-            }
-            
-            .actions-buttons {
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-                width: 100%;
-            }
-            
-            .btn {
-                padding: 12px 16px;
-                font-size: 0.9em;
-                width: 100%;
-                margin: 0;
-                min-height: 44px;
-            }
-            
-            .content {
-                padding: 15px;
-            }
-            
-            .content h3 {
-                font-size: 1.3em;
-                text-align: center;
-                margin-bottom: 15px;
-            }
-            
-            .assets-grid {
-                grid-template-columns: 1fr;
-                gap: 15px;
-                margin-top: 15px;
-            }
-            
-            .asset-card {
-                padding: 15px;
-                margin: 0;
-            }
-            
-            .asset-header {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 8px;
-            }
-            
-            .asset-name {
-                font-size: 1.1em;
-                width: 100%;
-            }
-            
-            .asset-category {
-                align-self: flex-start;
-            }
-            
-            .asset-details {
-                margin-bottom: 12px;
-            }
-            
-            .asset-detail {
-                font-size: 0.85em;
-                margin-bottom: 6px;
-            }
-            
-            .asset-actions {
-                justify-content: center;
-                gap: 8px;
-            }
-            
-            .btn-sm {
-                padding: 8px 12px;
-                font-size: 0.8em;
-                min-height: 36px;
-                flex: 1;
-            }
-            
-            .back-btn {
-                padding: 12px 16px;
-                font-size: 0.9em;
-                margin: 15px;
-                width: calc(100% - 30px);
-                justify-content: center;
-                min-height: 44px;
-            }
-            
-            .alert {
-                padding: 12px;
-                font-size: 0.9em;
-                margin: 0 15px 15px 15px;
-            }
-            
-            .empty-state {
-                padding: 30px 15px;
-            }
-            
-            .empty-state h3 {
-                font-size: 1.2em;
-            }
-            
-            .empty-state p {
-                font-size: 0.9em;
-            }
+{% block title %}Activos Fijos - Panadería{% endblock %}
 
-            /* Desactivar efectos hover en móviles */
-            .asset-card:hover {
-                transform: none;
-            }
-            
-            .btn:hover {
-                transform: none;
-            }
-            
-            .back-btn:hover {
-                transform: none;
-            }
-        }
-        
-        /* MÓVILES PEQUEÑOS (0px - 480px) */
-        @media (max-width: 480px) {
-            .header {
-                padding: 15px 12px;
-            }
-            
-            .header h1 {
-                font-size: 1.5em;
-            }
-            
-            .subtitle {
-                font-size: 0.9em;
-            }
-            
-            .metrics-grid {
-                grid-template-columns: 1fr;
-                gap: 12px;
-                padding: 12px;
-            }
-            
-            .metric-card {
-                padding: 12px;
-            }
-            
-            .metric-value {
-                font-size: 1.3em;
-            }
-            
-            .actions-bar {
-                padding: 10px 12px;
-                gap: 10px;
-            }
-            
-            .btn {
-                padding: 10px 12px;
-                font-size: 0.85em;
-            }
-            
-            .content {
-                padding: 12px;
-            }
-            
-            .asset-card {
-                padding: 12px;
-            }
-            
-            .asset-name {
-                font-size: 1em;
-            }
-            
-            .asset-detail {
-                font-size: 0.8em;
-            }
-            
-            .btn-sm {
-                padding: 6px 10px;
-                font-size: 0.75em;
-                min-height: 32px;
-            }
-        }
-        
-        /* ORIENTACIÓN LANDSCAPE EN MÓVILES */
-        @media (max-width: 767px) and (orientation: landscape) {
-            body {
-                padding: 5px;
-            }
-            
-            .container {
-                max-height: 95vh;
-                overflow-y: auto;
-            }
-            
-            .header {
-                padding: 12px;
-            }
-            
-            .header h1 {
-                font-size: 1.3em;
-            }
-            
-            .metrics-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 10px;
-                padding: 10px;
-            }
-            
-            .actions-bar {
-                padding: 8px 10px;
-                gap: 8px;
-            }
-            
-            .btn {
-                padding: 8px 10px;
-                font-size: 0.8em;
-            }
-            
-            .assets-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 10px;
-            }
-        }
-        
-        /* TABLETS (768px - 1023px) */
-        @media (min-width: 768px) and (max-width: 1023px) {
-            .container {
-                margin: 0 10px;
-            }
-            
-            .header h1 {
-                font-size: 2em;
-            }
-            
-            .metrics-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 15px;
-                padding: 15px;
-            }
-            
-            .actions-bar {
-                padding: 12px 15px;
-            }
-            
-            .btn {
-                padding: 10px 15px;
-                font-size: 0.9em;
-            }
-            
-            .assets-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 15px;
-            }
-        }
-        
-        /* MEJORAS DE ACCESIBILIDAD PARA MÓVILES */
-        @media (max-width: 767px) {
-            /* Mejorar legibilidad del texto */
-            body {
-                -webkit-text-size-adjust: 100%;
-            }
-            
-            /* Mejorar experiencia táctil */
-            .btn, .back-btn, .btn-sm {
-                min-height: 44px;
-                touch-action: manipulation;
-            }
-            
-            /* Scroll suave */
-            html {
-                scroll-behavior: smooth;
-            }
-        }
-    </style>
-    {% include '_csrf_head.html' %}
-    <link href="{{ url_for('static', filename='css/responsive.css') }}" rel="stylesheet">
-</head>
-<body>
+{% block extra_css %}
+<style>
+    /* ============================================ */
+    /* CSS específico de Activos Fijos              */
+    /* Scoped dentro de .activos-page               */
+    /* ============================================ */
+    .activos-page {
+        font-family: 'Arial', sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+    }
+    
+    .activos-page * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+    
+    .activos-page .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        overflow: hidden;
+    }
+    .activos-page .header {
+        background: white;
+        padding: 30px;
+        text-align: center;
+        border-bottom: 3px solid #f8f9fa;
+    }
+    .activos-page .header h1 {
+        color: #333;
+        margin-bottom: 10px;
+        font-size: 2.5em;
+    }
+    .activos-page .subtitle {
+        color: #666;
+        font-size: 1.2em;
+    }
+    .activos-page .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        padding: 20px;
+        background: #f8f9fa;
+    }
+    .activos-page .metric-card {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        text-align: center;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        border-left: 4px solid #ffc107;
+    }
+    .activos-page .metric-value {
+        font-size: 2em;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 5px;
+    }
+    .activos-page .metric-label {
+        color: #666;
+        font-size: 0.9em;
+    }
+    .activos-page .actions-bar {
+        background: #ffc107;
+        padding: 15px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .activos-page .btn {
+        padding: 10px 20px;
+        border-radius: 25px;
+        text-decoration: none;
+        font-weight: bold;
+        transition: all 0.3s ease;
+        border: none;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+    }
+    .activos-page .btn-primary { background: #007bff; color: white; }
+    .activos-page .btn-success { background: #28a745; color: white; }
+    .activos-page .btn-warning { background: #ffc107; color: black; }
+    .activos-page .btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+    .activos-page .content {
+        padding: 20px;
+    }
+    .activos-page .assets-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+    }
+    .activos-page .asset-card {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        border: 1px solid #e9ecef;
+        transition: transform 0.3s ease;
+    }
+    .activos-page .asset-card:hover {
+        transform: translateY(-5px);
+    }
+    .activos-page .asset-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 15px;
+        gap: 10px;
+    }
+    .activos-page .asset-name {
+        font-size: 1.2em;
+        font-weight: bold;
+        color: #333;
+        flex: 1;
+    }
+    .activos-page .asset-category {
+        background: #e9ecef;
+        padding: 5px 10px;
+        border-radius: 15px;
+        font-size: 0.8em;
+        color: #666;
+        white-space: nowrap;
+    }
+    .activos-page .asset-details {
+        margin-bottom: 15px;
+    }
+    .activos-page .asset-detail {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 5px;
+        font-size: 0.9em;
+    }
+    .activos-page .asset-value {
+        font-weight: bold;
+        color: #333;
+    }
+    .activos-page .asset-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+    }
+    .activos-page .btn-sm {
+        padding: 8px 12px;
+        font-size: 0.8em;
+        min-height: 32px;
+    }
+    .activos-page .empty-state {
+        text-align: center;
+        padding: 40px;
+        color: #666;
+    }
+    .activos-page .empty-state i {
+        font-size: 3em;
+        margin-bottom: 15px;
+        opacity: 0.5;
+    }
+    .activos-page .flash-messages { margin-bottom: 20px; }
+    .activos-page .alert {
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 15px;
+        text-align: center;
+    }
+    .activos-page .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .activos-page .alert-error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .activos-page .back-btn {
+        background: #6c757d;
+        color: white;
+        padding: 10px 20px;
+        border-radius: 25px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        margin: 20px;
+        transition: all 0.3s ease;
+    }
+    .activos-page .back-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+
+    /* MÓVILES (0px - 767px) */
+    @media (max-width: 767px) {
+        .activos-page { padding: 10px; }
+        .activos-page .container { border-radius: 10px; margin: 0 auto; }
+        .activos-page .header { padding: 20px 15px; }
+        .activos-page .header h1 { font-size: 1.8em; margin-bottom: 8px; }
+        .activos-page .subtitle { font-size: 1em; line-height: 1.4; }
+        .activos-page .metrics-grid { grid-template-columns: 1fr 1fr; gap: 15px; padding: 15px; }
+        .activos-page .metric-card { padding: 15px; border-left-width: 3px; }
+        .activos-page .metric-value { font-size: 1.5em; }
+        .activos-page .metric-label { font-size: 0.8em; }
+        .activos-page .actions-bar { padding: 12px 15px; flex-direction: column; align-items: stretch; gap: 12px; }
+        .activos-page .actions-bar > div:first-child { text-align: center; width: 100%; }
+        .activos-page .actions-bar h3 { text-align: center; font-size: 1.1em; margin: 0; color: black; }
+        .activos-page .actions-buttons { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+        .activos-page .btn { padding: 12px 16px; font-size: 0.9em; width: 100%; margin: 0; min-height: 44px; }
+        .activos-page .content { padding: 15px; }
+        .activos-page .content h3 { font-size: 1.3em; text-align: center; margin-bottom: 15px; }
+        .activos-page .assets-grid { grid-template-columns: 1fr; gap: 15px; margin-top: 15px; }
+        .activos-page .asset-card { padding: 15px; margin: 0; }
+        .activos-page .asset-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+        .activos-page .asset-name { font-size: 1.1em; width: 100%; }
+        .activos-page .asset-category { align-self: flex-start; }
+        .activos-page .asset-details { margin-bottom: 12px; }
+        .activos-page .asset-detail { font-size: 0.85em; margin-bottom: 6px; }
+        .activos-page .asset-actions { justify-content: center; gap: 8px; }
+        .activos-page .btn-sm { padding: 8px 12px; font-size: 0.8em; min-height: 36px; flex: 1; }
+        .activos-page .back-btn { padding: 12px 16px; font-size: 0.9em; margin: 15px; width: calc(100% - 30px); justify-content: center; min-height: 44px; }
+        .activos-page .alert { padding: 12px; font-size: 0.9em; margin: 0 15px 15px 15px; }
+        .activos-page .empty-state { padding: 30px 15px; }
+        .activos-page .empty-state h3 { font-size: 1.2em; }
+        .activos-page .empty-state p { font-size: 0.9em; }
+        .activos-page .asset-card:hover { transform: none; }
+        .activos-page .btn:hover { transform: none; }
+        .activos-page .back-btn:hover { transform: none; }
+    }
+
+    /* MÓVILES PEQUEÑOS (0px - 480px) */
+    @media (max-width: 480px) {
+        .activos-page .header { padding: 15px 12px; }
+        .activos-page .header h1 { font-size: 1.5em; }
+        .activos-page .subtitle { font-size: 0.9em; }
+        .activos-page .metrics-grid { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
+        .activos-page .metric-card { padding: 12px; }
+        .activos-page .metric-value { font-size: 1.3em; }
+        .activos-page .actions-bar { padding: 10px 12px; gap: 10px; }
+        .activos-page .btn { padding: 10px 12px; font-size: 0.85em; }
+        .activos-page .content { padding: 12px; }
+        .activos-page .asset-card { padding: 12px; }
+        .activos-page .asset-name { font-size: 1em; }
+        .activos-page .asset-detail { font-size: 0.8em; }
+        .activos-page .btn-sm { padding: 6px 10px; font-size: 0.75em; min-height: 32px; }
+    }
+
+    /* ORIENTACIÓN LANDSCAPE EN MÓVILES */
+    @media (max-width: 767px) and (orientation: landscape) {
+        .activos-page { padding: 5px; }
+        .activos-page .container { max-height: 95vh; overflow-y: auto; }
+        .activos-page .header { padding: 12px; }
+        .activos-page .header h1 { font-size: 1.3em; }
+        .activos-page .metrics-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 10px; }
+        .activos-page .actions-bar { padding: 8px 10px; gap: 8px; }
+        .activos-page .btn { padding: 8px 10px; font-size: 0.8em; }
+        .activos-page .assets-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    }
+
+    /* TABLETS (768px - 1023px) */
+    @media (min-width: 768px) and (max-width: 1023px) {
+        .activos-page .container { margin: 0 10px; }
+        .activos-page .header h1 { font-size: 2em; }
+        .activos-page .metrics-grid { grid-template-columns: repeat(2, 1fr); gap: 15px; padding: 15px; }
+        .activos-page .actions-bar { padding: 12px 15px; }
+        .activos-page .btn { padding: 10px 15px; font-size: 0.9em; }
+        .activos-page .assets-grid { grid-template-columns: repeat(2, 1fr); gap: 15px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="activos-page">
     <div class="container">
-        <!-- Botón Volver -->
-        <div>
-            <a href="{{ url_for('dashboard') }}" class="back-btn">← Volver al Dashboard</a>
-        </div>
+        <!-- Botón Volver eliminado (la casita del navbar cumple la función) -->
 
         <!-- Mensajes Flash -->
         <div class="flash-messages">
@@ -590,7 +316,7 @@
             </div>
         </div>
 
-        <!-- Barra de Acciones CORREGIDA -->
+        <!-- Barra de Acciones -->
         <div class="actions-bar">
             <div>
                 <h3>Acciones Rápidas</h3>
@@ -604,38 +330,38 @@
 
         <!-- Contenido Principal -->
         <div class="content">
-        <!-- BUSCADOR Y FILTROS -->
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; align-items: center; background: #f8f9fa; padding: 15px; border-radius: 8px;">
-            <div style="flex: 1; min-width: 200px;">
-                <input type="text" id="buscadorActivos" class="form-control" 
-                       placeholder="🔍 Buscar activos por nombre, categoría..." 
-                       onkeyup="filtrarActivos()"
-                       style="padding: 10px 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; width: 100%;">
+            <!-- BUSCADOR Y FILTROS -->
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; align-items: center; background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                <div style="flex: 1; min-width: 200px;">
+                    <input type="text" id="buscadorActivos" class="form-control" 
+                           placeholder="🔍 Buscar activos por nombre, categoría..." 
+                           onkeyup="filtrarActivos()"
+                           style="padding: 10px 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; width: 100%;">
+                </div>
+                <div>
+                    <select id="filtroEstadoActivos" class="form-control" onchange="filtrarActivos()"
+                            style="padding: 10px 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px;">
+                        <option value="">📊 Todos los estados</option>
+                        <option value="ACTIVO">✅ Activo</option>
+                        <option value="MANTENIMIENTO">🔧 Mantenimiento</option>
+                        <option value="INACTIVO">❌ Inactivo</option>
+                    </select>
+                </div>
+                <div>
+                    <span style="background: #6c757d; color: white; padding: 8px 15px; border-radius: 20px; font-size: 0.9em; display: inline-block;">
+                        Mostrando <span id="numActivos">0</span> activos
+                    </span>
+                </div>
+                <button onclick="limpiarFiltrosActivos()" class="btn btn-secondary btn-sm" 
+                        style="padding: 8px 15px; background: #6c757d; color: white; border: none; border-radius: 20px; cursor: pointer;">
+                    ❌ Limpiar
+                </button>
             </div>
-            <div>
-                <select id="filtroEstadoActivos" class="form-control" onchange="filtrarActivos()"
-                        style="padding: 10px 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px;">
-                    <option value="">📊 Todos los estados</option>
-                    <option value="ACTIVO">✅ Activo</option>
-                    <option value="MANTENIMIENTO">🔧 Mantenimiento</option>
-                    <option value="INACTIVO">❌ Inactivo</option>
-                </select>
-            </div>
-            <div>
-                <span style="background: #6c757d; color: white; padding: 8px 15px; border-radius: 20px; font-size: 0.9em; display: inline-block;">
-                    Mostrando <span id="numActivos">0</span> activos
-                </span>
-            </div>
-            <button onclick="limpiarFiltrosActivos()" class="btn btn-secondary btn-sm" 
-                    style="padding: 8px 15px; background: #6c757d; color: white; border: none; border-radius: 20px; cursor: pointer;">
-                ❌ Limpiar
-            </button>
-        </div>
-        <h3>📦 Activos Recientes</h3>
+            <h3>📦 Activos Recientes</h3>
             
             {% if activos %}
             <div class="assets-grid">
-                {% for activo in activos[:6] %}
+                {% for activo in activos %}
                 <div class="asset-card" data-nombre="{{ activo.nombre.lower() }}" data-categoria="{{ categorias[activo.categoria] }}" data-estado="{{ activo.estado }}" data-responsable="{{ (activo.responsable or "").lower() }}">
                     <div class="asset-header">
                         <div class="asset-name">{{ activo.nombre }}</div>
@@ -665,7 +391,7 @@
                     
                     <div class="asset-actions">
                         <a href="{{ url_for('lista_activos') }}" class="btn btn-primary btn-sm">👁️ Ver</a>
-                    <a href="{{ url_for('listar_mantenimientos', activo_id=activo.id) }}" class="btn btn-warning btn-sm">🔧 Mantenimiento</a>
+                        <a href="{{ url_for('listar_mantenimientos', activo_id=activo.id) }}" class="btn btn-warning btn-sm">🔧 Mantenimiento</a>
                         <a href="{{ url_for('editar_activo', id=activo.id) }}" class="btn btn-warning btn-sm">✏️ Editar</a>
                     </div>
                 </div>
@@ -683,25 +409,28 @@
             {% endif %}
         </div>
     </div>
+</div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log('🏢 Módulo de Activos Fijos cargado');
-            console.log('Total de activos: {{ total_activos }}');
-            console.log('Valor total: ${{ valor_total }}');
-            
-            // Mejorar experiencia en móviles
-            if (window.innerWidth <= 767) {
-                // Optimizar botones para pantallas táctiles
-                document.querySelectorAll('.btn, .back-btn, .btn-sm').forEach(btn => {
-                    btn.style.minHeight = '44px';
-                    btn.style.touchAction = 'manipulation';
-                });
-            }
-        });
-    </script>
+<!-- ============================================ -->
+<!-- SCRIPTS INYECTADOS AQUÍ (dentro del content) -->
+<!-- ============================================ -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('🏢 Módulo de Activos Fijos cargado');
+        console.log('Total de activos: {{ total_activos }}');
+        console.log('Valor total: ${{ valor_total }}');
+        
+        // Mejorar experiencia en móviles
+        if (window.innerWidth <= 767) {
+            document.querySelectorAll('.btn, .back-btn, .btn-sm').forEach(btn => {
+                btn.style.minHeight = '44px';
+                btn.style.touchAction = 'manipulation';
+            });
+        }
+    });
+</script>
 
-    <script>
+<script>
     // ============================================
     // BUSCADOR Y FILTROS PARA ACTIVOS FIJOS
     // ============================================
@@ -740,7 +469,7 @@
     document.addEventListener('DOMContentLoaded', function() {
         setTimeout(filtrarActivos, 500);
     });
-    </script>
+</script>
 
 <script>
     function limpiarFiltrosActivos() {
@@ -748,7 +477,5 @@
         document.getElementById('filtroEstadoActivos').value = '';
         filtrarActivos();
     }
-
 </script>
-</body>
-</html>
+{% endblock %}

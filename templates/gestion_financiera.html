@@ -1,350 +1,357 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestión Financiera - Panadería</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: 'Arial', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-        .header {
-            background: white;
-            padding: 25px;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            margin-bottom: 25px;
-            text-align: center;
-        }
-        .header h1 {
-            color: #333;
-            margin-bottom: 10px;
-            font-size: 2.2em;
-        }
-        .subtitle {
-            color: #666;
-            font-size: 1.1em;
-        }
-        .dashboard-cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-            margin-bottom: 25px;
-        }
-        .card {
-            background: white;
-            padding: 25px;
-            border-radius: 15px;
-            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
-            margin-bottom: 25px;
-        }
-        .card h3 {
-            color: #333;
-            margin-bottom: 15px;
-            font-size: 1.3em;
-        }
-        .saldo-card {
-            text-align: center;
-            border-left: 5px solid #27ae60;
-        }
-        .saldo-monto {
-            font-size: 2.5em;
-            font-weight: bold;
-            color: #27ae60;
-            margin: 10px 0;
-        }
-        .alerta-card {
-            border-left: 5px solid #e74c3c;
-        }
-        .alerta-monto {
-            font-size: 1.5em;
-            font-weight: bold;
-            color: #e74c3c;
-        }
-        .btn {
-            display: inline-block;
-            padding: 12px 25px;
-            border-radius: 25px;
-            text-decoration: none;
-            font-weight: bold;
-            transition: all 0.3s ease;
-            border: none;
-            cursor: pointer;
-            margin: 5px;
-        }
-        .btn-primary {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-        }
-        .btn-success {
-            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
-            color: white;
-        }
-        .btn-warning {
-            background: linear-gradient(135deg, #f39c12 0%, #f1c40f 100%);
-            color: white;
-        }
-        .btn-danger {
-            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
-            color: white;
-        }
-        .btn-info {
-            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-            color: white;
-        }
-        .btn-secondary {
-            background: #95a5a6;
-            color: white;
-        }
-        .btn:hover {
-            transform: scale(1.05);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        }
-        .transacciones-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 25px;
-        }
-        .transaccion-item {
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 10px;
-            border-left: 4px solid;
-        }
-        .ingreso {
-            background: #d4edda;
-            border-left-color: #27ae60;
-        }
-        .egreso {
-            background: #f8d7da;
-            border-left-color: #e74c3c;
-        }
-        .transaccion-monto {
-            font-weight: bold;
-            font-size: 1.2em;
-        }
-        .ingreso .transaccion-monto {
-            color: #27ae60;
-        }
-        .egreso .transaccion-monto {
-            color: #e74c3c;
-        }
-        .form-group {
-            margin-bottom: 15px;
-        }
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-            color: #333;
-        }
-        .form-control {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            font-size: 1em;
-        }
-        .flash-messages {
-            margin-bottom: 20px;
-        }
-        .alert {
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 15px;
-            text-align: center;
-        }
-        .alert-success {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
-        }
-        .alert-error {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
-        }
-        .nav-buttons {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin: 20px 0;
-        }
-        .saldo-section {
-            text-align: center;
-            border-left: 5px solid #27ae60;
-        }
-        .metodos-pago {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 15px;
-        }
-        .metodo-item {
-            padding: 10px;
-            background: #f8f9fa;
-            border-radius: 8px;
-        }
-        .historial-item {
-            padding: 15px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            margin-bottom: 10px;
-            border-left: 4px solid #667eea;
-        }
-        .historial-fecha {
-            font-weight: bold;
-            margin-bottom: 5px;
-        }
-        .historial-totals {
-            display: flex;
-            gap: 20px;
-        }
-        .ingreso-text {
-            color: #27ae60;
-            font-weight: bold;
-        }
-        .egreso-text {
-            color: #e74c3c;
-            font-weight: bold;
-        }
-        .estadisticas-container {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            margin: 20px 0;
-        }
-        .estadistica-card {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 10px;
-            text-align: center;
-        }
-        .estadistica-label {
-            color: #666;
-            font-size: 0.9em;
-        }
-        .estadistica-valor {
-            font-size: 1.8em;
-            font-weight: bold;
-            color: #333;
-        }
-        .depositos-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 15px;
-        }
-        .depositos-table th,
-        .depositos-table td {
-            padding: 12px;
-            border: 1px solid #ddd;
-            text-align: left;
-        }
-        .depositos-table th {
-            background: #f8f9fa;
-            font-weight: bold;
-        }
-        .depositos-table tr:hover {
-            background: #f8f9fa;
-        }
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 1000;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0,0,0,0.5);
-            overflow: auto;
-        }
-        .modal-content {
-            background: white;
-            margin: 5% auto;
-            padding: 0;
-            width: 90%;
-            max-width: 600px;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        }
-        .modal-header {
-            padding: 20px;
-            border-bottom: 1px solid #eee;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .modal-header h3 {
-            margin: 0;
-        }
-        .close-modal {
-            background: none;
-            border: none;
-            font-size: 1.5em;
-            cursor: pointer;
-            color: #999;
-        }
-        .close-modal:hover {
-            color: #333;
-        }
-        .modal-body {
-            padding: 20px;
-        }
-        .modal-footer {
-            padding: 20px;
-            border-top: 1px solid #eee;
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-        }
-        .form-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
-        }
-        .form-full-width {
-            grid-column: 1 / -1;
-        }
-        .estado-registrado { color: #f39c12; font-weight: bold; }
-        .estado-conciliado { color: #27ae60; font-weight: bold; }
-        .estado-anulado { color: #e74c3c; font-weight: bold; }
-        .badge { 
-            padding: 3px 8px; 
-            border-radius: 12px; 
-            font-size: 0.8em; 
-            background: #3498db; 
-            color: white;
-        }
-        .acciones-cell {
-            display: flex;
-            gap: 5px;
-            flex-wrap: wrap;
-        }
-        .btn-sm {
-            padding: 5px 10px;
-            font-size: 0.8em;
-        }
-        @media (max-width: 768px) {
-            .metodos-pago { grid-template-columns: 1fr; }
-            .estadisticas-container { grid-template-columns: 1fr; }
-            .form-grid { grid-template-columns: 1fr; }
-        }
-    </style>
-    {% include '_csrf_head.html' %}
-</head>
-<body>
+{% extends "layout_erp.html" %}
+
+{% block title %}Gestión Financiera - Panadería{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ============================================ */
+    /* CSS específico del módulo financiero         */
+    /* Scoped dentro de .financiera-page            */
+    /* ============================================ */
+    .financiera-page {
+        font-family: 'Arial', sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+    }
+    
+    .financiera-page * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+    
+    .financiera-page .container {
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+    .financiera-page .header {
+        background: white;
+        padding: 25px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        margin-bottom: 25px;
+        text-align: center;
+    }
+    .financiera-page .header h1 {
+        color: #333;
+        margin-bottom: 10px;
+        font-size: 2.2em;
+    }
+    .financiera-page .subtitle {
+        color: #666;
+        font-size: 1.1em;
+    }
+    .financiera-page .dashboard-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+    .financiera-page .card {
+        background: white;
+        padding: 25px;
+        border-radius: 15px;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        margin-bottom: 25px;
+    }
+    .financiera-page .card h3 {
+        color: #333;
+        margin-bottom: 15px;
+        font-size: 1.3em;
+    }
+    .financiera-page .saldo-card {
+        text-align: center;
+        border-left: 5px solid #27ae60;
+    }
+    .financiera-page .saldo-monto {
+        font-size: 2.5em;
+        font-weight: bold;
+        color: #27ae60;
+        margin: 10px 0;
+    }
+    .financiera-page .alerta-card {
+        border-left: 5px solid #e74c3c;
+    }
+    .financiera-page .alerta-monto {
+        font-size: 1.5em;
+        font-weight: bold;
+        color: #e74c3c;
+    }
+    .financiera-page .btn {
+        display: inline-block;
+        padding: 12px 25px;
+        border-radius: 25px;
+        text-decoration: none;
+        font-weight: bold;
+        transition: all 0.3s ease;
+        border: none;
+        cursor: pointer;
+        margin: 5px;
+    }
+    .financiera-page .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+    .financiera-page .btn-success {
+        background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+        color: white;
+    }
+    .financiera-page .btn-warning {
+        background: linear-gradient(135deg, #f39c12 0%, #f1c40f 100%);
+        color: white;
+    }
+    .financiera-page .btn-danger {
+        background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        color: white;
+    }
+    .financiera-page .btn-info {
+        background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+        color: white;
+    }
+    .financiera-page .btn-secondary {
+        background: #95a5a6;
+        color: white;
+    }
+    .financiera-page .btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+    .financiera-page .transacciones-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 25px;
+    }
+    .financiera-page .transaccion-item {
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 10px;
+        border-left: 4px solid;
+    }
+    .financiera-page .ingreso {
+        background: #d4edda;
+        border-left-color: #27ae60;
+    }
+    .financiera-page .egreso {
+        background: #f8d7da;
+        border-left-color: #e74c3c;
+    }
+    .financiera-page .transaccion-monto {
+        font-weight: bold;
+        font-size: 1.2em;
+    }
+    .financiera-page .ingreso .transaccion-monto {
+        color: #27ae60;
+    }
+    .financiera-page .egreso .transaccion-monto {
+        color: #e74c3c;
+    }
+    .financiera-page .form-group {
+        margin-bottom: 15px;
+    }
+    .financiera-page .form-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        color: #333;
+    }
+    .financiera-page .form-control {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        font-size: 1em;
+    }
+    .financiera-page .flash-messages {
+        margin-bottom: 20px;
+    }
+    .financiera-page .alert {
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 15px;
+        text-align: center;
+    }
+    .financiera-page .alert-success {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+    }
+    .financiera-page .alert-error {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+    }
+    .financiera-page .nav-buttons {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 20px 0;
+    }
+    .financiera-page .saldo-section {
+        text-align: center;
+        border-left: 5px solid #27ae60;
+    }
+    .financiera-page .metodos-pago {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 15px;
+    }
+    .financiera-page .metodo-item {
+        padding: 10px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    .financiera-page .historial-item {
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        border-left: 4px solid #667eea;
+    }
+    .financiera-page .historial-fecha {
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+    .financiera-page .historial-totals {
+        display: flex;
+        gap: 20px;
+    }
+    .financiera-page .ingreso-text {
+        color: #27ae60;
+        font-weight: bold;
+    }
+    .financiera-page .egreso-text {
+        color: #e74c3c;
+        font-weight: bold;
+    }
+    .financiera-page .estadisticas-container {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        margin: 20px 0;
+    }
+    .financiera-page .estadistica-card {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 10px;
+        text-align: center;
+    }
+    .financiera-page .estadistica-label {
+        color: #666;
+        font-size: 0.9em;
+    }
+    .financiera-page .estadistica-valor {
+        font-size: 1.8em;
+        font-weight: bold;
+        color: #333;
+    }
+    .financiera-page .depositos-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+    .financiera-page .depositos-table th,
+    .financiera-page .depositos-table td {
+        padding: 12px;
+        border: 1px solid #ddd;
+        text-align: left;
+    }
+    .financiera-page .depositos-table th {
+        background: #f8f9fa;
+        font-weight: bold;
+    }
+    .financiera-page .depositos-table tr:hover {
+        background: #f8f9fa;
+    }
+    .financiera-page .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0,0,0,0.5);
+        overflow: auto;
+    }
+    .financiera-page .modal-content {
+        background: white;
+        margin: 5% auto;
+        padding: 0;
+        width: 90%;
+        max-width: 600px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    .financiera-page .modal-header {
+        padding: 20px;
+        border-bottom: 1px solid #eee;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .financiera-page .modal-header h3 {
+        margin: 0;
+    }
+    .financiera-page .close-modal {
+        background: none;
+        border: none;
+        font-size: 1.5em;
+        cursor: pointer;
+        color: #999;
+    }
+    .financiera-page .close-modal:hover {
+        color: #333;
+    }
+    .financiera-page .modal-body {
+        padding: 20px;
+    }
+    .financiera-page .modal-footer {
+        padding: 20px;
+        border-top: 1px solid #eee;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+    }
+    .financiera-page .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+    }
+    .financiera-page .form-full-width {
+        grid-column: 1 / -1;
+    }
+    .financiera-page .estado-registrado { color: #f39c12; font-weight: bold; }
+    .financiera-page .estado-conciliado { color: #27ae60; font-weight: bold; }
+    .financiera-page .estado-anulado { color: #e74c3c; font-weight: bold; }
+    .financiera-page .badge { 
+        padding: 3px 8px; 
+        border-radius: 12px; 
+        font-size: 0.8em; 
+        background: #3498db; 
+        color: white;
+    }
+    .financiera-page .acciones-cell {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+    }
+    .financiera-page .btn-sm {
+        padding: 5px 10px;
+        font-size: 0.8em;
+    }
+    @media (max-width: 768px) {
+        .financiera-page .metodos-pago { grid-template-columns: 1fr; }
+        .financiera-page .estadisticas-container { grid-template-columns: 1fr; }
+        .financiera-page .form-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="financiera-page">
+    <div class="container">
     <div class="flash-messages">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -605,30 +612,515 @@
         </div>
 
         <!-- Tabla de Depósitos -->
-        <table class="depositos-table" id="tablaDepositos">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Fecha</th>
-                    <th>Descripción</th>
-                    <th>Monto</th>
-                    <th>Método</th>
-                    <th>Cuenta</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
+        <div class="table-responsive">
+            <table class="depositos-table" id="tablaDepositos">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Fecha</th>
+                        <th>Descripción</th>
+                        <th>Monto</th>
+                        <th>Método</th>
+                        <th>Cuenta</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr id="sinDepositos">
+                        <td colspan="8" style="text-align: center; padding: 40px; color: #7f8c8d;">
+                            <i class="fas fa-search" style="font-size: 2em; margin-bottom: 10px; display: block;"></i>
+                            No hay depósitos para mostrar. <a href="#" onclick="abrirModalDeposito('crear')">Crear el primer depósito</a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div><script>
+    // ========== FUNCIONES DE UTILIDAD ==========
+    window.mostrarProveedores = function(categoria) {
+        const proveedorGroup = document.getElementById('proveedor-group');
+        if (categoria === 'MATERIAS_PRIMAS') {
+            proveedorGroup.style.display = 'block';
+        } else {
+            proveedorGroup.style.display = 'none';
+            document.querySelector('select[name="proveedor_id"]').value = '';
+        }
+    }
+
+    // ========== FUNCIONES DE DEPÓSITOS ==========
+    let paginaActual = 1;
+    const limitePorPagina = 50;
+    let hayMasDepositos = true;
+
+    window.cargarDepositos = function(resetear = true) {
+        if (resetear) {
+            paginaActual = 1;
+            hayMasDepositos = true;
+            const tbody = document.querySelector('#tablaDepositos tbody');
+            if (tbody) tbody.innerHTML = '';
+        }
+        if (!hayMasDepositos) return;
+
+        const fechaInicio = '2026-01-01';
+        const fechaFin = new Date().toISOString().split('T')[0];
+
+        fetch(`/depositos_bancarios?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    renderizarDepositos(data.depositos);
+                    actualizarEstadisticas(data.depositos);
+                } else {
+                    console.error('Error al cargar depósitos:', data.error);
+                }
+            })
+            .catch(error => console.error('Error:', error));
+    }
+
+    let mostrarTodosDepositos = false;
+
+    window.renderizarDepositos = function(depositos) {
+        const tbody = document.querySelector('#tablaDepositos tbody');
+        if (!tbody) return;
+
+        if (!depositos || depositos.length === 0) {
+            tbody.innerHTML = `
                 <tr id="sinDepositos">
                     <td colspan="8" style="text-align: center; padding: 40px; color: #7f8c8d;">
                         <i class="fas fa-search" style="font-size: 2em; margin-bottom: 10px; display: block;"></i>
                         No hay depósitos para mostrar. <a href="#" onclick="abrirModalDeposito('crear')">Crear el primer depósito</a>
                     </td>
                 </tr>
-            </tbody>
-        </table>
-    </div>
-</div>
+            `;
+            return;
+        }
+
+        const limite = 5;
+        const depositosMostrar = mostrarTodosDepositos ? depositos : depositos.slice(0, limite);
+
+        tbody.innerHTML = '';
+        depositosMostrar.forEach(deposito => {
+            const fila = document.createElement('tr');
+            const monto = parseFloat(deposito.monto);
+            const montoFormateado = `$${monto.toLocaleString('es-CO')}`;
+            const claseEstado = `estado-${deposito.estado ? deposito.estado.toLowerCase() : 'registrado'}`;
+
+            let acciones = '';
+            
+            if (deposito.estado === 'REGISTRADO') {
+                acciones = `
+                    <button class="btn btn-success btn-sm" onclick="conciliarDeposito(${deposito.id})">Conciliar</button>
+                    <button class="btn btn-info btn-sm" onclick="abrirModalDeposito('editar', ${deposito.id})">Editar</button>
+                    <button class="btn btn-warning btn-sm" onclick="abrirModalAnular(${deposito.id}, ${monto}, 'anular')">Anular</button>
+                    <button class="btn btn-danger btn-sm" onclick="confirmarEliminarDeposito(${deposito.id})">Eliminar</button>
+                `;
+            } else if (deposito.estado === 'CONCILIADO') {
+                let btnDesconciliar = '';
+                if (window.currentUserRol !== 'cajero') {
+                    btnDesconciliar = `<button class="btn btn-info btn-sm" onclick="abrirModalAnular(${deposito.id}, ${monto}, 'desconciliar')">Desconciliar</button>`;
+                }
+                acciones = `
+                    <button class="btn btn-secondary btn-sm" onclick="abrirModalDeposito('ver', ${deposito.id})">Ver</button>
+                    ${btnDesconciliar}
+                `;
+            } else {
+                acciones = `
+                    <button class="btn btn-secondary btn-sm" onclick="abrirModalDeposito('ver', ${deposito.id})">Ver</button>
+                `;
+            }
+
+            fila.innerHTML = `
+                <td>${deposito.id}</td>
+                <td>${deposito.fecha_deposito}</td>
+                <td>${deposito.descripcion || 'Sin descripción'}</td>
+                <td><strong>${montoFormateado}</strong></td>
+                <td><span class="badge">${deposito.metodo_deposito || 'No especificado'}</span></td>
+                <td>${deposito.cuenta_bancaria || 'No especificada'}</td>
+                <td><span class="${claseEstado}">${deposito.estado}</span></td>
+                <td><div class="acciones-cell">${acciones}</div></td>
+            `;
+            tbody.appendChild(fila);
+        });
+
+        if (depositos.length > limite) {
+            const filaVerMas = document.createElement('tr');
+            if (mostrarTodosDepositos) {
+                filaVerMas.innerHTML = `
+                    <td colspan="8" style="text-align: center; padding: 15px;">
+                        <a href="#" onclick="toggleVerTodosDepositos(event)" class="btn btn-outline-secondary btn-sm">
+                            ← Mostrar solo últimos ${limite}
+                        </a>
+                    </td>
+                `;
+            } else {
+                filaVerMas.innerHTML = `
+                    <td colspan="8" style="text-align: center; padding: 15px;">
+                        <a href="#" onclick="toggleVerTodosDepositos(event)" class="btn btn-outline-primary btn-sm">
+                            Ver todos los depósitos (${depositos.length}) →
+                        </a>
+                    </td>
+                `;
+            }
+            tbody.appendChild(filaVerMas);
+        }
+    }
+
+    window.toggleVerTodosDepositos = function(event) {
+        event.preventDefault();
+        mostrarTodosDepositos = !mostrarTodosDepositos;
+        cargarDepositos(false);
+    }
+
+    window.actualizarEstadisticas = function(depositos) {
+        if (!depositos || depositos.length === 0) return;
+
+        const depositosValidos = depositos.filter(d => d.estado !== 'ANULADO');
+        const totalMonto = depositosValidos.reduce((sum, d) => sum + parseFloat(d.monto), 0);
+        const depositosConciliados = depositosValidos.filter(d => d.estado === 'CONCILIADO');
+        const totalConciliados = depositosConciliados.length;
+        const montoConciliado = depositosConciliados.reduce((sum, d) => sum + parseFloat(d.monto), 0);
+        const porcentajeConciliacion = (totalConciliados / depositos.length * 100) || 0;
+
+        const container = document.getElementById('estadisticasDepositos');
+        if (container) {
+            const cards = container.querySelectorAll('.estadistica-card');
+            if (cards.length >= 3) {
+                cards[0].querySelector('.estadistica-valor').textContent = `$${totalMonto.toLocaleString('es-CO')}`;
+                cards[1].querySelector('.estadistica-valor').textContent = `${porcentajeConciliacion.toFixed(0)}%`;
+                cards[2].querySelector('.estadistica-valor').textContent = `$${(totalMonto - montoConciliado).toLocaleString('es-CO')}`;
+            }
+        }
+    }
+
+    window.abrirModalDeposito = function(accion, id = null) {
+        const modal = document.getElementById('modalDeposito');
+        const titulo = document.getElementById('modalDepositoTitulo');
+        const form = document.getElementById('formDeposito');
+
+        if (!modal) return;
+
+        if (accion === 'crear') {
+            titulo.textContent = 'Nuevo Depósito Bancario';
+            form.reset();
+            document.getElementById('depositoId').value = '';
+            document.getElementById('fechaDeposito').value = new Date().toISOString().split('T')[0];
+            setModalModoLectura(false);
+            document.getElementById('infoAnulacion').style.display = 'none';
+        } else if ((accion === 'editar' || accion === 'ver') && id) {
+            titulo.textContent = 'Editar Depósito Bancario';
+            fetch(`/depositos_bancarios/${id}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.deposito) {
+                        const d = data.deposito;
+                        document.getElementById('depositoId').value = d.id;
+                        document.getElementById('fechaDeposito').value = d.fecha_deposito;
+                        document.getElementById('montoDeposito').value = d.monto;
+                        document.getElementById('descripcionDeposito').value = d.descripcion || '';
+                        document.getElementById('referenciaDeposito').value = d.referencia || '';
+                        document.getElementById('cuentaDeposito').value = d.cuenta_bancaria || '';
+                        document.getElementById('metodoDeposito').value = d.metodo_deposito || 'efectivo';
+                        document.getElementById('estadoDeposito').value = d.estado || 'REGISTRADO';
+
+                        const esConciliado = (d.estado === 'CONCILIADO');
+                        setModalModoLectura(esConciliado);
+                        titulo.textContent = esConciliado
+                            ? 'Ver Depósito (Conciliado — solo lectura)'
+                            : 'Editar Depósito Bancario';
+
+                        const infoAnulacion = document.getElementById('infoAnulacion');
+                        if (d.estado === 'ANULADO') {
+                            document.getElementById('textoMotivoAnulacion').textContent = d.motivo_anulacion || 'No especificado';
+                            document.getElementById('textoUsuarioAnulacion').textContent = d.usuario_id === 1 ? 'Administrador' : `Usuario #${d.usuario_id || 'Desconocido'}`;
+                            document.getElementById('textoFechaAnulacion').textContent = d.fecha_anulacion ? new Date(d.fecha_anulacion).toLocaleString() : 'Fecha desconocida';
+                            infoAnulacion.style.display = 'block';
+                        } else {
+                            infoAnulacion.style.display = 'none';
+                        }
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+        }
+        modal.style.display = 'block';
+    }
+
+    window.setModalModoLectura = function(soloLectura) {
+        const campos = [
+            'fechaDeposito', 'montoDeposito', 'descripcionDeposito',
+            'bancoDeposito', 'referenciaDeposito', 'cuentaDeposito',
+            'metodoDeposito', 'estadoDeposito'
+        ];
+        campos.forEach(campoId => {
+            const el = document.getElementById(campoId);
+            if (el) el.disabled = soloLectura;
+        });
+        const btnGuardar = document.getElementById('btnGuardarDeposito');
+        if (btnGuardar) btnGuardar.style.display = soloLectura ? 'none' : '';
+    }
+
+    window.cerrarModalDeposito = function() {
+        document.getElementById('modalDeposito').style.display = 'none';
+    }
+
+    window.cerrarModalConfirmacion = function() {
+        document.getElementById('modalConfirmacion').style.display = 'none';
+    }
+
+    window.cerrarModalConciliacion = function() {
+        document.getElementById('modalConciliacion').style.display = 'none';
+    }
+
+    window.abrirModalAnular = function(id, monto, modo = 'anular') {
+        const esDesconciliar = (modo === 'desconciliar');
+        window._depositoAAnular = id;
+        window._modoAnulacion = modo;
+        
+        document.getElementById('anularDepositoInfo').textContent = `#${id} por $${parseFloat(monto).toLocaleString('es-CO')}`;
+        document.getElementById('motivoAnulacion').value = '';
+        
+        const titulo = document.getElementById('tituloAnularDeposito');
+        const btn = document.querySelector('#modalAnularDeposito .btn-warning');
+        const header = document.getElementById('headerAnularDeposito');
+        
+        if (esDesconciliar) {
+            titulo.innerHTML = '🔄 Desconciliar Depósito';
+            btn.innerHTML = '<i class="fas fa-sync"></i> Desconciliar';
+            btn.className = 'btn btn-info';
+            header.style.backgroundColor = '#d1ecf1';
+            titulo.style.color = '#0c5460';
+        } else {
+            titulo.innerHTML = '⚠️ Anular Depósito';
+            btn.innerHTML = '<i class="fas fa-ban"></i> Anular';
+            btn.className = 'btn btn-warning';
+            header.style.backgroundColor = '#fff3cd';
+            titulo.style.color = '#856404';
+        }
+        
+        document.getElementById('modalAnularDeposito').style.display = 'block';
+    }
+
+    window.cerrarModalAnular = function() {
+        document.getElementById('modalAnularDeposito').style.display = 'none';
+        window._depositoAAnular = null;
+    }
+
+    window.confirmarAnulacion = function() {
+        const motivo = document.getElementById('motivoAnulacion').value.trim();
+        const modo = window._modoAnulacion || 'anular';
+        const esDesconciliar = (modo === 'desconciliar');
+        
+        if (!motivo) {
+            alert(`El motivo de ${esDesconciliar ? 'desconciliación' : 'anulación'} es obligatorio.`);
+            return;
+        }
+        const id = window._depositoAAnular;
+        if (!id) return;
+
+        const endpoint = esDesconciliar ? `/desconciliar/${id}` : `/anular/${id}`;
+        
+        fetch(`/depositos_bancarios${endpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ motivo: motivo })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(`Depósito ${esDesconciliar ? 'desconciliado' : 'anulado'} exitosamente`);
+                cerrarModalAnular();
+                cargarDepositos();
+            } else {
+                alert('Error: ' + (data.error || `Error al ${esDesconciliar ? 'desconciliar' : 'anular'}`));
+            }
+        })
+        .catch(error => alert('Error de conexión: ' + error.message));
+    }
+
+    window.abrirModalConciliacion = function() {
+        document.getElementById('modalConciliacion').style.display = 'block';
+        document.getElementById('fecha_corte').value = new Date().toISOString().split('T')[0];
+    }
+
+    window.guardarDeposito = function(event) {
+        if (event) event.preventDefault();
+
+        const id = document.getElementById('depositoId').value;
+        const esNuevo = !id;
+        const url = esNuevo ? '/depositos_bancarios/crear' : `/depositos_bancarios/editar/${id}`;
+
+        const data = {
+            fecha_deposito: document.getElementById('fechaDeposito').value,
+            monto: parseFloat(document.getElementById('montoDeposito').value),
+            descripcion: document.getElementById('descripcionDeposito').value,
+            referencia: document.getElementById('referenciaDeposito').value,
+            banco: document.getElementById('bancoDeposito').value,
+            cuenta_bancaria: document.getElementById('cuentaDeposito').value,
+            metodo_deposito: document.getElementById('metodoDeposito').value,
+            estado: document.getElementById('estadoDeposito').value
+        };
+
+        const btn = document.getElementById('btnGuardarDeposito');
+        const textoOriginal = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+        btn.disabled = true;
+
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                alert(esNuevo ? 'Depósito creado exitosamente' : 'Depósito actualizado exitosamente');
+                cerrarModalDeposito();
+                cargarDepositos();
+            } else {
+                alert('Error: ' + (result.error || 'Error al guardar'));
+            }
+        })
+        .catch(error => {
+            alert('Error de conexión: ' + error.message);
+        })
+        .finally(() => {
+            btn.innerHTML = textoOriginal;
+            btn.disabled = false;
+        });
+
+        return false;
+    }
+
+    window.conciliarDeposito = function(id) {
+        if (!confirm('¿Estás seguro de marcar este depósito como conciliado?')) return;
+
+        fetch(`/depositos_bancarios/conciliar/${id}`, { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Depósito conciliado exitosamente');
+                    cargarDepositos();
+                } else {
+                    alert('Error: ' + (data.error || 'Error al conciliar'));
+                }
+            })
+            .catch(error => alert('Error de conexión: ' + error.message));
+    }
+
+    window.confirmarEliminarDeposito = function(id) {
+        if (!confirm('¿Estás seguro de eliminar este depósito? Esta acción no se puede deshacer.')) return;
+        eliminarDeposito(id);
+    }
+
+    window.eliminarDeposito = function(id) {
+        fetch(`/depositos_bancarios/eliminar/${id}`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Depósito eliminado exitosamente');
+                cargarDepositos();
+            } else {
+                alert('Error: ' + (data.error || 'Error al eliminar'));
+            }
+        })
+        .catch(error => alert('Error de conexión: ' + error.message));
+    }
+
+    window.generarConciliacion = function() {
+        const fechaCorte = document.getElementById('fecha_corte').value;
+        const saldoExtracto = document.getElementById('saldo_extracto').value;
+
+        if (!fechaCorte || !saldoExtracto) {
+            alert('Por favor completa todos los campos');
+            return;
+        }
+
+        const url = `/generar_reporte_conciliacion?fecha_corte=${fechaCorte}&saldo_extracto=${saldoExtracto}`;
+        window.open(url, '_blank');
+        cerrarModalConciliacion();
+    }
+
+    // ========== INICIALIZACIÓN ==========
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('💰 Módulo Financiero cargado');
+
+        // Cargar depósitos
+        setTimeout(cargarDepositos, 500);
+
+        // Validación de cierre de caja
+        window.configurarValidacionCierre = function() {
+            const ventaTotalInput = document.querySelector('input[name="venta_total"]');
+            const efectivoInput = document.querySelector('input[name="efectivo"]');
+            const transferenciasInput = document.querySelector('input[name="transferencias"]');
+            const tarjetasInput = document.querySelector('input[name="tarjetas"]');
+            const validacionDiv = document.getElementById('validacion-total');
+            const mensajeValidacion = document.getElementById('mensaje-validacion');
+            const btnGuardar = document.getElementById('btn-guardar');
+
+            if (!ventaTotalInput || !validacionDiv) return;
+
+            window.validarTotal = function() {
+                const ventaTotal = parseFloat(ventaTotalInput.value) || 0;
+                const efectivo = parseFloat(efectivoInput?.value) || 0;
+                const transferencias = parseFloat(transferenciasInput?.value) || 0;
+
+                const sumaMetodos = efectivo + transferencias;
+                const diferencia = Math.abs(sumaMetodos - ventaTotal);
+
+                if (ventaTotal > 0 && sumaMetodos > 0 && diferencia > 1) {
+                    validacionDiv.style.display = 'block';
+                    mensajeValidacion.innerHTML = `La suma de los métodos de pago ($${sumaMetodos.toLocaleString()}) no coincide con el total vendido ($${ventaTotal.toLocaleString()}). Diferencia: $${diferencia.toLocaleString()}`;
+                    if (btnGuardar) {
+                        btnGuardar.disabled = true;
+                        btnGuardar.style.opacity = '0.6';
+                    }
+                } else {
+                    validacionDiv.style.display = 'none';
+                    if (btnGuardar) {
+                        btnGuardar.disabled = false;
+                        btnGuardar.style.opacity = '1';
+                    }
+                }
+            };
+
+            ;[ventaTotalInput, efectivoInput, transferenciasInput, tarjetasInput].forEach(input => {
+                if (input) input.addEventListener('input', validarTotal);
+            });
+            validarTotal();
+        }
+
+        configurarValidacionCierre();
+
+        // Cerrar modales al hacer clic fuera
+        document.addEventListener('click', function(event) {
+            const modales = ['modalDeposito', 'modalConfirmacion', 'modalConciliacion', 'modalAnularDeposito'];
+            modales.forEach(id => {
+                const modal = document.getElementById(id);
+                if (modal && event.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+        });
+        
+        // Cerrar con ESC
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                cerrarModalDeposito();
+                cerrarModalConfirmacion();
+                cerrarModalConciliacion();
+                cerrarModalAnular();
+            }
+        });
+    });
+
+    // ✅ Inyectamos el rol del usuario actual de forma segura
+    window.currentUserRol = "{{ current_user.rol }}";
+</script>
+
+
 
 <!-- ======================================== -->
 <!-- MODALES -->
@@ -780,499 +1272,5 @@
     </div>
 </div>
 
-<script>
-    // ========== FUNCIONES DE UTILIDAD ==========
-    function mostrarProveedores(categoria) {
-        const proveedorGroup = document.getElementById('proveedor-group');
-        if (categoria === 'MATERIAS_PRIMAS') {
-            proveedorGroup.style.display = 'block';
-        } else {
-            proveedorGroup.style.display = 'none';
-            document.querySelector('select[name="proveedor_id"]').value = '';
-        }
-    }
+{% endblock %}
 
-    // ========== FUNCIONES DE DEPÓSITOS ==========
-    let paginaActual = 1;
-    const limitePorPagina = 50;
-    let hayMasDepositos = true;
-
-    function cargarDepositos(resetear = true) {
-        if (resetear) {
-            paginaActual = 1;
-            hayMasDepositos = true;
-            const tbody = document.querySelector('#tablaDepositos tbody');
-            if (tbody) tbody.innerHTML = '';
-        }
-        if (!hayMasDepositos) return;
-
-        const fechaInicio = '2026-01-01';
-        const fechaFin = new Date().toISOString().split('T')[0];
-
-        fetch(`/depositos_bancarios?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`)
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    renderizarDepositos(data.depositos);
-                    actualizarEstadisticas(data.depositos);
-                } else {
-                    console.error('Error al cargar depósitos:', data.error);
-                }
-            })
-            .catch(error => console.error('Error:', error));
-    }
-
-    let mostrarTodosDepositos = false;   // ✅ Estado global
-
-    function renderizarDepositos(depositos) {
-        const tbody = document.querySelector('#tablaDepositos tbody');
-        if (!tbody) return;
-
-        if (!depositos || depositos.length === 0) {
-            tbody.innerHTML = `
-                <tr id="sinDepositos">
-                    <td colspan="8" style="text-align: center; padding: 40px; color: #7f8c8d;">
-                        <i class="fas fa-search" style="font-size: 2em; margin-bottom: 10px; display: block;"></i>
-                        No hay depósitos para mostrar. <a href="#" onclick="abrirModalDeposito('crear')">Crear el primer depósito</a>
-                    </td>
-                </tr>
-            `;
-            return;
-        }
-
-        const limite = 5;
-        const depositosMostrar = mostrarTodosDepositos ? depositos : depositos.slice(0, limite);
-
-        tbody.innerHTML = '';
-        depositosMostrar.forEach(deposito => {
-            const fila = document.createElement('tr');
-            const monto = parseFloat(deposito.monto);
-            const montoFormateado = `$${monto.toLocaleString('es-CO')}`;
-            const claseEstado = `estado-${deposito.estado ? deposito.estado.toLowerCase() : 'registrado'}`;
-
-            let acciones = '';
-            
-
-            if (deposito.estado === 'REGISTRADO') {
-                acciones = `
-                    <button class="btn btn-success btn-sm" onclick="conciliarDeposito(${deposito.id})">Conciliar</button>
-                    <button class="btn btn-info btn-sm" onclick="abrirModalDeposito('editar', ${deposito.id})">Editar</button>
-                    <button class="btn btn-warning btn-sm" onclick="abrirModalAnular(${deposito.id}, ${monto}, 'anular')">Anular</button>
-                    <button class="btn btn-danger btn-sm" onclick="confirmarEliminarDeposito(${deposito.id})">Eliminar</button>
-                `;
-            } else if (deposito.estado === 'CONCILIADO') {
-                let btnDesconciliar = '';
-                // ✅ Usamos JS puro. El backend ya bloquea a los cajeros, 
-                // pero aquí ocultamos el botón si el usuario es cajero
-                if (window.currentUserRol !== 'cajero') {
-                    btnDesconciliar = `<button class="btn btn-info btn-sm" onclick="abrirModalAnular(${deposito.id}, ${monto}, 'desconciliar')">Desconciliar</button>`;
-                }
-                acciones = `
-                    <button class="btn btn-secondary btn-sm" onclick="abrirModalDeposito('ver', ${deposito.id})">Ver</button>
-                    ${btnDesconciliar}
-                `;
-            } else {
-                acciones = `
-                    <button class="btn btn-secondary btn-sm" onclick="abrirModalDeposito('ver', ${deposito.id})">Ver</button>
-                `;
-            }
-
-            fila.innerHTML = `
-                <td>${deposito.id}</td>
-                <td>${deposito.fecha_deposito}</td>
-                <td>${deposito.descripcion || 'Sin descripción'}</td>
-                <td><strong>${montoFormateado}</strong></td>
-                <td><span class="badge">${deposito.metodo_deposito || 'No especificado'}</span></td>
-                <td>${deposito.cuenta_bancaria || 'No especificada'}</td>
-                <td><span class="${claseEstado}">${deposito.estado}</span></td>
-                <td><div class="acciones-cell">${acciones}</div></td>
-            `;
-            tbody.appendChild(fila);
-        });
-
-        // ✅ Botón "Ver todos" / "Mostrar menos"
-        if (depositos.length > limite) {
-            const filaVerMas = document.createElement('tr');
-            if (mostrarTodosDepositos) {
-                filaVerMas.innerHTML = `
-                    <td colspan="8" style="text-align: center; padding: 15px;">
-                        <a href="#" onclick="toggleVerTodosDepositos(event)" class="btn btn-outline-secondary btn-sm">
-                            ← Mostrar solo últimos ${limite}
-                        </a>
-                    </td>
-                `;
-            } else {
-                filaVerMas.innerHTML = `
-                    <td colspan="8" style="text-align: center; padding: 15px;">
-                        <a href="#" onclick="toggleVerTodosDepositos(event)" class="btn btn-outline-primary btn-sm">
-                            Ver todos los depósitos (${depositos.length}) →
-                        </a>
-                    </td>
-                `;
-            }
-            tbody.appendChild(filaVerMas);
-        }
-    }
-
-    function toggleVerTodosDepositos(event) {
-        event.preventDefault();
-        mostrarTodosDepositos = !mostrarTodosDepositos;
-        cargarDepositos(false);
-    }
-
-    function actualizarEstadisticas(depositos) {
-        if (!depositos || depositos.length === 0) return;
-
-        const depositosValidos = depositos.filter(d => d.estado !== 'ANULADO');   // ✅ excluye anulados
-        const totalMonto = depositosValidos.reduce((sum, d) => sum + parseFloat(d.monto), 0);
-        const depositosConciliados = depositosValidos.filter(d => d.estado === 'CONCILIADO');
-        const totalConciliados = depositosConciliados.length;
-        const montoConciliado = depositosConciliados.reduce((sum, d) => sum + parseFloat(d.monto), 0);
-        const porcentajeConciliacion = (totalConciliados / depositos.length * 100) || 0;
-
-        const container = document.getElementById('estadisticasDepositos');
-        if (container) {
-            const cards = container.querySelectorAll('.estadistica-card');
-            if (cards.length >= 3) {
-                cards[0].querySelector('.estadistica-valor').textContent = `$${totalMonto.toLocaleString('es-CO')}`;
-                cards[1].querySelector('.estadistica-valor').textContent = `${porcentajeConciliacion.toFixed(0)}%`;
-                cards[2].querySelector('.estadistica-valor').textContent = `$${(totalMonto - montoConciliado).toLocaleString('es-CO')}`;
-            }
-        }
-    }
-
-    function abrirModalDeposito(accion, id = null) {
-        const modal = document.getElementById('modalDeposito');
-        const titulo = document.getElementById('modalDepositoTitulo');
-        const form = document.getElementById('formDeposito');
-
-        if (!modal) return;
-
-        if (accion === 'crear') {
-            titulo.textContent = 'Nuevo Depósito Bancario';
-            form.reset();
-            document.getElementById('depositoId').value = '';
-            document.getElementById('fechaDeposito').value = new Date().toISOString().split('T')[0];
-            setModalModoLectura(false); // ✅ CRÍTICA-1: reset a editable
-            // ✅ Ocultar el recuadro rojo de anulación al crear un depósito nuevo
-            document.getElementById('infoAnulacion').style.display = 'none';
-        } else if ((accion === 'editar' || accion === 'ver') && id) {
-            titulo.textContent = 'Editar Depósito Bancario';
-            fetch(`/depositos_bancarios/${id}`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success && data.deposito) {
-                        const d = data.deposito;
-                        document.getElementById('depositoId').value = d.id;
-                        document.getElementById('fechaDeposito').value = d.fecha_deposito;
-                        document.getElementById('montoDeposito').value = d.monto;
-                        document.getElementById('descripcionDeposito').value = d.descripcion || '';
-                        document.getElementById('referenciaDeposito').value = d.referencia || '';
-                        document.getElementById('cuentaDeposito').value = d.cuenta_bancaria || '';
-                        document.getElementById('metodoDeposito').value = d.metodo_deposito || 'efectivo';
-                        document.getElementById('estadoDeposito').value = d.estado || 'REGISTRADO';
-
-                        // ✅ CRÍTICA-1: si está CONCILIADO → modo solo lectura
-                        const esConciliado = (d.estado === 'CONCILIADO');
-                        setModalModoLectura(esConciliado);
-                        titulo.textContent = esConciliado
-                            ? 'Ver Depósito (Conciliado — solo lectura)'
-                            : 'Editar Depósito Bancario';
-
-                        // ✅ DT-nueva-MEDIA (9 Nov): Mostrar recuadro de anulación
-                        const infoAnulacion = document.getElementById('infoAnulacion');
-                        if (d.estado === 'ANULADO') {
-                            document.getElementById('textoMotivoAnulacion').textContent = d.motivo_anulacion || 'No especificado';
-                            document.getElementById('textoUsuarioAnulacion').textContent = d.usuario_id === 1 ? 'Administrador' : `Usuario #${d.usuario_id || 'Desconocido'}`;
-                            document.getElementById('textoFechaAnulacion').textContent = d.fecha_anulacion ? new Date(d.fecha_anulacion).toLocaleString() : 'Fecha desconocida';
-                            infoAnulacion.style.display = 'block';
-                        } else {
-                            infoAnulacion.style.display = 'none';
-                        }
-                    }
-                })
-                .catch(error => console.error('Error:', error));
-        }
-        modal.style.display = 'block';
-    }
-
-    // 🔒 CRÍTICA-1: alterna el modal entre editable y solo-lectura.
-    // Deshabilita todos los inputs y oculta el botón Guardar cuando el depósito está CONCILIADO.
-    function setModalModoLectura(soloLectura) {
-        const campos = [
-            'fechaDeposito', 'montoDeposito', 'descripcionDeposito',
-            'bancoDeposito', 'referenciaDeposito', 'cuentaDeposito',
-            'metodoDeposito', 'estadoDeposito'
-        ];
-        campos.forEach(campoId => {
-            const el = document.getElementById(campoId);
-            if (el) el.disabled = soloLectura;
-        });
-        const btnGuardar = document.getElementById('btnGuardarDeposito');
-        if (btnGuardar) btnGuardar.style.display = soloLectura ? 'none' : '';
-    }
-
-    function cerrarModalDeposito() {
-        document.getElementById('modalDeposito').style.display = 'none';
-    }
-
-    function cerrarModalConfirmacion() {
-        document.getElementById('modalConfirmacion').style.display = 'none';
-    }
-
-    function cerrarModalConciliacion() {
-        document.getElementById('modalConciliacion').style.display = 'none';
-    }
-
-    // ✅ DT-nueva-MEDIA (9 Nov): Anulación de depósitos
-    function abrirModalAnular(id, monto, modo = 'anular') {
-        const esDesconciliar = (modo === 'desconciliar');
-        window._depositoAAnular = id;
-        window._modoAnulacion = modo;
-        
-        document.getElementById('anularDepositoInfo').textContent = `#${id} por $${parseFloat(monto).toLocaleString('es-CO')}`;
-        document.getElementById('motivoAnulacion').value = '';
-        
-        // Cambiar textos dinámicamente
-        const titulo = document.getElementById('tituloAnularDeposito');
-        const btn = document.querySelector('#modalAnularDeposito .btn-warning');
-        const header = document.getElementById('headerAnularDeposito');
-        
-        if (esDesconciliar) {
-            titulo.innerHTML = '🔄 Desconciliar Depósito';
-            btn.innerHTML = '<i class="fas fa-sync"></i> Desconciliar';
-            btn.className = 'btn btn-info'; // Azul para desconciliar
-            header.style.backgroundColor = '#d1ecf1'; // Fondo celeste
-            titulo.style.color = '#0c5460';
-        } else {
-            titulo.innerHTML = '⚠️ Anular Depósito';
-            btn.innerHTML = '<i class="fas fa-ban"></i> Anular';
-            btn.className = 'btn btn-warning'; // Amarillo para anular
-            header.style.backgroundColor = '#fff3cd';
-            titulo.style.color = '#856404';
-        }
-        
-        document.getElementById('modalAnularDeposito').style.display = 'block';
-    }
-
-    function cerrarModalAnular() {
-        document.getElementById('modalAnularDeposito').style.display = 'none';
-        window._depositoAAnular = null;
-    }
-
-    function confirmarAnulacion() {
-        const motivo = document.getElementById('motivoAnulacion').value.trim();
-        const modo = window._modoAnulacion || 'anular';
-        const esDesconciliar = (modo === 'desconciliar');
-        
-        if (!motivo) {
-            alert(`El motivo de ${esDesconciliar ? 'desconciliación' : 'anulación'} es obligatorio.`);
-            return;
-        }
-        const id = window._depositoAAnular;
-        if (!id) return;
-
-        const endpoint = esDesconciliar ? `/desconciliar/${id}` : `/anular/${id}`;
-        
-        fetch(`/depositos_bancarios${endpoint}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ motivo: motivo })
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                alert(`Depósito ${esDesconciliar ? 'desconciliado' : 'anulado'} exitosamente`);
-                cerrarModalAnular();
-                cargarDepositos();
-            } else {
-                alert('Error: ' + (data.error || `Error al ${esDecConciliar ? 'desconciliar' : 'anular'}`));
-            }
-        })
-        .catch(error => alert('Error de conexión: ' + error.message));
-    }
-
-    function abrirModalConciliacion() {
-        document.getElementById('modalConciliacion').style.display = 'block';
-        document.getElementById('fecha_corte').value = new Date().toISOString().split('T')[0];
-    }
-
-    function guardarDeposito(event) {
-        if (event) event.preventDefault();
-
-        const id = document.getElementById('depositoId').value;
-        const esNuevo = !id;
-        const url = esNuevo ? '/depositos_bancarios/crear' : `/depositos_bancarios/editar/${id}`;
-
-        const data = {
-            fecha_deposito: document.getElementById('fechaDeposito').value,
-            monto: parseFloat(document.getElementById('montoDeposito').value),
-            descripcion: document.getElementById('descripcionDeposito').value,
-            referencia: document.getElementById('referenciaDeposito').value,
-            banco: document.getElementById('bancoDeposito').value,
-            cuenta_bancaria: document.getElementById('cuentaDeposito').value,
-            metodo_deposito: document.getElementById('metodoDeposito').value,
-            estado: document.getElementById('estadoDeposito').value
-        };
-
-        const btn = document.getElementById('btnGuardarDeposito');
-        const textoOriginal = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
-        btn.disabled = true;
-
-        fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        })
-        .then(response => response.json())
-        .then(result => {
-            if (result.success) {
-                alert(esNuevo ? 'Depósito creado exitosamente' : 'Depósito actualizado exitosamente');
-                cerrarModalDeposito();
-                cargarDepositos();
-            } else {
-                alert('Error: ' + (result.error || 'Error al guardar'));
-            }
-        })
-        .catch(error => {
-            alert('Error de conexión: ' + error.message);
-        })
-        .finally(() => {
-            btn.innerHTML = textoOriginal;
-            btn.disabled = false;
-        });
-
-        return false;
-    }
-
-    function conciliarDeposito(id) {
-        if (!confirm('¿Estás seguro de marcar este depósito como conciliado?')) return;
-
-        fetch(`/depositos_bancarios/conciliar/${id}`, { method: 'POST' })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert('Depósito conciliado exitosamente');
-                    cargarDepositos();
-                } else {
-                    alert('Error: ' + (data.error || 'Error al conciliar'));
-                }
-            })
-            .catch(error => alert('Error de conexión: ' + error.message));
-    }
-
-    function confirmarEliminarDeposito(id) {
-        if (!confirm('¿Estás seguro de eliminar este depósito? Esta acción no se puede deshacer.')) return;
-        eliminarDeposito(id);
-    }
-
-    function eliminarDeposito(id) {
-        fetch(`/depositos_bancarios/eliminar/${id}`, {
-            method: 'POST'
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                alert('Depósito eliminado exitosamente');
-                cargarDepositos();
-            } else {
-                alert('Error: ' + (data.error || 'Error al eliminar'));
-            }
-        })
-        .catch(error => alert('Error de conexión: ' + error.message));
-    }
-
-    function generarConciliacion() {
-        const fechaCorte = document.getElementById('fecha_corte').value;
-        const saldoExtracto = document.getElementById('saldo_extracto').value;
-
-        if (!fechaCorte || !saldoExtracto) {
-            alert('Por favor completa todos los campos');
-            return;
-        }
-
-        const url = `/generar_reporte_conciliacion?fecha_corte=${fechaCorte}&saldo_extracto=${saldoExtracto}`;
-        window.open(url, '_blank');
-        cerrarModalConciliacion();
-    }
-
-    // ========== INICIALIZACIÓN ==========
-    document.addEventListener('DOMContentLoaded', function() {
-        console.log('💰 Módulo Financiero cargado');
-
-        // Cargar depósitos
-        setTimeout(cargarDepositos, 500);
-
-        // Validación de cierre de caja
-        function configurarValidacionCierre() {
-            const ventaTotalInput = document.querySelector('input[name="venta_total"]');
-            const efectivoInput = document.querySelector('input[name="efectivo"]');
-            const transferenciasInput = document.querySelector('input[name="transferencias"]');
-            const tarjetasInput = document.querySelector('input[name="tarjetas"]');
-            const validacionDiv = document.getElementById('validacion-total');
-            const mensajeValidacion = document.getElementById('mensaje-validacion');
-            const btnGuardar = document.getElementById('btn-guardar');
-
-            if (!ventaTotalInput || !validacionDiv) return;
-
-            function validarTotal() {
-                const ventaTotal = parseFloat(ventaTotalInput.value) || 0;
-                const efectivo = parseFloat(efectivoInput?.value) || 0;
-                const transferencias = parseFloat(transferenciasInput?.value) || 0;
-                
-
-                const sumaMetodos = efectivo + transferencias;
-                const diferencia = Math.abs(sumaMetodos - ventaTotal);
-
-                if (ventaTotal > 0 && sumaMetodos > 0 && diferencia > 1) {
-                    validacionDiv.style.display = 'block';
-                    mensajeValidacion.innerHTML = `La suma de los métodos de pago ($${sumaMetodos.toLocaleString()}) no coincide con el total vendido ($${ventaTotal.toLocaleString()}). Diferencia: $${diferencia.toLocaleString()}`;
-                    if (btnGuardar) {
-                        btnGuardar.disabled = true;
-                        btnGuardar.style.opacity = '0.6';
-                    }
-                } else {
-                    validacionDiv.style.display = 'none';
-                    if (btnGuardar) {
-                        btnGuardar.disabled = false;
-                        btnGuardar.style.opacity = '1';
-                    }
-                }
-            }
-
-            [ventaTotalInput, efectivoInput, transferenciasInput, tarjetasInput].forEach(input => {
-                if (input) input.addEventListener('input', validarTotal);
-            });
-            validarTotal();
-        }
-
-        configurarValidacionCierre();
-
-        // Cerrar modales al hacer clic fuera
-        document.addEventListener('click', function(event) {
-            const modales = ['modalDeposito', 'modalConfirmacion', 'modalConciliacion', 'modalAnularDeposito'];
-            modales.forEach(id => {
-                const modal = document.getElementById(id);
-                if (modal && event.target === modal) {
-                    modal.style.display = 'none';
-                }
-            });
-        });
-        
-        // Cerrar con ESC
-        document.addEventListener('keydown', function(event) {
-            if (event.key === 'Escape') {
-                cerrarModalDeposito();
-                cerrarModalConfirmacion();
-                cerrarModalConciliacion();
-                cerrarModalAnular();
-            }
-        });
-    });
-
-    // ✅ Inyectamos el rol del usuario actual de forma segura
-    window.currentUserRol = "{{ current_user.rol }}";
-</script>
-</body>
-</html>

@@ -1,537 +1,245 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lista de Activos - Panadería</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: 'Arial', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            overflow: hidden;
-        }
-        .header {
-            background: white;
-            padding: 25px;
-            text-align: center;
-            border-bottom: 3px solid #f8f9fa;
-        }
-        .header h1 {
-            color: #333;
-            margin-bottom: 10px;
-            font-size: 2.2em;
-        }
-        .subtitle {
-            color: #666;
-            font-size: 1.1em;
-        }
-        .actions-bar {
-            background: #ffc107;
-            padding: 15px 25px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .btn {
-            padding: 10px 20px;
-            border-radius: 25px;
-            text-decoration: none;
-            font-weight: bold;
-            transition: all 0.3s ease;
-            border: none;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            white-space: nowrap;
-        }
-        .btn-primary {
-            background: #007bff;
-            color: white;
-        }
-        .btn-success {
-            background: #28a745;
-            color: white;
-        }
-        .btn-warning {
-            background: #ffc107;
-            color: black;
-        }
-        .btn-secondary {
-            background: #6c757d;
-            color: white;
-        }
-        .btn:hover {
-            transform: scale(1.05);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        }
-        .content {
-            padding: 25px;
-        }
-        .table-container {
-            overflow-x: auto;
-            border-radius: 10px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            -webkit-overflow-scrolling: touch;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-            min-width: 800px;
-        }
-        th {
-            background: #343a40;
-            color: white;
-            padding: 15px;
-            text-align: left;
-            font-weight: bold;
-        }
-        td {
-            padding: 12px 15px;
-            border-bottom: 1px solid #e9ecef;
-        }
-        tr:hover {
-            background: #f8f9fa;
-        }
-        .status-active {
-            background: #d4edda;
-            color: #155724;
-            padding: 5px 10px;
-            border-radius: 15px;
-            font-size: 0.8em;
-            font-weight: bold;
-            display: inline-block;
-        }
-        .status-maintenance {
-            background: #fff3cd;
-            color: #856404;
-            padding: 5px 10px;
-            border-radius: 15px;
-            font-size: 0.8em;
-            font-weight: bold;
-            display: inline-block;
-        }
-        .status-inactive {
-            background: #f8d7da;
-            color: #721c24;
-            padding: 5px 10px;
-            border-radius: 15px;
-            font-size: 0.8em;
-            font-weight: bold;
-            display: inline-block;
-        }
-        .category-badge {
-            background: #e9ecef;
-            color: #495057;
-            padding: 4px 8px;
-            border-radius: 12px;
-            font-size: 0.7em;
-            display: inline-block;
-        }
-        .back-btn {
-            background: #6c757d;
-            color: white;
-            padding: 10px 20px;
-            border-radius: 25px;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            margin-bottom: 20px;
-            transition: all 0.3s ease;
-        }
-        .back-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-        }
-        .flash-messages {
-            margin-bottom: 20px;
-        }
-        .alert {
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 15px;
-            text-align: center;
-        }
-        .alert-success {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
-        }
-        .alert-error {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
-        }
-        .text-right {
-            text-align: right;
-        }
-        .text-center {
-            text-align: center;
-        }
-        .empty-state {
-            text-align: center;
-            padding: 40px;
-            color: #666;
-        }
-        .empty-state i {
-            font-size: 3em;
-            margin-bottom: 15px;
-            opacity: 0.5;
-        }
+{% extends "layout_erp.html" %}
 
-        /* ✅ NUEVO: Botones de acciones (Eliminar / Reactivar) */
-        .btn-eliminar, .btn-reactivar {
-            padding: 6px 12px;
-            border-radius: 6px;
-            border: none;
-            cursor: pointer;
-            font-size: 0.85em;
-            font-weight: bold;
-            font-family: inherit;
-        }
-        .btn-eliminar {
-            background: #fee2e2;
-            color: #991b1b;
-            border: 1px solid #fca5a5;
-        }
-        .btn-eliminar:hover {
-            background: #fecaca;
-        }
-        .btn-reactivar {
-            background: #dcfce7;
-            color: #166534;
-            border: 1px solid #86efac;
-        }
-        .btn-reactivar:hover {
-            background: #bbf7d0;
-        }
+{% block title %}Lista de Activos Fijos - Panadería{% endblock %}
 
-        /* ===== MEDIA QUERIES PARA MÓVILES ===== */
-        
-        /* MÓVILES (0px - 767px) */
-        @media (max-width: 767px) {
-            body {
-                padding: 10px;
-                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                min-height: 100vh;
-            }
-            
-            .container {
-                border-radius: 10px;
-                margin: 0 auto;
-            }
-            
-            .header {
-                padding: 15px;
-            }
-            
-            .header h1 {
-                font-size: 1.5em;
-                margin-bottom: 5px;
-            }
-            
-            .subtitle {
-                font-size: 0.9em;
-            }
-            
-            .actions-bar {
-                padding: 12px 15px;
-                flex-direction: column;
-                align-items: stretch;
-                gap: 8px;
-            }
-            
-            .actions-bar > div {
-                display: flex;
-                justify-content: center;
-            }
-            
-            .actions-bar h3 {
-                text-align: center;
-                font-size: 1em;
-            }
-            
-            .btn {
-                padding: 10px 15px;
-                font-size: 0.85em;
-                width: 100%;
-                margin: 2px 0;
-            }
-            
-            .content {
-                padding: 15px;
-            }
-            
-            .table-container {
-                border-radius: 8px;
-                margin: 0 -15px;
-                width: calc(100% + 30px);
-            }
-            
-            table {
-                min-width: 700px;
-            }
-            
-            th, td {
-                padding: 10px 8px;
-                font-size: 0.85em;
-            }
-            
-            .back-btn {
-                padding: 8px 15px;
-                font-size: 0.9em;
-                margin-bottom: 15px;
-                width: 100%;
-                justify-content: center;
-            }
-            
-            .alert {
-                padding: 12px;
-                font-size: 0.9em;
-                margin-bottom: 10px;
-            }
-            
-            .empty-state {
-                padding: 30px 15px;
-            }
-            
-            .empty-state h3 {
-                font-size: 1.2em;
-            }
-            
-            /* Resumen Estadístico para móviles */
-            .stats-grid {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 10px;
-                margin-top: 20px;
-                padding: 15px;
-                background: #f8f9fa;
-                border-radius: 8px;
-            }
-            
-            .stat-item {
-                text-align: center;
-                padding: 10px;
-                background: white;
-                border-radius: 8px;
-                box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-            }
-            
-            .stat-value {
-                font-size: 1.2em;
-                font-weight: bold;
-                color: #333;
-                margin-bottom: 5px;
-            }
-            
-            .stat-label {
-                color: #666;
-                font-size: 0.75em;
-            }
-        }
-        
-        /* MÓVILES PEQUEÑOS (0px - 480px) */
-        @media (max-width: 480px) {
-            .header {
-                padding: 12px;
-            }
-            
-            .header h1 {
-                font-size: 1.3em;
-            }
-            
-            .subtitle {
-                font-size: 0.8em;
-            }
-            
-            .actions-bar {
-                padding: 10px 12px;
-            }
-            
-            .btn {
-                padding: 8px 12px;
-                font-size: 0.8em;
-            }
-            
-            .content {
-                padding: 12px;
-            }
-            
-            th, td {
-                padding: 8px 6px;
-                font-size: 0.8em;
-            }
-            
-            .stats-grid {
-                grid-template-columns: 1fr;
-                gap: 8px;
-                padding: 12px;
-            }
-            
-            .stat-item {
-                padding: 8px;
-            }
-            
-            .stat-value {
-                font-size: 1.1em;
-            }
-            
-            .status-active,
-            .status-maintenance,
-            .status-inactive {
-                font-size: 0.7em;
-                padding: 4px 8px;
-            }
-            
-            .category-badge {
-                font-size: 0.65em;
-                padding: 3px 6px;
-            }
-        }
-        
-        /* ORIENTACIÓN LANDSCAPE EN MÓVILES */
-        @media (max-width: 767px) and (orientation: landscape) {
-            body {
-                padding: 5px;
-            }
-            
-            .container {
-                max-height: 95vh;
-                overflow-y: auto;
-            }
-            
-            .header {
-                padding: 10px;
-            }
-            
-            .header h1 {
-                font-size: 1.2em;
-            }
-            
-            .actions-bar {
-                padding: 8px 10px;
-            }
-            
-            .btn {
-                padding: 6px 10px;
-                font-size: 0.75em;
-            }
-        }
-        
-        /* TABLETS (768px - 1023px) */
-        @media (min-width: 768px) and (max-width: 1023px) {
-            .container {
-                margin: 0 10px;
-            }
-            
-            .header h1 {
-                font-size: 1.8em;
-            }
-            
-            .actions-bar {
-                padding: 12px 20px;
-            }
-            
-            .btn {
-                padding: 10px 16px;
-                font-size: 0.9em;
-            }
-        }
-        
-        /* MEJORAS DE ACCESIBILIDAD PARA MÓVILES */
-        @media (max-width: 767px) {
-            body {
-                -webkit-text-size-adjust: 100%;
-            }
-            
-            .btn, .back-btn {
-                min-height: 44px;
-                touch-action: manipulation;
-            }
-            
-            input, select, textarea {
-                font-size: 16px;
-            }
-            
-            html {
-                scroll-behavior: smooth;
-            }
-        }
-        
-        /* MODO OSCURO */
-        @media (prefers-color-scheme: dark) {
-            .container {
-                background: #2d3748;
-                color: #e2e8f0;
-            }
-            
-            .header {
-                background: #2d3748;
-                border-bottom-color: #4a5568;
-            }
-            
-            .header h1 {
-                color: #f7fafc;
-            }
-            
-            .subtitle {
-                color: #cbd5e0;
-            }
-            
-            table {
-                background: #2d3748;
-                color: #e2e8f0;
-            }
-            
-            th {
-                background: #1a202c;
-            }
-            
-            td {
-                border-bottom-color: #4a5568;
-            }
-            
-            tr:hover {
-                background: #4a5568;
-            }
-            
-            .category-badge {
-                background: #4a5568;
-                color: #e2e8f0;
-            }
-            
-            .empty-state {
-                color: #cbd5e0;
-            }
-        }
-    </style>
-    {% include '_csrf_head.html' %}
-    <link href="{{ url_for('static', filename='css/responsive.css') }}" rel="stylesheet">
-</head>
-<body>
-    <div style="max-width: 1200px; margin: 0 auto 20px auto;">
-        <a href="{{ url_for('activos_fijos') }}" class="back-btn">← Volver a Activos Fijos</a>
-    </div>
+{% block extra_css %}
+<style>
+    /* ============================================ */
+    /* CSS específico de Lista de Activos           */
+    /* Scoped dentro de .lista-activos-page         */
+    /* ============================================ */
+    .lista-activos-page {
+        font-family: 'Arial', sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+    }
+    
+    .lista-activos-page * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+    
+    .lista-activos-page .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        overflow: hidden;
+    }
+    .lista-activos-page .header {
+        background: white;
+        padding: 25px;
+        text-align: center;
+        border-bottom: 3px solid #f8f9fa;
+    }
+    .lista-activos-page .header h1 {
+        color: #333;
+        margin-bottom: 10px;
+        font-size: 2.2em;
+    }
+    .lista-activos-page .subtitle {
+        color: #666;
+        font-size: 1.1em;
+    }
+    .lista-activos-page .actions-bar {
+        background: #ffc107;
+        padding: 15px 25px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .lista-activos-page .btn {
+        padding: 10px 20px;
+        border-radius: 25px;
+        text-decoration: none;
+        font-weight: bold;
+        transition: all 0.3s ease;
+        border: none;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+    }
+    .lista-activos-page .btn-primary { background: #007bff; color: white; }
+    .lista-activos-page .btn-success { background: #28a745; color: white; }
+    .lista-activos-page .btn-warning { background: #ffc107; color: black; }
+    .lista-activos-page .btn-secondary { background: #6c757d; color: white; }
+    .lista-activos-page .btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+    .lista-activos-page .content {
+        padding: 25px;
+    }
+    .lista-activos-page .table-container {
+        overflow-x: auto;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        -webkit-overflow-scrolling: touch;
+    }
+    .lista-activos-page table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        min-width: 800px;
+    }
+    .lista-activos-page th {
+        background: #343a40;
+        color: white;
+        padding: 15px;
+        text-align: left;
+        font-weight: bold;
+    }
+    .lista-activos-page td {
+        padding: 12px 15px;
+        border-bottom: 1px solid #e9ecef;
+    }
+    .lista-activos-page tr:hover {
+        background: #f8f9fa;
+    }
+    .lista-activos-page .status-active {
+        background: #d4edda;
+        color: #155724;
+        padding: 5px 10px;
+        border-radius: 15px;
+        font-size: 0.8em;
+        font-weight: bold;
+        display: inline-block;
+    }
+    .lista-activos-page .status-maintenance {
+        background: #fff3cd;
+        color: #856404;
+        padding: 5px 10px;
+        border-radius: 15px;
+        font-size: 0.8em;
+        font-weight: bold;
+        display: inline-block;
+    }
+    .lista-activos-page .status-inactive {
+        background: #f8d7da;
+        color: #721c24;
+        padding: 5px 10px;
+        border-radius: 15px;
+        font-size: 0.8em;
+        font-weight: bold;
+        display: inline-block;
+    }
+    .lista-activos-page .category-badge {
+        background: #e9ecef;
+        color: #495057;
+        padding: 4px 8px;
+        border-radius: 12px;
+        font-size: 0.7em;
+        display: inline-block;
+    }
+    .lista-activos-page .flash-messages { margin-bottom: 20px; }
+    .lista-activos-page .alert {
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 15px;
+        text-align: center;
+    }
+    .lista-activos-page .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .lista-activos-page .alert-error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .lista-activos-page .text-right { text-align: right; }
+    .lista-activos-page .text-center { text-align: center; }
+    .lista-activos-page .empty-state { text-align: center; padding: 40px; color: #666; }
+    .lista-activos-page .empty-state i { font-size: 3em; margin-bottom: 15px; opacity: 0.5; }
 
+    /* Botones de acciones (Eliminar / Reactivar) */
+    .lista-activos-page .btn-eliminar, .lista-activos-page .btn-reactivar {
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: none;
+        cursor: pointer;
+        font-size: 0.85em;
+        font-weight: bold;
+        font-family: inherit;
+    }
+    .lista-activos-page .btn-eliminar {
+        background: #fee2e2;
+        color: #991b1b;
+        border: 1px solid #fca5a5;
+    }
+    .lista-activos-page .btn-eliminar:hover { background: #fecaca; }
+    .lista-activos-page .btn-reactivar {
+        background: #dcfce7;
+        color: #166534;
+        border: 1px solid #86efac;
+    }
+    .lista-activos-page .btn-reactivar:hover { background: #bbf7d0; }
+
+    /* MÓVILES (0px - 767px) */
+    @media (max-width: 767px) {
+        .lista-activos-page { padding: 10px; }
+        .lista-activos-page .container { border-radius: 10px; margin: 0 auto; }
+        .lista-activos-page .header { padding: 15px; }
+        .lista-activos-page .header h1 { font-size: 1.5em; margin-bottom: 5px; }
+        .lista-activos-page .subtitle { font-size: 0.9em; }
+        .lista-activos-page .actions-bar { padding: 12px 15px; flex-direction: column; align-items: stretch; gap: 8px; }
+        .lista-activos-page .actions-bar > div { display: flex; justify-content: center; }
+        .lista-activos-page .actions-bar h3 { text-align: center; font-size: 1em; }
+        .lista-activos-page .btn { padding: 10px 15px; font-size: 0.85em; width: 100%; margin: 2px 0; }
+        .lista-activos-page .content { padding: 15px; }
+        .lista-activos-page .table-container { border-radius: 8px; margin: 0 -15px; width: calc(100% + 30px); }
+        .lista-activos-page table { min-width: 700px; }
+        .lista-activos-page th, .lista-activos-page td { padding: 10px 8px; font-size: 0.85em; }
+        .lista-activos-page .alert { padding: 12px; font-size: 0.9em; margin-bottom: 10px; }
+        .lista-activos-page .empty-state { padding: 30px 15px; }
+        .lista-activos-page .empty-state h3 { font-size: 1.2em; }
+        .lista-activos-page .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; }
+        .lista-activos-page .stat-item { text-align: center; padding: 10px; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .lista-activos-page .stat-value { font-size: 1.2em; font-weight: bold; color: #333; margin-bottom: 5px; }
+        .lista-activos-page .stat-label { color: #666; font-size: 0.75em; }
+    }
+
+    /* MÓVILES PEQUEÑOS (0px - 480px) */
+    @media (max-width: 480px) {
+        .lista-activos-page .header { padding: 12px; }
+        .lista-activos-page .header h1 { font-size: 1.3em; }
+        .lista-activos-page .subtitle { font-size: 0.8em; }
+        .lista-activos-page .actions-bar { padding: 10px 12px; }
+        .lista-activos-page .btn { padding: 8px 12px; font-size: 0.8em; }
+        .lista-activos-page .content { padding: 12px; }
+        .lista-activos-page th, .lista-activos-page td { padding: 8px 6px; font-size: 0.8em; }
+        .lista-activos-page .stats-grid { grid-template-columns: 1fr; gap: 8px; padding: 12px; }
+        .lista-activos-page .stat-item { padding: 8px; }
+        .lista-activos-page .stat-value { font-size: 1.1em; }
+        .lista-activos-page .status-active, .lista-activos-page .status-maintenance, .lista-activos-page .status-inactive { font-size: 0.7em; padding: 4px 8px; }
+        .lista-activos-page .category-badge { font-size: 0.65em; padding: 3px 6px; }
+    }
+
+    /* ORIENTACIÓN LANDSCAPE EN MÓVILES */
+    @media (max-width: 767px) and (orientation: landscape) {
+        .lista-activos-page { padding: 5px; }
+        .lista-activos-page .container { max-height: 95vh; overflow-y: auto; }
+        .lista-activos-page .header { padding: 10px; }
+        .lista-activos-page .header h1 { font-size: 1.2em; }
+        .lista-activos-page .actions-bar { padding: 8px 10px; }
+        .lista-activos-page .btn { padding: 6px 10px; font-size: 0.75em; }
+    }
+
+    /* TABLETS (768px - 1023px) */
+    @media (min-width: 768px) and (max-width: 1023px) {
+        .lista-activos-page .container { margin: 0 10px; }
+        .lista-activos-page .header h1 { font-size: 1.8em; }
+        .lista-activos-page .actions-bar { padding: 12px 20px; }
+        .lista-activos-page .btn { padding: 10px 16px; font-size: 0.9em; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lista-activos-page">
     <div class="container">
+        <!-- Botón Volver eliminado (la casita del navbar cumple la función) -->
+
         <!-- Mensajes Flash -->
         <div class="flash-messages">
             {% with messages = get_flashed_messages(with_categories=true) %}
@@ -548,22 +256,21 @@
             <p class="subtitle">Gestiona y visualiza todos los activos fijos de tu panadería</p>
         </div>
 
-        <!-- Barra de Acciones -->
         <div class="actions-bar">
             <div>
-                <h3 style="color: black; margin: 0;">Total: {{ activos|length }} activos</h3>
+                <h3>Total: <strong>{{ activos|length }}</strong> activos</h3>
             </div>
-            <div style="display: flex; gap: 10px;">
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                 <a href="{{ url_for('registrar_activo') }}" class="btn btn-success">➕ Nuevo Activo</a>
                 <a href="{{ url_for('reporte_activos') }}" class="btn btn-warning">📊 Generar Reporte</a>
-                <a href="{{ url_for('activos_fijos') }}" class="btn btn-secondary">🏠 Dashboard</a>
+                
             </div>
         </div>
 
         <!-- Tabla de Activos -->
         <div class="content">
             {% if activos %}
-            <div class="table-container">
+            <div class="table-container table-responsive">
                 <table>
                     <thead>
                         <tr>
@@ -601,7 +308,7 @@
                                 <span class="status-inactive">❌ INACTIVO</span>
                                 {% endif %}
                             </td>
-                            <td>{{ activo.ubicacion or 'No especificado' }}</td>
+                            <td>{{ activo.ubicacion or '—' }}</td>
                             <td>
                                 {% if activo.estado == 'INACTIVO' %}
                                 <button class="btn-reactivar" onclick="reactivarActivo({{ activo.id }}, '{{ activo.nombre }}')">
@@ -651,64 +358,65 @@
             {% endif %}
         </div>
     </div>
+</div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log('📋 Lista de activos cargada');
-            console.log('Total de activos: {{ activos|length }}');
+<!-- ============================================ -->
+<!-- SCRIPTS INYECTADOS AQUÍ (dentro del content) -->
+<!-- ============================================ -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('📋 Lista de activos cargada');
+        console.log('Total de activos: {{ activos|length }}');
+        
+        // Mejorar experiencia en móviles
+        if (window.innerWidth <= 767) {
+            const tableContainer = document.querySelector('.table-container');
+            if (tableContainer) {
+                tableContainer.style.overflowX = 'auto';
+                tableContainer.style.webkitOverflowScrolling = 'touch';
+            }
             
-            // Mejorar experiencia en móviles
-            if (window.innerWidth <= 767) {
-                // Añadir indicador de scroll horizontal para la tabla
-                const tableContainer = document.querySelector('.table-container');
-                if (tableContainer) {
-                    tableContainer.style.overflowX = 'auto';
-                    tableContainer.style.webkitOverflowScrolling = 'touch';
+            document.querySelectorAll('.btn, .back-btn').forEach(btn => {
+                btn.style.minHeight = '44px';
+                btn.style.touchAction = 'manipulation';
+            });
+        }
+    });
+
+    // ✅ Eliminar activo (soft-delete)
+    function eliminarActivo(id, nombre) {
+        if (!confirm(`¿Marcar como INACTIVO el activo "${nombre}"?\n\nEl activo seguirá en el sistema para trazabilidad y podrás reactivarlo.`)) {
+            return;
+        }
+        fetch(`/eliminar_activo/${id}`, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ ' + data.message);
+                    location.reload();
+                } else {
+                    alert('❌ ' + (data.error || 'Error desconocido'));
                 }
-                
-                // Optimizar botones para pantallas táctiles
-                document.querySelectorAll('.btn, .back-btn').forEach(btn => {
-                    btn.style.minHeight = '44px';
-                    btn.style.touchAction = 'manipulation';
-                });
-            }
-        });
+            })
+            .catch(err => alert('❌ Error de conexión: ' + err.message));
+    }
 
-        // ✅ NUEVO: Eliminar activo (soft-delete)
-        function eliminarActivo(id, nombre) {
-            if (!confirm(`¿Marcar como INACTIVO el activo "${nombre}"?\n\nEl activo seguirá en el sistema para trazabilidad y podrás reactivarlo.`)) {
-                return;
-            }
-            fetch(`/eliminar_activo/${id}`, { method: 'POST' })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.success) {
-                        alert('✅ ' + data.message);
-                        location.reload();
-                    } else {
-                        alert('❌ ' + data.error);
-                    }
-                })
-                .catch(err => alert('❌ Error de conexión: ' + err.message));
+    // ✅ Reactivar activo (soft-undelete)
+    function reactivarActivo(id, nombre) {
+        if (!confirm(`¿Reactivar el activo "${nombre}"?`)) {
+            return;
         }
-
-        // ✅ NUEVO: Reactivar activo
-        function reactivarActivo(id, nombre) {
-            if (!confirm(`¿Reactivar el activo "${nombre}"?`)) {
-                return;
-            }
-            fetch(`/reactivar_activo/${id}`, { method: 'POST' })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.success) {
-                        alert('✅ ' + data.message);
-                        location.reload();
-                    } else {
-                        alert('❌ ' + data.error);
-                    }
-                })
-                .catch(err => alert('❌ Error de conexión: ' + err.message));
-        }
-    </script>
-</body>
-</html>
+        fetch(`/reactivar_activo/${id}`, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ ' + data.message);
+                    location.reload();
+                } else {
+                    alert('❌ ' + (data.error || 'Error desconocido'));
+                }
+            })
+            .catch(err => alert('❌ Error de conexión: ' + err.message));
+    }
+</script>
+{% endblock %}
