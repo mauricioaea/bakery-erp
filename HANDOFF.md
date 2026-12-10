@@ -9,6 +9,7 @@
 ---
 
 ▼▼▼ INICIO DEL BLOQUE DE SESIONES (AQUÍ SE AGREGA LA SESIÓN NUEVA ARRIBA DEL TODO) ▼▼▼
+**Sesión 10 Dic:** **Migración Módulo Activos Fijos + Financiero (Fase G).** Se migraron a `layout_erp.html`: `activos_fijos`, `lista_activos`, `editar_activo`, `registrar_activo`, `detalle_mantenimiento` y `gestion_financiera`. Se reactivó el CSRF (`WTF_CSRF_ENABLED = True`) y se restauró `csrf-auto-inject.js` en `_csrf_head.html` (los formularios y fetch ahora envían el token). Fix del buscador de activos (ahora busca en todos los activos, no solo en 6). Fix del formulario de registro (faltaba `metodo_pago`). Se eliminaron botones "Volver al Dashboard" innecesarios. **DT-BAJA:** `control_diario.html` quedó sin migrar (huérfano, no usado en `app.py`), pendiente de diagnosticar/borrar. Commits: `79cb903` y `9435a15`.
 **Sesión 1 Dic:** **Cierre Fase G-Responsive (parcial) + fixes POS + Login.** 
 - POS: arreglado menú hamburguesa (div mal cerrado), scroll offcanvas (flexbox), 
   restaurado modal de venta (#confirmModal borrado en 41c8faa), botones visibles en escritorio.
@@ -465,16 +466,34 @@ DT críticas abiertas	0
 DT medias abiertas	0
 Fase F (continuación)	✅ 15 Nov — DT-Fase F-I18N cerrada (commit e2333cc) + docs/ESTRUCTURA_TENANT.md (8f7e227) + DT-Fase F-BAK cerrada (6ddcc91)
 DTs BAJAS C/E (16 Nov)	✅ 16 Nov — C-3-resto implementada como feature (34b449e). C-4, C-6, E-5 cerradas como falso positivo.
-Fase G-Responsive (Parte 3)	✅ 29 Nov — 12/12 templates migrados. POS standalone mejorado (grid 2 col, offcanvas unificado, botón + arreglado).
+| **Fase G-Responsive (Parte 3)** | ✅ 29 Nov — 12/12 templates migrados. POS standalone mejorado (grid 2 col, offcanvas unificado, botón + arreglado). |
+| **Fase G-Responsive (Parte 4)** | ✅ 10 Dic — Módulo Activos Fijos y Financiero migrados. CSRF reactivado. |
 ...
-DT críticas abiertas	0
-DT medias abiertas	3 (Menu-hamburguesa-POS, IVA-por-producto, Migrar-produccion_diaria)
-DT bajas abiertas	~7 (Factura.html, Acceso-produccion, extra_js-block, i18n-externos, permisos-personalizados, Banner-demo-offcanvas).
-Siguiente tarea	Fix Bug Menú Hamburguesa POS (DT-MEDIA-Menu-hamburguesa-POS).
-Working tree   sucio (cambios locales en `punto_venta.html`, `pos-moderno.js`, `app.py`).
+| **DT críticas abiertas** | 0 |
+| **DT medias abiertas** | 2 (IVA-por-producto, Migrar-produccion_diaria) |
+| **DT bajas abiertas** | ~8 (Factura.html, Acceso-produccion, extra_js-block, i18n-externos, permisos-personalizados, Banner-demo-offcanvas, **control_diario.html**). |
+| **Siguiente tarea** | Migrar `dashboard.html` y templates restantes (Fase G-Responsive Parte 5). |
+| **Working tree** | limpio (salvo `control_diario.html` que quedó modificado sin commitear). |
 
 Fase actual	Fase F (parte 1 cerrada, parte 2 cerrada, continuación pendiente)
 Dockerización	Fase G, ~22-32 h (post Fase F parte 2)
+
+### ✅ Nota de Seguridad: CSRF (Actualizado 10 Dic)
+- **Estado actual:** El CSRF está **activo** (`WTF_CSRF_ENABLED = True` en `app.py`).
+- **Cómo funciona:** El script `csrf-auto-inject.js` (incluido en `_csrf_head.html`) inyecta el token en todos los formularios y en los `fetch` (POST, PUT, DELETE, PATCH).
+- **Para Docker (producción con HTTPS):** No hay que hacer nada extra. El CSRF seguirá funcionando correctamente. Si algún formulario falla, asegurarse de que tenga el `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">` dentro del `<form>`.
+
+### 📊 Estado de Fase G-Responsive (actualizado 10 Dic)
+- ✅ **42 templates** ya están en `layout_erp.html` (100% responsive).
+- 🟡 **9 templates pendientes de migrar:** `dashboard.html`, `agregar_materia_prima.html`, `crear_receta.html`, `configurar_stock_producto.html`, `produccion_diaria.html`, `reporte_activos.html`, `reporte_produccion.html`, `stock_vitrina.html`, `ventas_periodo.html`.
+- ⚪ **Standalone por diseño (NO migrar):** `login.html`, `punto_venta.html`, `recibo_pos.html`, `recuperar_password.html`, `solicitar_demo.html`.
+- ⚪ **Parciales (NO migrar):** `secciones/*.html` (4 archivos, incluidos en `dashboard.html`).
+- 🔴 **DT-BAJA:** `control_diario.html` (huérfano, no se usa en `app.py`, revisar para borrar).
+
+### ✅ Nota de Seguridad: CSRF (Actualizado 10 Dic)
+- **Estado actual:** El CSRF está **activo** (`WTF_CSRF_ENABLED = True` en `app.py`).
+- **Cómo funciona:** El script `csrf-auto-inject.js` (incluido en `_csrf_head.html`) inyecta el token en todos los formularios y en los `fetch` (POST, PUT, DELETE, PATCH).
+- **Para Docker (producción con HTTPS):** No hay que hacer nada extra. El CSRF seguirá funcionando correctamente. Si algún formulario falla, asegurarse de que tenga el `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">` dentro del `<form>`.
 
 ▲▲▲ FIN DE LA SECCIÓN 11 ▲▲▲
 
