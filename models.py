@@ -2135,6 +2135,10 @@ def obtener_jornada_activa(panaderia_id=None):
 class RegistroDiario(db.Model):
     """Registro diario simplificado para el usuario"""
     __tablename__ = 'registros_diarios'
+    # Un solo cierre por panadería y fecha (evita duplicados por doble clic)
+    __table_args__ = (
+        db.Index('uq_registros_diarios_panaderia_fecha', 'panaderia_id', 'fecha', unique=True),
+    )
     id = db.Column(db.Integer, primary_key=True)
     panaderia_id = db.Column(db.Integer, nullable=False)
     fecha = db.Column(db.Date, nullable=False, default=datetime.now().date)
@@ -2160,6 +2164,10 @@ class RegistroDiario(db.Model):
     total_ingresos = db.Column(db.Float, default=0)
     total_egresos = db.Column(db.Float, default=0)
     saldo_dia = db.Column(db.Float, default=0)
+    
+    # Cuánto sumó este cierre al saldo bancario.
+    # NULL = cierre anterior al 10 Dic 2026 (dato desconocido). NO poner default=0.
+    monto_aplicado_saldo = db.Column(db.Float, nullable=True)
     
     fecha_creacion = db.Column(db.DateTime, default=datetime.now)
     

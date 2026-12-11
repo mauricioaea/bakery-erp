@@ -561,7 +561,8 @@ def crear_tablas_en_orden(schema_name):
         CREATE TABLE IF NOT EXISTS {schema_name}.registros_diarios (
             id SERIAL PRIMARY KEY,
             fecha DATE NOT NULL,         
-            panaderia_id INTEGER NOT NULL REFERENCES {schema_name}.panaderias(id)
+            panaderia_id INTEGER NOT NULL REFERENCES {schema_name}.panaderias(id),
+            monto_aplicado_saldo FLOAT
         )
     '''))
     
@@ -830,6 +831,12 @@ def crear_tablas_en_orden(schema_name):
     db.session.execute(text(f'''
         CREATE INDEX IF NOT EXISTS idx_clientes_panaderia 
         ON {schema_name}.clientes(panaderia_id)
+    '''))
+    
+    # Un solo cierre de caja por panadería y fecha
+    db.session.execute(text(f'''
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_registros_diarios_panaderia_fecha 
+        ON {schema_name}.registros_diarios(panaderia_id, fecha)
     '''))
     
     db.session.execute(text(f'''
@@ -8765,57 +8772,49 @@ def obtener_ventas_del_dia(fecha, panaderia_id=None):
         logger.info(f"Error al obtener ventas: {e}")
         return 0
 
-def actualizar_saldo_automatico(panaderia_id, efectivo=0, transferencias=0, pagos=0, accion_efectivo="depositar"):
+def actualizar_saldo_automatico(panaderia_id, efectivo=0, transferencias=0, pagos=0, accion_efectivo="depositar", aplicado_previo=0):
     """
     Actualizar saldo automáticamente considerando ingresos y egresos
     - transferencias: dinero que ENTRA a la cuenta
     - pagos: dinero que SALE de la cuenta
     - efectivo: depende de la acción seleccionada
+    - aplicado_previo: lo que este mismo cierre ya había sumado al saldo
+      (se descuenta para que corregir un cierre no lo cuente dos veces)
+
+    No hace commit ni atrapa errores: si falla, la ruta que la llama debe hacer
+    rollback para no guardar un pago o un cierre sin su movimiento de saldo.
     """
-    saldo_actual = 0  # ✅ Defensivo: valor por defecto
-    try:
-        # CORREGIDO: Filtro por panaderia_id
-        saldo_actual_obj = SaldoBanco.query.filter_by(panaderia_id=panaderia_id).order_by(SaldoBanco.fecha_actualizacion.desc()).first()
-        saldo_actual = saldo_actual_obj.saldo_actual if saldo_actual_obj else 0
-        
-        # Calcular nuevo saldo
-        nuevo_saldo = saldo_actual
-        
-        # SUMAR: Transferencias (siempre entran a la cuenta)
-        nuevo_saldo += (transferencias or 0)
-        
-        # SUMAR: Efectivo solo si se deposita
-        if accion_efectivo == "depositar":
-            nuevo_saldo += (efectivo or 0)
-        
-        # RESTAR: Pagos realizados (dinero que sale de la cuenta)
-        nuevo_saldo -= (pagos or 0)
-        
-        # Generar comentario descriptivo
-        comentario = f"Actualización: "
-        partes = []
-        if transferencias > 0:
-            partes.append(f"+${transferencias:,.0f} transferencias")
-        if efectivo > 0 and accion_efectivo == "depositar":
-            partes.append(f"+${efectivo:,.0f} efectivo depositado")
-        if pagos > 0:
-            partes.append(f"-${pagos:,.0f} pagos")
-        
-        comentario += " | ".join(partes) if partes else "Sin movimientos"
-        
-        # Crear nuevo registro de saldo - CORREGIDO: panaderia_id del parámetro
-        nuevo_registro_saldo = SaldoBanco(panaderia_id=panaderia_id, 
-            banco='Principal',
-            saldo_actual=nuevo_saldo,
-            comentario=comentario
-        )
-        
-        db.session.add(nuevo_registro_saldo)
-        return nuevo_saldo
-        
-    except Exception as e:
-        logger.info(f"Error al actualizar saldo: {e}")
+    saldo_actual_obj = SaldoBanco.query.filter_by(panaderia_id=panaderia_id).order_by(SaldoBanco.fecha_actualizacion.desc()).first()
+    saldo_actual = (saldo_actual_obj.saldo_actual or 0) if saldo_actual_obj else 0
+    
+    ingresos = transferencias
+    if accion_efectivo == "depositar":
+        ingresos += efectivo
+    
+    # Cierre repetido sin cambios: no hay nada que mover
+    if aplicado_previo and not pagos and abs(ingresos - aplicado_previo) < 0.01:
         return saldo_actual
+    
+    nuevo_saldo = saldo_actual + ingresos - pagos - aplicado_previo
+    
+    # Generar comentario descriptivo
+    partes = []
+    if transferencias > 0:
+        partes.append(f"+${transferencias:,.0f} transferencias")
+    if efectivo > 0 and accion_efectivo == "depositar":
+        partes.append(f"+${efectivo:,.0f} efectivo depositado")
+    if pagos > 0:
+        partes.append(f"-${pagos:,.0f} pagos")
+    if aplicado_previo:
+        partes.append(f"-${aplicado_previo:,.0f} cierre anterior corregido")
+    
+    db.session.add(SaldoBanco(
+        panaderia_id=panaderia_id,
+        banco='Principal',
+        saldo_actual=nuevo_saldo,
+        comentario="Actualización: " + (" | ".join(partes) if partes else "Sin movimientos")
+    ))
+    return nuevo_saldo
 
 def sanitizar_numero(valor, default=0.0):
     """Convierte valores a float de forma segura, manejando None y strings vacíos"""
@@ -8882,7 +8881,7 @@ def registrar_pago_individual():
         
         db.session.add(nuevo_pago)
         
-        # 🆕 ACTUALIZAR SALDO - RESTAR EL PAGO (POR AHORA DEJAMOS ESTA FUNCIÓN COMO ESTÁ)
+        # 🆕 ACTUALIZAR SALDO - RESTAR EL PAGO
         saldo_actual = actualizar_saldo_automatico(
             panaderia_id=current_user.panaderia_id,
             efectivo=0,
@@ -8896,8 +8895,11 @@ def registrar_pago_individual():
         flash(f'✅ Pago registrado: ${monto:,.0f} - {categoria} - Saldo actual: ${saldo_actual:,.0f}', 'success')
         
     except ValueError as e:
+        db.session.rollback()
         flash(f'❌ Error en los datos numéricos: {str(e)}', 'error')
     except Exception as e:
+        db.session.rollback()
+        logger.exception("Error al registrar pago individual")
         flash(f'❌ Error al registrar pago: {str(e)}', 'error')
     
     return redirect(url_for('gestion_financiera'))
@@ -8907,7 +8909,12 @@ def registrar_pago_individual():
 @modulo_requerido('finanzas')
 @tenant_required  # ← DECORADOR MULTI-TENANT AGREGADO
 def registrar_cierre_caja():
-    """Registrar el cierre de caja diario con validaciones de seguridad"""
+    """
+    Registrar el cierre de caja diario con validaciones de seguridad.
+    Hay un solo cierre por fecha: guardarlo de nuevo corrige el anterior y el
+    saldo bancario se mueve solo por la diferencia.
+    """
+    from sqlalchemy.exc import IntegrityError
     try:
         from datetime import datetime
         
@@ -8938,10 +8945,19 @@ def registrar_cierre_caja():
             return redirect(url_for('gestion_financiera'))
         
         # Verificar si ya existe registro para esta fecha - CORREGIDO: current_user.panaderia_id
-        registro_existente = RegistroDiario.query.filter_by(panaderia_id=current_user.panaderia_id, fecha=fecha).first()
+        # with_for_update: dos correcciones simultáneas se atienden una después de la otra
+        registro_existente = RegistroDiario.query.filter_by(
+            panaderia_id=current_user.panaderia_id, fecha=fecha
+        ).with_for_update().first()
         
+        # Cuánto había sumado ya este cierre al saldo (leer ANTES de sobrescribir)
+        aplicado_previo = 0
         if registro_existente:
             registro = registro_existente
+            aplicado_previo = registro.monto_aplicado_saldo
+            if aplicado_previo is None:
+                # Cierre anterior al 10 Dic 2026: no se guardaba el dato, se asume depositado
+                aplicado_previo = (registro.efectivo or 0) + (registro.transferencias or 0)
         else:
             registro = RegistroDiario(fecha=fecha, panaderia_id=current_user.panaderia_id)
         
@@ -8951,11 +8967,14 @@ def registrar_cierre_caja():
         registro.transferencias = transferencias
         # registro.tarjetas = tarjetas  # campo eliminado
         
+        registro.monto_aplicado_saldo = transferencias + (efectivo if accion_efectivo == "depositar" else 0)
+        
         # Calcular totales automáticamente
         registro.calcular_totales()
         
         if not registro_existente:
             db.session.add(registro)
+        db.session.flush()  # Si otro clic ya creó el cierre, falla aquí, antes de tocar el saldo
         
         # 🆕 ACTUALIZAR SALDO - SOLO INGRESOS (no pagos aquí) - CORREGIDO: current_user.panaderia_id
         saldo_actual = actualizar_saldo_automatico(
@@ -8963,18 +8982,24 @@ def registrar_cierre_caja():
             efectivo=efectivo, 
             transferencias=transferencias, 
             pagos=0,  # Los pagos se actualizan en su propia ruta
-            accion_efectivo=accion_efectivo
+            accion_efectivo=accion_efectivo,
+            aplicado_previo=aplicado_previo
         )
         
         db.session.commit()
         
         # Mensaje personalizado
-        if accion_efectivo == "depositar":
-            flash(f'✅ Cierre de caja registrado! Ingresos: ${venta_total:,.0f} - Saldo actualizado: ${saldo_actual:,.0f}', 'success')
-        else:
-            flash(f'✅ Cierre de caja registrado! Ingresos: ${venta_total:,.0f} - Saldo actualizado: ${saldo_actual:,.0f} (Efectivo en caja)', 'success')
+        accion = f'corregido (ya existía el del {fecha.strftime("%d/%m/%Y")})' if registro_existente else 'registrado'
+        nota_efectivo = '' if accion_efectivo == "depositar" else ' (Efectivo en caja)'
+        flash(f'✅ Cierre de caja {accion}! Ingresos: ${venta_total:,.0f} - Saldo actualizado: ${saldo_actual:,.0f}{nota_efectivo}', 'success')
         
+    except IntegrityError:
+        db.session.rollback()
+        logger.warning("Cierre de caja rechazado por la base de datos (posible doble clic)", exc_info=True)
+        flash('⚠️ No se guardó este envío: ya se estaba registrando un cierre para esa fecha. Revisa el saldo y, si hace falta, vuelve a guardarlo.', 'warning')
     except Exception as e:
+        db.session.rollback()
+        logger.exception("Error al registrar cierre de caja")
         flash(f'❌ Error al registrar cierre: {str(e)}', 'error')
     
     return redirect(url_for('gestion_financiera'))
