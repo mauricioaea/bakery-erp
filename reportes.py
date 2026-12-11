@@ -1006,34 +1006,6 @@ class GeneradorReportes:
             print(f"❌ Error al obtener depósitos por rango: {e}")
             return []
 
-    def conciliar_deposito(self, deposito_id):
-        """Marca un depósito como conciliado - MULTI-TENANT"""
-        try:
-            deposito = DepositoBancario.query.filter(
-                DepositoBancario.id == deposito_id,
-                DepositoBancario.panaderia_id == current_user.panaderia_id
-            ).first()
-            
-            if not deposito:
-                print(f"❌ Depósito {deposito_id} no encontrado")
-                return False
-            
-            deposito.estado = 'CONCILIADO'
-            deposito.fecha_conciliacion = datetime.utcnow().date()
-            # ✅ DT-nueva-MEDIA (9 Nov): auditoría de quién concilió
-            deposito.usuario_id = current_user.id
-            db.session.commit()
-            
-            print(f"✅ Depósito {deposito_id} conciliado exitosamente")
-            return True
-            
-        except Exception as e:
-            print(f"❌ Error al conciliar depósito: {e}")
-            db.session.rollback()
-            return False
-    
-    
-    
 #====================================== Análisis de Gastos por Categoría========================================================
     def generar_reporte_analisis_gastos(self, panaderia_id, fecha_inicio, fecha_fin):
         """Genera reporte de Análisis de Gastos por Categoría CON GRÁFICOS - CON FILTRO MULTI-TENANT"""

@@ -659,6 +659,7 @@ def crear_tablas_en_orden(schema_name):
             metodo_deposito VARCHAR(50),
             estado VARCHAR(20) DEFAULT 'REGISTRADO',
             fecha_conciliacion DATE,
+            monto_aplicado_saldo FLOAT,
             usuario_id INTEGER REFERENCES {schema_name}.usuarios(id),
             fecha_creacion TIMESTAMP DEFAULT NOW(),
             fecha_actualizacion TIMESTAMP DEFAULT NOW()
@@ -8772,49 +8773,52 @@ def obtener_ventas_del_dia(fecha, panaderia_id=None):
         logger.info(f"Error al obtener ventas: {e}")
         return 0
 
-def actualizar_saldo_automatico(panaderia_id, efectivo=0, transferencias=0, pagos=0, accion_efectivo="depositar", aplicado_previo=0):
+def mover_saldo_banco(panaderia_id, cambio, comentario):
     """
-    Actualizar saldo automáticamente considerando ingresos y egresos
-    - transferencias: dinero que ENTRA a la cuenta
-    - pagos: dinero que SALE de la cuenta
-    - efectivo: depende de la acción seleccionada
-    - aplicado_previo: lo que este mismo cierre ya había sumado al saldo
-      (se descuenta para que corregir un cierre no lo cuente dos veces)
+    ÚNICO punto que modifica el saldo bancario: suma `cambio` (puede ser negativo)
+    y deja el movimiento en el historial. Devuelve el saldo resultante.
+
+    Reglas del saldo:
+    - Transferencias del cierre de caja: suman al guardar el cierre.
+    - Efectivo: suma cuando se concilia su depósito, no en el cierre.
+    - Pagos: restan al registrarse.
 
     No hace commit ni atrapa errores: si falla, la ruta que la llama debe hacer
-    rollback para no guardar un pago o un cierre sin su movimiento de saldo.
+    rollback para no guardar una operación sin su movimiento de saldo.
     """
-    saldo_actual_obj = SaldoBanco.query.filter_by(panaderia_id=panaderia_id).order_by(SaldoBanco.fecha_actualizacion.desc()).first()
-    saldo_actual = (saldo_actual_obj.saldo_actual or 0) if saldo_actual_obj else 0
+    # Un movimiento a la vez por panadería (el bloqueo se libera en commit/rollback)
+    db.session.execute(text("SELECT pg_advisory_xact_lock(:clave)"), {"clave": panaderia_id})
     
-    ingresos = transferencias
-    if accion_efectivo == "depositar":
-        ingresos += efectivo
-    
-    # Cierre repetido sin cambios: no hay nada que mover
-    if aplicado_previo and not pagos and abs(ingresos - aplicado_previo) < 0.01:
-        return saldo_actual
-    
-    nuevo_saldo = saldo_actual + ingresos - pagos - aplicado_previo
-    
-    # Generar comentario descriptivo
-    partes = []
-    if transferencias > 0:
-        partes.append(f"+${transferencias:,.0f} transferencias")
-    if efectivo > 0 and accion_efectivo == "depositar":
-        partes.append(f"+${efectivo:,.0f} efectivo depositado")
-    if pagos > 0:
-        partes.append(f"-${pagos:,.0f} pagos")
-    if aplicado_previo:
-        partes.append(f"-${aplicado_previo:,.0f} cierre anterior corregido")
+    ultimo = SaldoBanco.query.filter_by(panaderia_id=panaderia_id).order_by(SaldoBanco.fecha_actualizacion.desc()).first()
+    saldo_actual = (ultimo.saldo_actual or 0) if ultimo else 0
+    if abs(cambio) < 0.01:
+        return saldo_actual  # nada que mover: no ensuciar el historial
+    nuevo_saldo = saldo_actual + cambio
     
     db.session.add(SaldoBanco(
         panaderia_id=panaderia_id,
         banco='Principal',
         saldo_actual=nuevo_saldo,
-        comentario="Actualización: " + (" | ".join(partes) if partes else "Sin movimientos")
+        comentario=f"Actualización: {comentario}"
     ))
     return nuevo_saldo
+
+def conciliar_y_sumar_al_saldo(deposito):
+    """
+    Marca el depósito como CONCILIADO y suma su monto al saldo. No hace commit.
+    Las transferencias no suman: ya entraron al saldo con el cierre de caja.
+    Devuelve el saldo resultante, o None si el saldo no cambió.
+    """
+    es_transferencia = (deposito.metodo_deposito or '').strip().lower() == 'transferencia'
+    deposito.estado = 'CONCILIADO'
+    deposito.fecha_conciliacion = date.today()
+    deposito.monto_aplicado_saldo = 0 if es_transferencia else deposito.monto
+    if es_transferencia:
+        return None
+    return mover_saldo_banco(
+        deposito.panaderia_id, deposito.monto,
+        f"+${deposito.monto:,.0f} depósito #{deposito.id} conciliado"
+    )
 
 def sanitizar_numero(valor, default=0.0):
     """Convierte valores a float de forma segura, manejando None y strings vacíos"""
@@ -8882,13 +8886,7 @@ def registrar_pago_individual():
         db.session.add(nuevo_pago)
         
         # 🆕 ACTUALIZAR SALDO - RESTAR EL PAGO
-        saldo_actual = actualizar_saldo_automatico(
-            panaderia_id=current_user.panaderia_id,
-            efectivo=0,
-            transferencias=0, 
-            pagos=monto,  # Restar el monto del pago
-            accion_efectivo="depositar"  # No relevante para pagos
-        )
+        saldo_actual = mover_saldo_banco(current_user.panaderia_id, -monto, f"-${monto:,.0f} pagos")
         
         db.session.commit()
         
@@ -8913,6 +8911,7 @@ def registrar_cierre_caja():
     Registrar el cierre de caja diario con validaciones de seguridad.
     Hay un solo cierre por fecha: guardarlo de nuevo corrige el anterior y el
     saldo bancario se mueve solo por la diferencia.
+    Al saldo solo suman las transferencias; el efectivo suma al conciliar su depósito.
     """
     from sqlalchemy.exc import IntegrityError
     try:
@@ -8931,7 +8930,6 @@ def registrar_cierre_caja():
         efectivo = sanitizar_numero(request.form.get('efectivo', 0))
         transferencias = sanitizar_numero(request.form.get('transferencias', 0))
         # tarjetas eliminado - solo usamos efectivo y transferencias
-        accion_efectivo = request.form.get('accion_efectivo', 'depositar')
         
         # 🔒 VALIDACIÓN CRÍTICA: Verificar que la suma coincida con el total
         suma_metodos = efectivo + transferencias
@@ -8956,7 +8954,7 @@ def registrar_cierre_caja():
             registro = registro_existente
             aplicado_previo = registro.monto_aplicado_saldo
             if aplicado_previo is None:
-                # Cierre anterior al 10 Dic 2026: no se guardaba el dato, se asume depositado
+                # Cierre anterior al 10 Dic 2026: no se guardaba el dato, pero sumaba todo
                 aplicado_previo = (registro.efectivo or 0) + (registro.transferencias or 0)
         else:
             registro = RegistroDiario(fecha=fecha, panaderia_id=current_user.panaderia_id)
@@ -8967,7 +8965,7 @@ def registrar_cierre_caja():
         registro.transferencias = transferencias
         # registro.tarjetas = tarjetas  # campo eliminado
         
-        registro.monto_aplicado_saldo = transferencias + (efectivo if accion_efectivo == "depositar" else 0)
+        registro.monto_aplicado_saldo = transferencias
         
         # Calcular totales automáticamente
         registro.calcular_totales()
@@ -8976,27 +8974,29 @@ def registrar_cierre_caja():
             db.session.add(registro)
         db.session.flush()  # Si otro clic ya creó el cierre, falla aquí, antes de tocar el saldo
         
-        # 🆕 ACTUALIZAR SALDO - SOLO INGRESOS (no pagos aquí) - CORREGIDO: current_user.panaderia_id
-        saldo_actual = actualizar_saldo_automatico(
-            panaderia_id=current_user.panaderia_id,  # ← PARÁMETRO AGREGADO
-            efectivo=efectivo, 
-            transferencias=transferencias, 
-            pagos=0,  # Los pagos se actualizan en su propia ruta
-            accion_efectivo=accion_efectivo,
-            aplicado_previo=aplicado_previo
-        )
+        # 🆕 ACTUALIZAR SALDO - SOLO TRANSFERENCIAS (menos lo que este cierre ya había sumado)
+        comentario = f"+${transferencias:,.0f} transferencias"
+        if aplicado_previo:
+            comentario += f" | -${aplicado_previo:,.0f} cierre anterior corregido"
+        saldo_actual = mover_saldo_banco(current_user.panaderia_id, transferencias - aplicado_previo, comentario)
         
         db.session.commit()
         
         # Mensaje personalizado
         accion = f'corregido (ya existía el del {fecha.strftime("%d/%m/%Y")})' if registro_existente else 'registrado'
-        nota_efectivo = '' if accion_efectivo == "depositar" else ' (Efectivo en caja)'
-        flash(f'✅ Cierre de caja {accion}! Ingresos: ${venta_total:,.0f} - Saldo actualizado: ${saldo_actual:,.0f}{nota_efectivo}', 'success')
+        # Al corregir, explicar por qué el saldo no sube por el total de transferencias
+        nota_correccion = f' (este cierre ya había sumado ${aplicado_previo:,.0f} y ahora suma ${transferencias:,.0f})' if registro_existente else ''
+        nota_efectivo = f' - Efectivo por depositar: ${efectivo:,.0f} (suma al saldo al conciliar su depósito)' if efectivo > 0 else ''
+        flash(f'✅ Cierre de caja {accion}! Ingresos: ${venta_total:,.0f} - Saldo actualizado: ${saldo_actual:,.0f}{nota_correccion}{nota_efectivo}', 'success')
         
-    except IntegrityError:
+    except IntegrityError as e:
         db.session.rollback()
-        logger.warning("Cierre de caja rechazado por la base de datos (posible doble clic)", exc_info=True)
-        flash('⚠️ No se guardó este envío: ya se estaba registrando un cierre para esa fecha. Revisa el saldo y, si hace falta, vuelve a guardarlo.', 'warning')
+        if 'uq_registros_diarios_panaderia_fecha' in str(e.orig):
+            logger.warning(f"Cierre de caja duplicado rechazado (doble clic), panaderia_id={current_user.panaderia_id}")
+            flash('⚠️ No se guardó este envío: ya se estaba registrando un cierre para esa fecha. Revisa el saldo y, si hace falta, vuelve a guardarlo.', 'warning')
+        else:
+            logger.exception("Error de integridad al registrar cierre de caja")
+            flash('❌ No se pudo guardar el cierre por un error en la base de datos. No se modificó el saldo.', 'error')
     except Exception as e:
         db.session.rollback()
         logger.exception("Error al registrar cierre de caja")
@@ -10146,11 +10146,13 @@ def crear_deposito_bancario():
             referencia=data.get('referencia', ''),
             cuenta_bancaria=data.get('cuenta_bancaria', ''),
             metodo_deposito=data.get('metodo_deposito', 'efectivo'),
-            estado=data.get('estado', 'REGISTRADO'),
+            estado=estado_solicitado,
             usuario_id=current_user.id  # ✅ DT-nueva-MEDIA (9 Nov): auditoría
         )
 
         db.session.add(nuevo_deposito)
+        db.session.flush()  # asigna el id, que se usa en el historial del saldo
+        saldo_actual = conciliar_y_sumar_al_saldo(nuevo_deposito) if estado_solicitado == 'CONCILIADO' else None
         db.session.commit()
 
         logger.info(f"✅ Depósito creado exitosamente: ID {nuevo_deposito.id}")
@@ -10158,7 +10160,8 @@ def crear_deposito_bancario():
         return jsonify({
             'success': True,
             'message': 'Depósito creado exitosamente',
-            'deposito_id': nuevo_deposito.id
+            'deposito_id': nuevo_deposito.id,
+            'saldo_actual': saldo_actual
         })
 
     except Exception as e:
@@ -10186,7 +10189,7 @@ def editar_deposito_bancario(deposito_id):
         deposito = DepositoBancario.query.filter_by(
             id=deposito_id,
             panaderia_id=current_user.panaderia_id
-        ).first()
+        ).with_for_update().first()  # evita dos cambios simultáneos
 
         if not deposito:
             return jsonify({
@@ -10213,6 +10216,8 @@ def editar_deposito_bancario(deposito_id):
                 'error': 'Un depósito ANULADO no se puede editar. Cree uno nuevo si es necesario.'
             }), 409
 
+        saldo_actual = None
+
         # Actualizar campos permitidos
         if 'fecha_deposito' in data:
             fecha_deposito = datetime.strptime(data['fecha_deposito'], '%Y-%m-%d').date()
@@ -10222,7 +10227,10 @@ def editar_deposito_bancario(deposito_id):
             if fecha_deposito > hoy:
                 return jsonify({'success': False, 'error': 'No se pueden registrar depósitos con fecha futura. La fecha debe ser hoy o anterior.'}), 400
         if 'monto' in data:
-            deposito.monto = float(data['monto'])
+            monto = float(data['monto'])
+            if not monto > 0:
+                return jsonify({'success': False, 'error': 'El monto debe ser mayor a 0'}), 400
+            deposito.monto = monto
         if 'descripcion' in data:
             deposito.descripcion = data['descripcion']
         if 'referencia' in data:
@@ -10246,9 +10254,11 @@ def editar_deposito_bancario(deposito_id):
                     'error': 'Para anular un depósito use el endpoint '
                              '/depositos_bancarios/anular/<id> (requiere motivo).'
                 }), 400
-            deposito.estado = data['estado']
-            if data['estado'] == 'CONCILIADO' and not deposito.fecha_conciliacion:
-                deposito.fecha_conciliacion = datetime.now().date()
+            if data['estado'] == 'CONCILIADO':
+                # Va después de actualizar monto y método: suma el valor ya corregido
+                saldo_actual = conciliar_y_sumar_al_saldo(deposito)
+            else:
+                deposito.estado = data['estado']
 
         # ✅ DT-nueva-MEDIA (9 Nov): auditoría de quién editó
         deposito.usuario_id = current_user.id
@@ -10258,7 +10268,8 @@ def editar_deposito_bancario(deposito_id):
 
         return jsonify({
             'success': True,
-            'message': 'Depósito actualizado exitosamente'
+            'message': 'Depósito actualizado exitosamente',
+            'saldo_actual': saldo_actual
         })
 
     except Exception as e:
@@ -10280,7 +10291,7 @@ def eliminar_deposito_bancario(deposito_id):
         deposito = DepositoBancario.query.filter_by(
             id=deposito_id,
             panaderia_id=current_user.panaderia_id
-        ).first()
+        ).with_for_update().first()  # evita dos cambios simultáneos
 
         if not deposito:
             return jsonify({
@@ -10328,7 +10339,7 @@ def anular_deposito_bancario(deposito_id):
         deposito = DepositoBancario.query.filter_by(
             id=deposito_id,
             panaderia_id=current_user.panaderia_id
-        ).first()
+        ).with_for_update().first()  # evita dos cambios simultáneos
         if not deposito:
             return jsonify({'success': False, 'error': 'Depósito no encontrado'}), 404
 
@@ -10388,7 +10399,7 @@ def desconciliar_deposito_bancario(deposito_id):
         deposito = DepositoBancario.query.filter_by(
             id=deposito_id,
             panaderia_id=current_user.panaderia_id
-        ).first()
+        ).with_for_update().first()  # evita dos cambios simultáneos
         if not deposito:
             return jsonify({'success': False, 'error': 'Depósito no encontrado'}), 404
 
@@ -10398,8 +10409,18 @@ def desconciliar_deposito_bancario(deposito_id):
                 'error': f"Solo se pueden desconciliar depósitos CONCILIADOS (actual: {deposito.estado})."
             }), 400
 
+        # Quitar del saldo exactamente lo que este depósito sumó al conciliarse
+        saldo_actual = None
+        aplicado = deposito.monto_aplicado_saldo or 0
+        if aplicado:
+            saldo_actual = mover_saldo_banco(
+                deposito.panaderia_id, -aplicado,
+                f"-${aplicado:,.0f} depósito #{deposito.id} desconciliado"
+            )
+
         deposito.estado = 'REGISTRADO'
         deposito.fecha_conciliacion = None
+        deposito.monto_aplicado_saldo = None
         deposito.motivo_desconciliacion = motivo
         deposito.fecha_desconciliacion = datetime.now()
         deposito.usuario_id = current_user.id
@@ -10410,7 +10431,11 @@ def desconciliar_deposito_bancario(deposito_id):
             f"⚠️ Depósito DESCONCILIADO id={deposito_id} por usuario={current_user.username} "
             f"— motivo: {motivo}"
         )
-        return jsonify({'success': True, 'message': 'Depósito desconciliado exitosamente'})
+        return jsonify({
+            'success': True,
+            'message': 'Depósito desconciliado exitosamente',
+            'saldo_actual': saldo_actual
+        })
 
     except Exception as e:
         db.session.rollback()
@@ -10425,29 +10450,37 @@ def desconciliar_deposito_bancario(deposito_id):
 @permisos_requeridos('finanzas', 'ver_depositos')
 
 def conciliar_deposito_bancario(deposito_id):
-    """Marca un depósito como conciliado"""
+    """Concilia un depósito REGISTRADO y suma su monto al saldo bancario."""
     try:
-        from reportes import GeneradorReportes
+        deposito = DepositoBancario.query.filter_by(
+            id=deposito_id,
+            panaderia_id=current_user.panaderia_id
+        ).with_for_update().first()  # evita conciliar dos veces con doble clic
 
-        generador = GeneradorReportes()
-        resultado = generador.conciliar_deposito(deposito_id)
+        if not deposito:
+            return jsonify({'success': False, 'error': 'Depósito no encontrado'}), 404
 
-        if resultado:
-            return jsonify({
-                'success': True,
-                'message': 'Depósito conciliado exitosamente'
-            })
-        else:
+        if deposito.estado != 'REGISTRADO':
             return jsonify({
                 'success': False,
-                'error': 'No se pudo conciliar el depósito'
-            }), 400
+                'error': f"Solo se pueden conciliar depósitos REGISTRADOS (actual: {deposito.estado})."
+            }), 409
+
+        saldo_actual = conciliar_y_sumar_al_saldo(deposito)
+        deposito.usuario_id = current_user.id  # ✅ DT-nueva-MEDIA (9 Nov): auditoría
+        deposito.fecha_actualizacion = datetime.now()
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'message': 'Depósito conciliado exitosamente',
+            'saldo_actual': saldo_actual
+        })
 
     except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
+        db.session.rollback()
+        logger.exception(f"Error al conciliar depósito {deposito_id}")
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 
 @app.route('/depositos_bancarios/estadisticas', methods=['GET'])

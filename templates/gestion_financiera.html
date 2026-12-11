@@ -382,10 +382,10 @@
     <!-- SALDO -->
     <div class="card saldo-section">
         <h2>💳 Saldo en Cuenta</h2>
-        <div class="saldo-monto">${{ "{:,.0f}".format(saldo_actual) }}</div>
+        <div class="saldo-monto" id="saldoActual">${{ "{:,.0f}".format(saldo_actual) }}</div>
         <p>Saldo actual en cuenta bancaria</p>
         <div style="margin-top: 15px; padding: 10px; background: #e8f5e8; border-radius: 8px;">
-            <small>💡 <strong>El saldo se actualiza automáticamente</strong> cuando registras transferencias en el cierre de caja</small>
+            <small>💡 <strong>El saldo se actualiza automáticamente</strong> con las transferencias del cierre de caja, los depósitos conciliados y los pagos</small>
         </div>
     </div>
 
@@ -408,6 +408,7 @@
                     <div class="metodo-item">
                         <label>Efectivo (para depositar)</label>
                         <input type="number" step="0.01" name="efectivo" placeholder="0" class="form-control" required min="0">
+                        <small style="color: #856404; font-size: 0.8em;">🏦 Suma al saldo cuando concilies su depósito bancario</small>
                     </div>
                     <div class="metodo-item">
                         <label>Transferencias (ya en cuenta)</label>
@@ -417,16 +418,6 @@
                     
                 </div>
             </div>
-            <div class="form-group">
-                <label>💵 ¿Qué harás con el efectivo?</label>
-                <select name="accion_efectivo" class="form-control" required>
-                    <option value="depositar">💰 Depositar el efectivo en el banco (se suma al saldo)</option>
-                    <option value="guardar_caja">💼 Guardar efectivo en caja para cambio (no se suma al saldo)</option>
-                </select>
-                <small>Aplica solo al efectivo. Las transferencias siempre se suman al saldo.</small>
-            </div>
-            
-            
             <div id="validacion-total" style="padding: 15px; background: #f8d7da; border-radius: 8px; margin-bottom: 15px; display: none; border-left: 4px solid #dc3545;">
                 <strong>⚠️ Atención:</strong>
                 <span id="mensaje-validacion"></span>
@@ -928,7 +919,7 @@
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert(`Depósito ${esDesconciliar ? 'desconciliado' : 'anulado'} exitosamente`);
+                alert(data.message + mostrarSaldo(data.saldo_actual));
                 cerrarModalAnular();
                 cargarDepositos();
             } else {
@@ -974,7 +965,7 @@
         .then(response => response.json())
         .then(result => {
             if (result.success) {
-                alert(esNuevo ? 'Depósito creado exitosamente' : 'Depósito actualizado exitosamente');
+                alert(result.message + mostrarSaldo(result.saldo_actual));
                 cerrarModalDeposito();
                 cargarDepositos();
             } else {
@@ -992,14 +983,22 @@
         return false;
     }
 
+    // saldo es null cuando la operación no cambió el saldo
+    function mostrarSaldo(saldo) {
+        if (saldo === null || saldo === undefined) return '';
+        const texto = '$' + saldo.toLocaleString('en-US', { maximumFractionDigits: 0 });
+        document.getElementById('saldoActual').textContent = texto;
+        return ` - Saldo actual: ${texto}`;
+    }
+
     window.conciliarDeposito = function(id) {
-        if (!confirm('¿Estás seguro de marcar este depósito como conciliado?')) return;
+        if (!confirm('¿Confirmas que este dinero ya está en el banco? Al conciliar, el depósito se suma al saldo (excepto transferencias, que ya sumaron en el cierre de caja).')) return;
 
         fetch(`/depositos_bancarios/conciliar/${id}`, { method: 'POST' })
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    alert('Depósito conciliado exitosamente');
+                    alert(data.message + mostrarSaldo(data.saldo_actual));
                     cargarDepositos();
                 } else {
                     alert('Error: ' + (data.error || 'Error al conciliar'));

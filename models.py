@@ -2249,6 +2249,9 @@ class DepositoBancario(db.Model):
     # Estado del depósito
     estado = db.Column(db.String(20), default='REGISTRADO')
     fecha_conciliacion = db.Column(db.Date)
+    # Cuánto sumó este depósito al saldo bancario al conciliarse (0 si es transferencia).
+    # NULL = sin conciliar, o conciliado antes del 11 Dic 2026 (no sumó). NO poner default=0.
+    monto_aplicado_saldo = db.Column(db.Float, nullable=True)
     
     # ✅ Fase C.3: auditoría
     usuario_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=True)
