@@ -9,15 +9,15 @@
         box-sizing: border-box;
     }
     
-        body { 
+        .wrapper-suscripcion_vencida { 
             background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-            min-height: 100vh;
+            min-height: calc(100vh - 140px);
             display: flex;
             align-items: center;
             justify-content: center;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
-        .alert-container {
+        .wrapper-suscripcion_vencida .alert-container {
             max-width: 650px;
             width: 100%;
             padding: 20px;
@@ -27,37 +27,37 @@
             from { opacity: 0; transform: translateY(-20px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .card-suscription {
+        .wrapper-suscripcion_vencida .card-suscription {
             border: none;
             border-radius: 20px;
             overflow: hidden;
             box-shadow: 0 20px 60px rgba(0,0,0,0.15);
         }
-        .card-header-custom {
+        .wrapper-suscripcion_vencida .card-header-custom {
             background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
             color: white;
             padding: 30px 25px;
             text-align: center;
         }
-        .card-header-custom .icon {
+        .wrapper-suscripcion_vencida .card-header-custom .icon {
             font-size: 4rem;
             margin-bottom: 10px;
             display: block;
         }
-        .card-header-custom h2 {
+        .wrapper-suscripcion_vencida .card-header-custom h2 {
             font-weight: 700;
             margin: 0;
             letter-spacing: 1px;
         }
-        .card-header-custom p {
+        .wrapper-suscripcion_vencida .card-header-custom p {
             opacity: 0.9;
             margin: 5px 0 0;
             font-size: 0.95rem;
         }
-        .card-body-custom {
+        .wrapper-suscripcion_vencida .card-body-custom {
             padding: 30px 25px;
         }
-        .status-badge {
+        .wrapper-suscripcion_vencida .status-badge {
             display: inline-block;
             padding: 8px 20px;
             border-radius: 30px;
@@ -65,107 +65,109 @@
             font-size: 0.85rem;
             margin-bottom: 15px;
         }
-        .status-badge.critical {
+        .wrapper-suscripcion_vencida .status-badge.critical {
             background: #dc3545;
             color: white;
         }
-        .info-grid {
+        .wrapper-suscripcion_vencida .info-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 15px;
             margin: 20px 0;
         }
-        .info-card {
+        .wrapper-suscripcion_vencida .info-card {
             background: #f8f9fa;
             padding: 15px;
             border-radius: 12px;
             transition: all 0.3s;
         }
-        .info-card:hover {
+        .wrapper-suscripcion_vencida .info-card:hover {
             background: #e9ecef;
             transform: translateY(-2px);
         }
-        .info-card .label {
+        .wrapper-suscripcion_vencida .info-card .label {
             font-size: 0.75rem;
             text-transform: uppercase;
             color: #6c757d;
             letter-spacing: 0.5px;
         }
-        .info-card .value {
+        .wrapper-suscripcion_vencida .info-card .value {
             font-size: 1.1rem;
             font-weight: 600;
             color: #333;
             margin-top: 5px;
         }
-        .info-card .value .badge {
+        .wrapper-suscripcion_vencida .info-card .value .badge {
             font-size: 0.7rem;
             margin-left: 5px;
         }
-        .action-buttons {
+        .wrapper-suscripcion_vencida .action-buttons {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
             margin-top: 20px;
         }
-        .action-buttons .btn {
+        .wrapper-suscripcion_vencida .action-buttons .btn {
             padding: 12px;
             font-weight: 600;
             border-radius: 12px;
             transition: all 0.3s;
         }
-        .action-buttons .btn:hover {
+        .wrapper-suscripcion_vencida .action-buttons .btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 5px 20px rgba(0,0,0,0.15);
         }
-        .btn-renew {
+        .wrapper-suscripcion_vencida .btn-renew {
             background: linear-gradient(135deg, #28a745 0%, #218838 100%);
             color: white;
             border: none;
         }
-        .btn-renew:hover {
+        .wrapper-suscripcion_vencida .btn-renew:hover {
             background: linear-gradient(135deg, #34ce57 0%, #28a745 100%);
             color: white;
         }
-        .btn-contact {
+        .wrapper-suscripcion_vencida .btn-contact {
             background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
             color: white;
             border: none;
         }
-        .btn-contact:hover {
+        .wrapper-suscripcion_vencida .btn-contact:hover {
             background: linear-gradient(135deg, #1fc8e0 0%, #17a2b8 100%);
             color: white;
         }
-        .btn-logout {
+        .wrapper-suscripcion_vencida .btn-logout {
             background: #6c757d;
             color: white;
             border: none;
         }
-        .btn-logout:hover {
+        .wrapper-suscripcion_vencida .btn-logout:hover {
             background: #5a6268;
             color: white;
         }
-        .support-info {
+        .wrapper-suscripcion_vencida .support-info {
             background: #fff3cd;
             border-radius: 12px;
             padding: 15px;
             margin-top: 20px;
             border-left: 4px solid #ffc107;
         }
-        .support-info .contact-item {
+        .wrapper-suscripcion_vencida .support-info .contact-item {
             display: flex;
             align-items: center;
             gap: 10px;
             margin: 5px 0;
         }
-        .support-info .contact-item i {
+        .wrapper-suscripcion_vencida .support-info .contact-item i {
             color: #856404;
             width: 20px;
             text-align: center;
         }
-        .support-info .contact-item span {
+        .wrapper-suscripcion_vencida .support-info .contact-item span {
             color: #856404;
+            min-width: 0;
+            overflow-wrap: anywhere; /* el correo largo no se sale en móvil */
         }
-        .alert-secondary-custom {
+        .wrapper-suscripcion_vencida .alert-secondary-custom {
             background: #e2e3e5;
             border-radius: 12px;
             padding: 15px;
@@ -173,41 +175,20 @@
             border-left: 4px solid #6c757d;
         }
         @media (max-width: 576px) {
-            .info-grid {
+            .wrapper-suscripcion_vencida .info-grid {
                 grid-template-columns: 1fr;
             }
-            .action-buttons {
+            .wrapper-suscripcion_vencida .action-buttons {
                 grid-template-columns: 1fr;
             }
-            .card-header-custom {
+            .wrapper-suscripcion_vencida .card-header-custom {
                 padding: 20px;
             }
-            .card-header-custom .icon {
+            .wrapper-suscripcion_vencida .card-header-custom .icon {
                 font-size: 3rem;
             }
         }
 
-            /* Ajustes para móvil */
-        @media (max-width: 768px) {
-            .header {
-                padding: 15px !important;
-                flex-direction: column;
-                align-items: flex-start;
-            }
-            .header h1 {
-                font-size: 1.3em !important;
-                margin-bottom: 10px !important;
-            }
-            .container {
-                padding: 15px !important;
-            }
-            /* Si hay botones o tarjetas de planes, que se apilen */
-            .btn, .btn-primary, .btn-secondary, .card {
-                width: 100% !important;
-                margin-bottom: 10px;
-                text-align: center;
-            }
-        }
     
 </style>
 {% endblock %}
