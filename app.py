@@ -1004,7 +1004,7 @@ def crear_tenant_saas(nombre_panaderia, subdominio, email_contacto=None, max_usu
             caracteres = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%"
             contrasena_temp = ''.join(secrets.choice(caracteres) for _ in range(10))
         else:
-            logger.info(f"   🔑 Usando contraseña proporcionada: {contrasena_temp}")
+            logger.info("   🔑 Usando contraseña proporcionada (no se registra)")
         
         # Configurar el schema para la sesión
         db.session.execute(text(f"SET search_path TO {schema_name}"))
@@ -1175,7 +1175,7 @@ def crear_tenant_saas(nombre_panaderia, subdominio, email_contacto=None, max_usu
         
         logger.info(f"🎉 Nuevo tenant SaaS creado: {nombre_panaderia} (ID: {tenant_id})")
         logger.info(f"   📁 Schema: {schema_name}")
-        logger.info(f"   🔑 Contraseña temporal: {contrasena_temp}")
+        logger.info("   🔑 Contraseña temporal generada (se muestra en pantalla, no se registra)")
         logger.info(f"   👤 Usuarios: admin_{tenant_id}, super_{tenant_id}, cajero_{tenant_id}")
         logger.info(f"   📅 Fecha expiración: {fecha_expiracion}")
         logger.info(f"   🏷️  Tipo Licencia: {tipo_licencia}")
@@ -11597,7 +11597,7 @@ def crear_cliente():
             flash(f'❌ Error al crear tenant SaaS: {mensaje}', 'error')
             return redirect(url_for('gestion_clientes'))
         
-        logger.info(f"✅ SaaS: {mensaje} (ID: {tenant_id})")
+        logger.info(f"✅ SaaS: Tenant {nombre_panaderia} creado exitosamente (ID: {tenant_id})")
         
        # =============================================
         # ✅ PASO 2: OBTENER CONFIGURACIÓN DEL SCHEMA DEL TENANT
@@ -11839,7 +11839,7 @@ def cambiar_licencia(tenant_id):
                 caracteres = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%"
                 contrasena_temp = ''.join(secrets.choice(caracteres) for _ in range(10))
                 hashed_password = generate_password_hash(contrasena_temp)
-                logger.info(f"   🔑 Contraseña temporal generada: {contrasena_temp}")
+                logger.info("   🔑 Contraseña temporal generada (se muestra en pantalla, no se registra)")
             else:
                 contrasena_temp = None
                 hashed_password = None
@@ -12007,7 +12007,7 @@ def resetear_password(usuario_id):
             salt_length=16
         )
         
-        logger.info(f"🔑 [RESETEO] Nueva contraseña generada: {nueva_password}")
+        logger.info("🔑 [RESETEO] Nueva contraseña generada (se muestra en pantalla, no se registra)")
         
         # ✅ ACTUALIZAR CONTRASEÑA USANDO username (MÁS CONFIABLE)
         update_result = db.session.execute(
@@ -12098,12 +12098,12 @@ def generar_contrasena_segura():
         tiene_simbolo = any(c in "!@#$%" for c in password)
 
         if all([tiene_minuscula, tiene_mayuscula, tiene_numero, tiene_simbolo]):
-            logger.info(f"✅ [GENERADOR] Contraseña segura generada en intento {intento + 1}: {password}")
+            logger.info(f"✅ [GENERADOR] Contraseña segura generada en intento {intento + 1}")
             return password
 
     # 🎯 FALLBACK
     password_fallback = ''.join(secrets.choice(caracteres_seguros) for _ in range(longitud))
-    logger.warning(f"⚠️ [GENERADOR] Usando fallback: {password_fallback}")
+    logger.warning("⚠️ [GENERADOR] Usando contraseña de respaldo (fallback)")
     return password_fallback
 
 def todas(condiciones):

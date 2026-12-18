@@ -244,7 +244,7 @@ class GestorTenants:
             db.session.commit()
             
             print(f"✅ Tenant creado: {identificador} (ID: {tenant_id})")
-            print(f"   🔑 Contraseña temporal: {contrasena_temp}")
+            print("   🔑 Contraseña temporal generada (no se muestra en consola)")
             
             return {
                 'id': tenant_id,
