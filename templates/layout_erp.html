@@ -26,6 +26,15 @@
             position: relative !important;
             z-index: 1 !important;
         }
+
+        /* Móvil/tablet (menú ☰): barra en una sola fila; un nombre de
+           panadería largo se corta con "…" en vez de ensanchar la página */
+        @media (max-width: 991.98px) {
+            .navbar > .container-fluid { flex-wrap: nowrap; }
+            .navbar .navbar-brand { min-width: 0; flex: 1 1 auto; overflow: hidden; margin-right: 0.5rem; }
+            .navbar .navbar-brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .navbar .navbar-toggler { flex: 0 0 auto; }
+        }
     </style>
 
     {% include '_csrf_head.html' %}
