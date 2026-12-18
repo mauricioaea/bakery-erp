@@ -1637,6 +1637,26 @@ def modulo_requerido(modulo):
         return decorated_function
     return decorator
 
+def solo_super_admin(f):
+    """Rutas de Gestión de Clientes (tenants): exclusivas de super_admin (dev_master).
+    No depende de permisos: el permiso 'clientes' también lo usan los clientes
+    del POS, y admin_cliente tiene todos los permisos de su tenant.
+    ✅ Si la petición es AJAX/JSON, devuelve JSON 403 en vez de redirect."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        from flask import jsonify, request
+        if not current_user.is_authenticated:
+            return redirect(url_for('login'))
+        if getattr(current_user, 'rol', None) != 'super_admin':
+            logger.warning(f"🚫 [SOLO_SUPER_ADMIN] Acceso denegado a {request.path} - usuario: {current_user.username} (rol: {getattr(current_user, 'rol', None)})")
+            is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json
+            if is_ajax or request.method != 'GET':
+                return jsonify({'success': False, 'error': 'No autorizado'}), 403
+            flash('❌ Solo el soporte técnico puede acceder a la gestión de clientes', 'error')
+            return redirect(url_for('dashboard'))
+        return f(*args, **kwargs)
+    return decorated_function
+
 # =============================================
 # 🆕 DECORADOR PARA VERIFICAR LICENCIA PREMIUM
 # =============================================
@@ -11443,6 +11463,7 @@ def guardar_permisos(usuario_id):
 
 @app.route('/gestion_clientes')
 @login_required
+@solo_super_admin
 @modulo_requerido('gestion_clientes')
 @permisos_requeridos('clientes', 'ver')
 def gestion_clientes():
@@ -11542,6 +11563,7 @@ def gestion_clientes():
 
 @app.route('/crear_cliente', methods=['POST'])
 @login_required
+@solo_super_admin
 @modulo_requerido('sistema')
 @permisos_requeridos('clientes', 'gestionar')
 def crear_cliente():
@@ -11715,6 +11737,7 @@ logger.info("✅ Ruta /cambiar_licencia registrada")
 # =============================================
 @app.route('/cambiar_licencia/<int:tenant_id>', methods=['POST'])
 @login_required
+@solo_super_admin
 @permisos_requeridos('clientes', 'gestionar')
 def cambiar_licencia(tenant_id):
     """Cambia el tipo de licencia de un tenant y crea usuarios faltantes"""
@@ -12141,6 +12164,7 @@ def registrar_reseteo_password(usuario_id, administrador_id):
         
 @app.route('/obtener_usuarios_panaderia/<int:panaderia_id>')
 @login_required
+@solo_super_admin
 def obtener_usuarios_panaderia(panaderia_id):
     """Obtener usuarios de una panadería específica (solo super_admin)"""
     from sqlalchemy import text
@@ -12216,6 +12240,7 @@ def obtener_usuarios_panaderia(panaderia_id):
 
 @app.route('/obtener_datos_cliente_super/<int:cliente_id>')
 @login_required
+@solo_super_admin
 @permisos_requeridos('clientes', 'ver')
 def obtener_datos_cliente_super(cliente_id):
     """Obtener datos de un cliente específico para edición (SUPER ADMIN) - SQL DIRECTO CALIFICADO"""
@@ -12283,6 +12308,7 @@ def obtener_datos_cliente_super(cliente_id):
 
 @app.route('/editar_cliente_super', methods=['POST'])
 @login_required
+@solo_super_admin
 @permisos_requeridos('clientes', 'gestionar')
 def editar_cliente_super():
     """Editar datos de un cliente existente (SUPER ADMIN) - SQL DIRECTO CALIFICADO"""
@@ -12371,6 +12397,7 @@ def editar_cliente_super():
 
 @app.route('/renovar_suscripcion_super', methods=['POST'])
 @login_required
+@solo_super_admin
 @permisos_requeridos('clientes', 'gestionar')
 def renovar_suscripcion_super():
     """Renovar suscripción de un cliente (SUPER ADMIN)"""
@@ -12497,6 +12524,7 @@ app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
 # ============================================
 @app.route('/eliminar_cliente/<int:tenant_id>', methods=['POST'])
 @login_required
+@solo_super_admin
 @permisos_requeridos('clientes', 'gestionar')
 def eliminar_cliente(tenant_id):
     """Elimina un cliente - Busca por tenant_id en configuracion_panaderia"""
@@ -12591,6 +12619,7 @@ def eliminar_cliente(tenant_id):
 # ============================================
 @app.route('/toggle_cliente/<int:tenant_id>', methods=['POST'])
 @login_required
+@solo_super_admin
 @permisos_requeridos('clientes', 'gestionar')
 def toggle_cliente(tenant_id):
     """Activa o desactiva un cliente (Solo super_admin)"""
