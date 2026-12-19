@@ -4,14 +4,14 @@
 
 {% block extra_css %}
 <style>
+    /* CSS de la pantalla, aislado dentro de .wrapper-acceso_denegado para no afectar el layout */
     .wrapper-acceso_denegado * {
-        /* Aislamiento preventivo */
         box-sizing: border-box;
     }
-    
-        body {
+
+        .wrapper-acceso_denegado {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
+            min-height: calc(100vh - 140px);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -19,7 +19,7 @@
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
         
-        .error-container {
+        .wrapper-acceso_denegado .error-container {
             background: white;
             border-radius: 20px;
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
@@ -34,14 +34,15 @@
             to { opacity: 1; transform: translateY(0); }
         }
         
-        .error-header {
+        .wrapper-acceso_denegado .error-header {
             background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
             color: white;
             padding: 30px 30px 20px;
             text-align: center;
+            position: relative;
         }
         
-        .error-header .code {
+        .wrapper-acceso_denegado .error-header .code {
             font-size: 5rem;
             font-weight: 800;
             line-height: 1;
@@ -51,43 +52,43 @@
             top: 10px;
         }
         
-        .error-icon {
+        .wrapper-acceso_denegado .error-icon {
             font-size: 3.5rem;
             margin-bottom: 10px;
         }
         
-        .error-header h1 {
+        .wrapper-acceso_denegado .error-header h1 {
             font-size: 1.8rem;
             font-weight: 700;
             margin: 0;
         }
         
-        .error-header p {
+        .wrapper-acceso_denegado .error-header p {
             opacity: 0.9;
             margin: 5px 0 0;
             font-size: 0.95rem;
         }
         
-        .error-body {
+        .wrapper-acceso_denegado .error-body {
             padding: 35px 30px 25px;
             text-align: center;
         }
         
-        .error-title {
+        .wrapper-acceso_denegado .error-title {
             color: #2c3e50;
             margin-bottom: 15px;
             font-size: 1.5rem;
             font-weight: 600;
         }
         
-        .error-message {
+        .wrapper-acceso_denegado .error-message {
             color: #7f8c8d;
             margin-bottom: 20px;
             line-height: 1.6;
             font-size: 1rem;
         }
         
-        .error-code {
+        .wrapper-acceso_denegado .error-code {
             display: inline-block;
             background: #f8f9fa;
             padding: 5px 15px;
@@ -98,7 +99,7 @@
             margin-bottom: 15px;
         }
         
-        .error-details {
+        .wrapper-acceso_denegado .error-details {
             background: #f8f9fa;
             border-radius: 12px;
             padding: 20px;
@@ -107,24 +108,24 @@
             border-left: 4px solid #3498db;
         }
         
-        .error-details h6 {
+        .wrapper-acceso_denegado .error-details h6 {
             color: #3498db;
             margin-bottom: 10px;
             font-weight: 600;
         }
         
-        .error-details ul {
+        .wrapper-acceso_denegado .error-details ul {
             margin: 0;
             padding-left: 20px;
         }
         
-        .error-details ul li {
+        .wrapper-acceso_denegado .error-details ul li {
             margin-bottom: 5px;
             color: #555;
             font-size: 0.9rem;
         }
         
-        .contact-info {
+        .wrapper-acceso_denegado .contact-info {
             background: #e8f4fd;
             border-radius: 10px;
             padding: 15px;
@@ -136,17 +137,17 @@
             flex-wrap: wrap;
         }
         
-        .contact-info a {
+        .wrapper-acceso_denegado .contact-info a {
             color: #3498db;
             text-decoration: none;
             font-weight: 500;
         }
         
-        .contact-info a:hover {
+        .wrapper-acceso_denegado .contact-info a:hover {
             text-decoration: underline;
         }
         
-        .btn-group {
+        .wrapper-acceso_denegado .ad-acciones {
             display: flex;
             gap: 10px;
             justify-content: center;
@@ -154,7 +155,7 @@
             margin-top: 20px;
         }
         
-        .btn {
+        .wrapper-acceso_denegado .btn {
             padding: 12px 25px;
             border-radius: 12px;
             font-weight: 600;
@@ -162,43 +163,43 @@
             font-size: 0.95rem;
         }
         
-        .btn:hover {
+        .wrapper-acceso_denegado .btn:hover {
             transform: translateY(-3px);
             box-shadow: 0 10px 20px rgba(0,0,0,0.15);
         }
         
-        .btn-primary {
+        .wrapper-acceso_denegado .btn-primary {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             border: none;
         }
         
-        .btn-primary:hover {
+        .wrapper-acceso_denegado .btn-primary:hover {
             background: linear-gradient(135deg, #5a7de0 0%, #6a4295 100%);
         }
         
-        .btn-outline-danger {
+        .wrapper-acceso_denegado .btn-outline-danger {
             border: 2px solid #dc3545;
             color: #dc3545;
             background: transparent;
         }
         
-        .btn-outline-danger:hover {
+        .wrapper-acceso_denegado .btn-outline-danger:hover {
             background: #dc3545;
             color: white;
         }
         
-        .btn-outline-secondary {
+        .wrapper-acceso_denegado .btn-outline-secondary {
             border: 2px solid #6c757d;
             color: #6c757d;
             background: transparent;
         }
         
-        .btn-outline-secondary:hover {
+        .wrapper-acceso_denegado .btn-outline-secondary:hover {
             background: #6c757d;
             color: white;
         }
         
-        .error-footer {
+        .wrapper-acceso_denegado .error-footer {
             background: #f8f9fa;
             padding: 15px 20px;
             text-align: center;
@@ -207,7 +208,7 @@
             border-top: 1px solid #e9ecef;
         }
         
-        .error-footer .badge {
+        .wrapper-acceso_denegado .error-footer .badge {
             background: #667eea;
             color: white;
             padding: 3px 10px;
@@ -216,18 +217,18 @@
         }
         
         @media (max-width: 576px) {
-            .error-container {
+            .wrapper-acceso_denegado .error-container {
                 max-width: 100%;
             }
-            .error-header .code {
+            .wrapper-acceso_denegado .error-header .code {
                 font-size: 3rem;
                 right: 15px;
                 top: 15px;
             }
-            .error-body {
+            .wrapper-acceso_denegado .error-body {
                 padding: 25px 20px;
             }
-            .contact-info {
+            .wrapper-acceso_denegado .contact-info {
                 flex-direction: column;
                 text-align: center;
             }
@@ -235,29 +236,22 @@
 
             /* Ajustes para móvil */
         @media (max-width: 768px) {
-            .header {
-                padding: 15px !important;
-            }
-            .header h1 {
-                font-size: 1.3em !important;
-            }
-            .container {
-                padding: 15px !important;
-            }
             /* Hacer que los botones se apilen en móvil */
-            .btn-group {
+            .wrapper-acceso_denegado .ad-acciones {
                 display: flex;
                 flex-direction: column;
                 gap: 10px;
                 width: 100%;
             }
-            .btn-group .btn {
+            .wrapper-acceso_denegado .ad-acciones .btn {
                 width: 100%;
                 text-align: center;
                 margin: 0;
             }
         }
-    
+    @media (max-width: 576px) {
+        .wrapper-acceso_denegado { padding: 12px 4px; }
+    }
 </style>
 {% endblock %}
 
@@ -308,7 +302,7 @@
             </div>
             
             <!-- Botones -->
-            <div class="btn-group">
+            <div class="ad-acciones">
                 <a href="{{ url_for('dashboard') }}" class="btn btn-primary">
                     <i class="fas fa-home me-1"></i> Volver al Dashboard
                 </a>
@@ -332,6 +326,5 @@
         </div>
     </div>
     
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 </div>
 {% endblock %}
