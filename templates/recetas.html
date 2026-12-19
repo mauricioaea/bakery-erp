@@ -26,7 +26,7 @@
     }
 
     /* ===== ESTILOS BASE DEL TEMPLATE ===== */
-    .header {
+    .recetas-wrapper .header {
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
@@ -34,7 +34,7 @@
         padding-bottom: 20px;
         border-bottom: 2px solid #667eea;
     }
-    .btn {
+    .recetas-wrapper .btn {
         background: #667eea;
         color: white;
         padding: 10px 20px;
@@ -44,29 +44,29 @@
         cursor: pointer;
         display: inline-block;
     }
-    .btn:hover {
+    .recetas-wrapper .btn:hover {
         background: #5a6fd8;
     }
-    .btn-success {
+    .recetas-wrapper .btn-success {
         background: #28a745;
     }
-    .btn-success:hover {
+    .recetas-wrapper .btn-success:hover {
         background: #218838;
     }
-    .btn-warning {
+    .recetas-wrapper .btn-warning {
         background: #ffc107;
         color: #212529;
     }
-    .btn-warning:hover {
+    .recetas-wrapper .btn-warning:hover {
         background: #e0a800;
     }
-    .btn-info {
+    .recetas-wrapper .btn-info {
         background: #17a2b8;
     }
-    .btn-info:hover {
+    .recetas-wrapper .btn-info:hover {
         background: #138496;
     }
-    .btn-secondary {
+    .recetas-wrapper .btn-secondary {
         background: #6c757d;
         color: white;
         padding: 8px 15px;
@@ -76,17 +76,17 @@
         margin-right: 10px;
         display: inline-block;
     }
-    .btn-secondary:hover {
+    .recetas-wrapper .btn-secondary:hover {
         background: #5a6268;
     }
-    .recetas-grid {
+    .recetas-wrapper .recetas-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
         gap: 25px;
         margin-top: 20px;
         width: 100%;
     }
-    .receta-card {
+    .recetas-wrapper .receta-card {
         border: 1px solid #ddd;
         border-radius: 8px;
         padding: 25px;
@@ -95,67 +95,67 @@
         transition: transform 0.2s ease, box-shadow 0.2s ease;
         min-width: 0;
     }
-    .receta-card:hover {
+    .recetas-wrapper .receta-card:hover {
         transform: translateY(-2px);
         box-shadow: 0 4px 15px rgba(0,0,0,0.15);
     }
-    .receta-card h3 {
+    .recetas-wrapper .receta-card h3 {
         color: #333;
         margin-bottom: 15px;
         font-size: 1.3em;
         border-bottom: 2px solid #667eea;
         padding-bottom: 10px;
     }
-    .receta-info {
+    .recetas-wrapper .receta-info {
         color: #555;
         margin-bottom: 20px;
     }
-    .info-grid {
+    .recetas-wrapper .info-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 15px;
         margin-bottom: 15px;
     }
-    .info-item {
+    .recetas-wrapper .info-item {
         margin-bottom: 8px;
     }
-    .info-label {
+    .recetas-wrapper .info-label {
         font-weight: bold;
         color: #333;
         display: block;
         font-size: 0.9em;
     }
-    .info-value {
+    .recetas-wrapper .info-value {
         color: #666;
         font-size: 1em;
     }
-    .costos-section {
+    .recetas-wrapper .costos-section {
         background: #f8f9fa;
         padding: 15px;
         border-radius: 5px;
         margin: 15px 0;
         border-left: 4px solid #667eea;
     }
-    .costo-item {
+    .recetas-wrapper .costo-item {
         display: flex;
         justify-content: space-between;
         margin-bottom: 5px;
         font-size: 0.9em;
     }
-    .costo-label {
+    .recetas-wrapper .costo-label {
         font-weight: 600;
     }
-    .costo-value {
+    .recetas-wrapper .costo-value {
         font-weight: bold;
     }
-    .utilidad-section {
+    .recetas-wrapper .utilidad-section {
         background: #e8f5e8;
         padding: 15px;
         border-radius: 5px;
         margin: 15px 0;
         border-left: 4px solid #28a745;
     }
-    .precio-real-input {
+    .recetas-wrapper .precio-real-input {
         width: 120px;
         padding: 4px 8px;
         border: 1px solid #ddd;
@@ -163,19 +163,19 @@
         font-size: 0.9em;
         text-align: right;
     }
-    .precio-real-input:focus {
+    .recetas-wrapper .precio-real-input:focus {
         border-color: #28a745;
         outline: none;
         box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.2);
     }
-    .receta-actions {
+    .recetas-wrapper .receta-actions {
         display: flex;
         gap: 10px;
         margin-top: 20px;
         padding-top: 15px;
         border-top: 1px solid #eee;
     }
-    .action-btn {
+    .recetas-wrapper .action-btn {
         flex: 1;
         text-align: center;
         padding: 8px 12px;
@@ -184,36 +184,15 @@
         font-size: 0.85em;
         transition: all 0.3s ease;
     }
-    .empty-state {
+    .recetas-wrapper .empty-state {
         text-align: center;
         padding: 40px;
         color: #666;
     }
-    .navigation-links {
+    .recetas-wrapper .navigation-links {
         margin-top: 10px;
     }
-    .alert {
-        padding: 12px 15px;
-        border-radius: 5px;
-        margin-bottom: 20px;
-        border: 1px solid transparent;
-    }
-    .alert-success {
-        background: #d4edda;
-        color: #155724;
-        border-color: #c3e6cb;
-    }
-    .alert-error {
-        background: #f8d7da;
-        color: #721c24;
-        border-color: #f5c6cb;
-    }
-    .alert-info {
-        background: #d1ecf1;
-        color: #0c5460;
-        border-color: #bee5eb;
-    }
-    .badge {
+    .recetas-wrapper .badge {
         background: #28a745;
         color: white;
         padding: 3px 8px;
@@ -221,16 +200,16 @@
         font-size: 0.8em;
         font-weight: bold;
     }
-    .badge-inactive {
+    .recetas-wrapper .badge-inactive {
         background: #dc3545;
     }
-    .badge-rentabilidad {
+    .recetas-wrapper .badge-rentabilidad {
         padding: 2px 6px;
         border-radius: 8px;
         font-size: 0.7em;
         font-weight: bold;
     }
-    .ingredientes-count {
+    .recetas-wrapper .ingredientes-count {
         background: #6c757d;
         color: white;
         padding: 2px 6px;
@@ -238,12 +217,12 @@
         font-size: 0.7em;
         margin-left: 5px;
     }
-    .fecha-creacion {
+    .recetas-wrapper .fecha-creacion {
         font-size: 0.8em;
         color: #888;
         margin-top: 5px;
     }
-    .loading-spinner {
+    .recetas-wrapper .loading-spinner {
         display: inline-block;
         width: 12px;
         height: 12px;
@@ -261,11 +240,11 @@
     /* ===== RESPONSIVE DESIGN MEJORADO ===== */
     /* TABLETS (768px - 1024px) */
     @media (max-width: 1024px) {
-        .recetas-grid {
+        .recetas-wrapper .recetas-grid {
             grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
             gap: 20px;
         }
-        .receta-card {
+        .recetas-wrapper .receta-card {
             padding: 20px;
         }
     }
@@ -278,75 +257,75 @@
         .recetas-wrapper .container {
             padding: 20px;
         }
-        .header {
+        .recetas-wrapper .header {
             flex-direction: column;
             gap: 15px;
             align-items: center;
             text-align: center;
         }
-        .header h1 {
+        .recetas-wrapper .header h1 {
             font-size: 1.5em;
         }
-        .recetas-grid {
+        .recetas-wrapper .recetas-grid {
             grid-template-columns: 1fr;
             gap: 20px;
         }
-        .receta-card {
+        .recetas-wrapper .receta-card {
             padding: 20px;
             width: 100%;
             margin: 0;
         }
-        .receta-card h3 {
+        .recetas-wrapper .receta-card h3 {
             font-size: 1.2em;
             display: flex;
             flex-direction: column;
             gap: 10px;
             align-items: flex-start;
         }
-        .receta-card h3 .badge {
+        .recetas-wrapper .receta-card h3 .badge {
             align-self: flex-start;
             float: none;
         }
-        .info-grid {
+        .recetas-wrapper .info-grid {
             grid-template-columns: 1fr;
             gap: 12px;
         }
-        .info-item {
+        .recetas-wrapper .info-item {
             margin-bottom: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
-        .costos-section,
-        .utilidad-section {
+        .recetas-wrapper .costos-section,
+        .recetas-wrapper .utilidad-section {
             padding: 15px;
         }
-        .costo-item {
+        .recetas-wrapper .costo-item {
             flex-direction: column;
             align-items: flex-start;
             gap: 5px;
             margin-bottom: 10px;
         }
-        .costo-label,
-        .costo-value {
+        .recetas-wrapper .costo-label,
+        .recetas-wrapper .costo-value {
             width: 100%;
         }
-        .receta-actions {
+        .recetas-wrapper .receta-actions {
             flex-direction: column;
             gap: 10px;
         }
-        .action-btn {
+        .recetas-wrapper .action-btn {
             width: 100%;
             padding: 12px;
         }
         /* Botones generales al 100% en móvil */
-        .btn {
+        .recetas-wrapper .btn {
             width: 100%;
             max-width: 100%;
             text-align: center;
             margin-bottom: 10px;
         }
-        .btn-secondary {
+        .recetas-wrapper .btn-secondary {
             width: 100%;
             margin-bottom: 8px;
             display: block;
@@ -354,7 +333,7 @@
         }
 
         /* ===== BARRA DE FILTROS Y BUSCADOR ===== */
-        .barra-filtros {
+        .recetas-wrapper .barra-filtros {
             display: flex;
             flex-wrap: wrap;
             gap: 15px;
@@ -364,22 +343,22 @@
             border-radius: 8px;
             align-items: center;
         }
-        .buscador-wrapper {
+        .recetas-wrapper .buscador-wrapper {
             flex: 1;
             min-width: 250px;
         }
-        .buscador-form {
+        .recetas-wrapper .buscador-form {
             display: flex;
             gap: 10px;
         }
-        .buscador-input {
+        .recetas-wrapper .buscador-input {
             flex: 1;
             padding: 10px 15px;
             border: 2px solid #ddd;
             border-radius: 8px;
             font-size: 14px;
         }
-        .buscador-btn {
+        .recetas-wrapper .buscador-btn {
             background: #667eea;
             color: white;
             border: none;
@@ -388,10 +367,10 @@
             cursor: pointer;
             transition: 0.3s;
         }
-        .buscador-btn:hover {
+        .recetas-wrapper .buscador-btn:hover {
             background: #5a6fd8;
         }
-        select {
+        .recetas-wrapper select {
             padding: 10px;
             border: 2px solid #ddd;
             border-radius: 8px;
@@ -401,32 +380,32 @@
 
         /* ===== RESPONSIVE PARA FILTROS EN MÓVIL ===== */
         @media (max-width: 768px) {
-            .barra-filtros {
+            .recetas-wrapper .barra-filtros {
                 flex-direction: column;
                 align-items: stretch;
             }
-            .buscador-wrapper {
+            .recetas-wrapper .buscador-wrapper {
                 min-width: 100%;
             }
-            .buscador-form {
+            .recetas-wrapper .buscador-form {
                 flex-direction: row; /* Mantiene el input y la lupa en la misma línea */
             }
-            select {
+            .recetas-wrapper select {
                 width: 100%;
             }
         }
-        .precio-real-input {
+        .recetas-wrapper .precio-real-input {
             width: 100%;
             max-width: 150px;
         }
-        .stats-grid {
+        .recetas-wrapper .stats-grid {
             grid-template-columns: repeat(2, 1fr) !important;
             gap: 15px !important;
         }
-        .stats-grid > div {
+        .recetas-wrapper .stats-grid > div {
             padding: 15px !important;
         }
-        .stats-grid div div:first-child {
+        .recetas-wrapper .stats-grid div div:first-child {
             font-size: 1.5em !important;
         }
     }
@@ -439,56 +418,52 @@
         .recetas-wrapper .container {
             padding: 15px;
         }
-        .receta-card {
+        .recetas-wrapper .receta-card {
             padding: 15px;
         }
-        .receta-card h3 {
+        .recetas-wrapper .receta-card h3 {
             font-size: 1.1em;
             padding-bottom: 8px;
         }
-        .info-grid {
+        .recetas-wrapper .info-grid {
             gap: 10px;
         }
-        .info-item {
+        .recetas-wrapper .info-item {
             flex-direction: column;
             align-items: flex-start;
             gap: 2px;
         }
-        .costos-section,
-        .utilidad-section {
+        .recetas-wrapper .costos-section,
+        .recetas-wrapper .utilidad-section {
             padding: 12px;
         }
-        .costo-item {
+        .recetas-wrapper .costo-item {
             font-size: 0.85em;
         }
-        .receta-actions {
+        .recetas-wrapper .receta-actions {
             gap: 8px;
         }
-        .action-btn {
+        .recetas-wrapper .action-btn {
             padding: 10px;
             font-size: 0.85em;
         }
-        .precio-real-input {
+        .recetas-wrapper .precio-real-input {
             max-width: 130px;
             font-size: 0.85em;
             padding: 6px 10px;
         }
-        .stats-grid {
+        .recetas-wrapper .stats-grid {
             grid-template-columns: 1fr !important;
             gap: 12px !important;
         }
-        .empty-state {
+        .recetas-wrapper .empty-state {
             padding: 30px 20px;
         }
-        .empty-state h3 {
+        .recetas-wrapper .empty-state h3 {
             font-size: 1.3em;
         }
-        .alert {
-            padding: 10px 12px;
-            font-size: 0.9em;
-        }
         
-        .btn-secondary {
+        .recetas-wrapper .btn-secondary {
             width: 100%;
             max-width: 200px;
             text-align: center;
@@ -504,21 +479,21 @@
             padding: 12px;
             border-radius: 8px;
         }
-        .receta-card {
+        .recetas-wrapper .receta-card {
             padding: 12px;
         }
-        .costos-section,
-        .utilidad-section {
+        .recetas-wrapper .costos-section,
+        .recetas-wrapper .utilidad-section {
             padding: 10px;
         }
-        .costo-item {
+        .recetas-wrapper .costo-item {
             font-size: 0.8em;
         }
-        .precio-real-input {
+        .recetas-wrapper .precio-real-input {
             max-width: 110px;
             padding: 5px 8px;
         }
-        .action-btn {
+        .recetas-wrapper .action-btn {
             padding: 8px;
             font-size: 0.8em;
         }
@@ -526,17 +501,17 @@
     
     /* MEJORAS ESPECÍFICAS PARA TABLET */
     @media (min-width: 769px) and (max-width: 1024px) {
-        .recetas-grid {
+        .recetas-wrapper .recetas-grid {
             grid-template-columns: repeat(2, 1fr);
         }
-        .header {
+        .recetas-wrapper .header {
             align-items: center;
         }
     }
     
     /* MEJORAS PARA PANTALLAS GRANDES */
     @media (min-width: 1400px) {
-        .recetas-grid {
+        .recetas-wrapper .recetas-grid {
             grid-template-columns: repeat(3, 1fr);
         }
     }
@@ -620,13 +595,6 @@
             </div>
             <a href="{{ url_for('crear_receta') }}" class="btn btn-success">➕ Nueva Receta</a>
         </div>
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }}">{{ message }}</div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
         {% if recetas %}
         <div class="recetas-grid">
             {% for receta in recetas %}
