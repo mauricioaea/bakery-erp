@@ -1925,6 +1925,7 @@ def generar_alertas_inteligentes(panaderia_id=None):
                 'mensaje': f'🔴 Stock crítico: {producto.nombre} ({producto.stock_actual} unidades)',
                 'prioridad': 'ALTA',
                 'producto': producto.nombre,
+                'producto_id': producto.id,
                 'stock_actual': producto.stock_actual,
                 'stock_minimo': producto.stock_minimo,
                 'origen': 'interno'
@@ -1945,6 +1946,7 @@ def generar_alertas_inteligentes(panaderia_id=None):
                     'mensaje': f'🔴 Stock crítico: {producto.nombre} ({producto.stock_actual} unidades)',
                     'prioridad': 'ALTA',
                     'producto': producto.nombre,
+                    'producto_id': producto.id,
                     'stock_actual': producto.stock_actual,
                     'stock_minimo': producto.stock_minimo,
                     'origen': 'externo'
@@ -1954,14 +1956,20 @@ def generar_alertas_inteligentes(panaderia_id=None):
         
         # 📊 2. Alertas de productos sin movimiento
         try:
+            # Si el producto ya salió por stock, se anota ahí: cada producto aparece una sola vez
+            ya_alertados = {(a['origen'], a['producto_id']): a for a in alertas}
             productos_sin_ventas = obtener_productos_sin_ventas_recientes(panaderia_id)
             for producto in productos_sin_ventas:
-                origen = 'externo' if hasattr(producto, 'marca') else 'interno'
+                origen = 'externo' if isinstance(producto, ProductoExterno) else 'interno'
+                if (origen, producto.id) in ya_alertados:
+                    ya_alertados[(origen, producto.id)]['sin_ventas'] = True
+                    continue
                 alertas.append({
                     'tipo': 'SIN_MOVIMIENTO',
                     'mensaje': f'🟡 Sin ventas recientes: {producto.nombre}',
                     'prioridad': 'MEDIA',
                     'producto': producto.nombre,
+                    'producto_id': producto.id,
                     'origen': origen
                 })
         except Exception as e:
@@ -1998,7 +2006,7 @@ def generar_alertas_inteligentes(panaderia_id=None):
 
 def obtener_productos_sin_ventas_recientes(panaderia_id=None, dias=7):
     """
-    Identifica productos sin ventas en los últimos días - Versión segura
+    Identifica productos (internos y externos) sin ventas en los últimos días - Versión segura
     Args:
         panaderia_id: ID del tenant (obligatorio para filtrar)
         dias: Número de días a considerar
@@ -2017,37 +2025,25 @@ def obtener_productos_sin_ventas_recientes(panaderia_id=None, dias=7):
     fecha_limite = datetime.now() - timedelta(days=dias)
     
     try:
-        # 🔍 Obtener todos los IDs de ventas recientes del tenant actual
-        ventas_recientes = Venta.query.filter(
-            Venta.panaderia_id == panaderia_id,
-            Venta.fecha_hora >= fecha_limite,
-            Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
-            Venta.es_donacion == False          # ✅ excluye donaciones
-        ).with_entities(Venta.id).all()
-        
-        venta_ids = [vr[0] for vr in ventas_recientes]
-        
-        if not venta_ids:
-            # Si no hay ventas recientes, todos los productos del tenant están sin ventas
-            return Producto.query.filter(
-                Producto.panaderia_id == panaderia_id,  # ✅ FILTRO POR TENANT
-                Producto.activo == True
-            ).all()
-        
-        # 🔍 Obtener productos que SÍ tienen ventas recientes (del tenant actual)
-        productos_con_ventas = DetalleVenta.query.filter(
-            DetalleVenta.venta_id.in_(venta_ids),
-            DetalleVenta.producto_id.isnot(None)
-        ).with_entities(DetalleVenta.producto_id).distinct().all()
-        
-        ids_con_ventas = [pcv[0] for pcv in productos_con_ventas if pcv[0] is not None]
-        
-        # 🔍 Productos activos del tenant que NO están en la lista de con ventas
-        productos_sin_ventas = Producto.query.filter(
-            Producto.panaderia_id == panaderia_id,  # ✅ FILTRO POR TENANT
-            Producto.activo == True,
-            ~Producto.id.in_(ids_con_ventas) if ids_con_ventas else True
-        ).all()
+        productos_sin_ventas = []
+        for modelo, columna in ((Producto, DetalleVenta.producto_id),
+                                (ProductoExterno, DetalleVenta.producto_externo_id)):
+            # 🔍 IDs que SÍ tienen ventas recientes (del tenant actual)
+            con_ventas = db.session.query(columna).join(
+                Venta, Venta.id == DetalleVenta.venta_id
+            ).filter(
+                Venta.panaderia_id == panaderia_id,
+                Venta.fecha_hora >= fecha_limite,
+                Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
+                Venta.es_donacion == False,         # ✅ excluye donaciones
+                columna.isnot(None)
+            )
+            # 🔍 Productos activos del tenant que NO están en esa lista
+            productos_sin_ventas += modelo.query.filter(
+                modelo.panaderia_id == panaderia_id,  # ✅ FILTRO POR TENANT
+                modelo.activo == True,
+                ~modelo.id.in_(con_ventas)
+            ).order_by(modelo.nombre).all()
         
         return productos_sin_ventas
         

@@ -1,6 +1,9 @@
 <!-- SECCIÓN 3: ANÁLISIS CON INTELIGENCIA ARTIFICIAL -->
-{% if alertas %}
-<div class="row mb-4 no-break">
+{% set alertas_stock = alertas|selectattr('tipo', 'equalto', 'STOCK_CRITICO')|list %}
+{% set alertas_ventas = alertas|selectattr('tipo', 'equalto', 'SIN_MOVIMIENTO')|list %}
+{% set alertas_error = alertas|selectattr('tipo', 'equalto', 'ERROR')|list %}
+{% if alertas_stock or alertas_ventas %}
+<div class="row mb-4">
     <div class="col-12">
         <div class="metric-card metric-card-ml">
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -8,13 +11,9 @@
                 <small class="text-muted">{{ _('Detección automática por IA') }}</small>
             </div>
 
-            <!-- 🆕 AGRUPACIÓN POR TIPO -->
-            {% set alertas_stock = alertas|selectattr('tipo', 'equalto', 'STOCK_CRITICO')|list %}
-            {% set alertas_ventas = alertas|selectattr('tipo', 'equalto', 'SIN_MOVIMIENTO')|list %}
-
             <!-- 🔴 GRUPO 1: STOCK CRÍTICO -->
             {% if alertas_stock %}
-            <div class="alert alert-danger mb-3" style="border-left: 5px solid #dc3545;">
+            <div class="alert alert-danger mb-3 no-break" style="border-left: 5px solid #dc3545;">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <div>
                         <h5 class="mb-1">
@@ -32,7 +31,7 @@
                     <div class="col-md-4 col-6 mb-1">
                         <i class="fas fa-circle text-danger" style="font-size: 0.5rem;"></i>
                         {{ alerta.producto }}
-                        <span class="text-muted">({{ alerta.stock_actual }} unid.)</span>
+                        <span class="text-muted">({{ alerta.stock_actual }} unid.{% if alerta.sin_ventas %}, {{ _('sin ventas en 7 días') }}{% endif %})</span>
                     </div>
                     {% endfor %}
                 </div>
@@ -45,7 +44,7 @@
 
             <!-- 🟡 GRUPO 2: SIN VENTAS RECIENTES -->
             {% if alertas_ventas %}
-            <div class="alert alert-warning mb-3" style="border-left: 5px solid #ffc107;">
+            <div class="alert alert-warning mb-3 no-break" style="border-left: 5px solid #ffc107;">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <div>
                         <h5 class="mb-1">
@@ -83,6 +82,8 @@
         </div>
     </div>
 </div>
+{% elif alertas_error %}
+<div class="alert alert-warning mb-4">{{ alertas_error[0].mensaje }}</div>
 {% else %}
 <div class="row mb-4 no-break">
     <div class="col-12">
@@ -95,112 +96,6 @@
     </div>
 </div>
 {% endif %}
-
-<!-- ============================================= -->
-<!-- 🎓 FASE DE APRENDIZAJE DE LA IA              -->
-<!-- ============================================= -->
-<div class="alert alert-info mt-4 no-break" style="background: linear-gradient(135deg, #e7f3ff, #d1ecf1); border: 2px solid #17a2b8;">
-    <h5>🤖 {{ _('¿Cómo funciona la Inteligencia Artificial?') }}</h5>
-    <p class="mb-3">{{ _('La IA aprende de los datos históricos de tu panadería para generar predicciones precisas.') }}</p>
-
-    <!-- 🆕 BARRA DE PROGRESO DE APRENDIZAJE -->
-    <div class="aprendizaje-container" style="background: white; padding: 15px; border-radius: 10px; margin-bottom: 15px;">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <strong>🎓 {{ _('Fase de Aprendizaje') }}</strong>
-            <span class="badge bg-primary">{{ _('Día') }} {{ [dias_actividad, 30]|min }} {{ _('de 30') }}</span>
-        </div>
-
-        {% set progreso = (dias_actividad / 30 * 100)|round(0)|int %}
-        {% set progreso = 100 if progreso > 100 else progreso %}
-
-        <div class="progress" style="height: 25px; border-radius: 12px; background: #e9ecef;">
-            <div class="progress-bar progress-bar-striped progress-bar-animated
-                        {% if progreso >= 100 %}bg-success
-                        {% elif progreso >= 60 %}bg-info
-                        {% elif progreso >= 30 %}bg-warning
-                        {% else %}bg-danger{% endif %}"
-                 role="progressbar"
-                 style="width: {{ progreso }}%; font-size: 0.85rem; font-weight: bold;"
-                 aria-valuenow="{{ progreso }}"
-                 aria-valuemin="0"
-                 aria-valuemax="100">
-                {{ progreso }}%
-            </div>
-        </div>
-
-        <!-- 🆕 MÓDULOS QUE SE DESBLOQUEAN -->
-        {# Tendencias y predicciones usan los últimos 30 días, no toda la historia #}
-        {% set tendencias_ok = analisis_tendencias and analisis_tendencias.tiene_datos_suficientes %}
-        {% set predicciones_ok = predicciones_ml and predicciones_ml.disponible %}
-        {% set ia_ok = dias_actividad >= 30 and tendencias_ok and predicciones_ok %}
-        {% set faltan_recientes = [7 - (analisis_tendencias.dias_analizados|default(0) if analisis_tendencias else 0), 0]|max %}
-        <div class="row mt-4 g-3">
-            <div class="col-md-3 col-6">
-                <div class="d-flex align-items-center p-2" style="background: #f0fdf4; border-radius: 8px; border-left: 4px solid #28a745;">
-                    {% if dias_actividad >= 1 %}
-                        <i class="fas fa-check-circle text-success me-2" style="font-size: 1.3rem;"></i>
-                    {% else %}
-                        <i class="fas fa-circle text-muted me-2" style="font-size: 1.3rem;"></i>
-                    {% endif %}
-                    <div>
-                        <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Análisis Básico') }}</div>
-                        <div style="font-size: 0.75rem; color: #28a745;">✅ {{ _('Activo') }}</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3 col-6">
-                <div class="d-flex align-items-center p-2" style="background: {% if tendencias_ok %}#f0fdf4{% else %}#fffbeb{% endif %}; border-radius: 8px; border-left: 4px solid {% if tendencias_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                    {% if tendencias_ok %}
-                        <i class="fas fa-check-circle text-success me-2" style="font-size: 1.3rem;"></i>
-                    {% else %}
-                        <i class="fas fa-hourglass-half text-warning me-2" style="font-size: 1.3rem;"></i>
-                    {% endif %}
-                    <div>
-                        <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Tendencias') }}</div>
-                        <div style="font-size: 0.75rem; color: {% if tendencias_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                            {% if tendencias_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ faltan_recientes }} {{ _('días') }}{% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3 col-6">
-                <div class="d-flex align-items-center p-2" style="background: {% if predicciones_ok %}#f0fdf4{% else %}#fffbeb{% endif %}; border-radius: 8px; border-left: 4px solid {% if predicciones_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                    {% if predicciones_ok %}
-                        <i class="fas fa-check-circle text-success me-2" style="font-size: 1.3rem;"></i>
-                    {% else %}
-                        <i class="fas fa-hourglass-half text-warning me-2" style="font-size: 1.3rem;"></i>
-                    {% endif %}
-                    <div>
-                        <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Predicciones') }}</div>
-                        <div style="font-size: 0.75rem; color: {% if predicciones_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                            {% if predicciones_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ faltan_recientes }} {{ _('días') }}{% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3 col-6">
-                <div class="d-flex align-items-center p-2" style="background: {% if ia_ok %}#f0fdf4{% else %}#fffbeb{% endif %}; border-radius: 8px; border-left: 4px solid {% if ia_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                    {% if ia_ok %}
-                        <i class="fas fa-check-circle text-success me-2" style="font-size: 1.3rem;"></i>
-                    {% else %}
-                        <i class="fas fa-hourglass-half text-warning me-2" style="font-size: 1.3rem;"></i>
-                    {% endif %}
-                    <div>
-                        <div style="font-weight: 600; font-size: 0.9rem;">{{ _('IA Completa') }}</div>
-                        <div style="font-size: 0.75rem; color: {% if ia_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                            {% if ia_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ [30 - dias_actividad, faltan_recientes]|max }} {{ _('días') }}{% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <small class="text-muted">💡 {{ _('La IA se actualiza automáticamente cada día con tus nuevas ventas.') }}</small>
-</div>
 
 <!-- ============================================= -->
 <!-- ANÁLISIS DE TENDENCIAS (NIVEL 2)              -->
@@ -337,12 +232,12 @@
 <!-- ============================================= -->
 <!-- RECOMENDACIONES PERSONALIZADAS (NIVEL 4)      -->
 <!-- ============================================= -->
-{% if recomendaciones_personalizadas and recomendaciones_personalizadas.disponible %}
+{% if recomendaciones_personalizadas and recomendaciones_personalizadas.disponible and recomendaciones_personalizadas.recomendaciones %}
 <div class="row mt-4 no-break">
     <div class="col-12">
         <div class="metric-card metric-card-ml">
             <h4><i class="fas fa-lightbulb"></i> 💡 {{ _('Recomendaciones Personalizadas') }}</h4>
-            <p class="text-muted">{{ recomendaciones_personalizadas.mensaje }}</p>
+            <p class="text-muted">{{ _('Según tus ventas de los últimos 30 días.') }}</p>
 
             <div class="row mt-3">
                 {% for recomendacion in recomendaciones_personalizadas.recomendaciones %}
@@ -389,3 +284,109 @@
     </div>
 </div>
 {% endif %}
+
+<!-- ============================================= -->
+<!-- 🎓 FASE DE APRENDIZAJE DE LA IA              -->
+<!-- ============================================= -->
+<div class="alert alert-info mt-4 no-break" style="background: linear-gradient(135deg, #e7f3ff, #d1ecf1); border: 2px solid #17a2b8;">
+    <h5>🤖 {{ _('¿Cómo funciona la Inteligencia Artificial?') }}</h5>
+    <p class="mb-3">{{ _('La IA aprende de los datos históricos de tu panadería para generar predicciones precisas.') }}</p>
+
+    <!-- 🆕 BARRA DE PROGRESO DE APRENDIZAJE -->
+    <div class="aprendizaje-container" style="background: white; padding: 15px; border-radius: 10px; margin-bottom: 15px;">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong>🎓 {{ _('Fase de Aprendizaje') }}</strong>
+            <span class="badge bg-primary">{{ _('Día') }} {{ [dias_actividad, 30]|min }} {{ _('de 30') }}</span>
+        </div>
+
+        {% set progreso = (dias_actividad / 30 * 100)|round(0)|int %}
+        {% set progreso = 100 if progreso > 100 else progreso %}
+
+        <div class="progress" style="height: 25px; border-radius: 12px; background: #e9ecef;">
+            <div class="progress-bar progress-bar-striped progress-bar-animated
+                        {% if progreso >= 100 %}bg-success
+                        {% elif progreso >= 60 %}bg-info
+                        {% elif progreso >= 30 %}bg-warning
+                        {% else %}bg-danger{% endif %}"
+                 role="progressbar"
+                 style="width: {{ progreso }}%; font-size: 0.85rem; font-weight: bold;"
+                 aria-valuenow="{{ progreso }}"
+                 aria-valuemin="0"
+                 aria-valuemax="100">
+                {{ progreso }}%
+            </div>
+        </div>
+
+        <!-- 🆕 MÓDULOS QUE SE DESBLOQUEAN -->
+        {# Tendencias y predicciones usan los últimos 30 días, no toda la historia #}
+        {% set tendencias_ok = analisis_tendencias and analisis_tendencias.tiene_datos_suficientes %}
+        {% set predicciones_ok = predicciones_ml and predicciones_ml.disponible %}
+        {% set ia_ok = dias_actividad >= 30 and tendencias_ok and predicciones_ok %}
+        {% set faltan_recientes = [7 - (analisis_tendencias.dias_analizados|default(0) if analisis_tendencias else 0), 0]|max %}
+        <div class="row mt-4 g-3">
+            <div class="col-md-3 col-6">
+                <div class="d-flex align-items-center p-2" style="background: #f0fdf4; border-radius: 8px; border-left: 4px solid #28a745;">
+                    {% if dias_actividad >= 1 %}
+                        <i class="fas fa-check-circle text-success me-2" style="font-size: 1.3rem;"></i>
+                    {% else %}
+                        <i class="fas fa-circle text-muted me-2" style="font-size: 1.3rem;"></i>
+                    {% endif %}
+                    <div>
+                        <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Análisis Básico') }}</div>
+                        <div style="font-size: 0.75rem; color: #28a745;">✅ {{ _('Activo') }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="d-flex align-items-center p-2" style="background: {% if tendencias_ok %}#f0fdf4{% else %}#fffbeb{% endif %}; border-radius: 8px; border-left: 4px solid {% if tendencias_ok %}#28a745{% else %}#f59e0b{% endif %};">
+                    {% if tendencias_ok %}
+                        <i class="fas fa-check-circle text-success me-2" style="font-size: 1.3rem;"></i>
+                    {% else %}
+                        <i class="fas fa-hourglass-half text-warning me-2" style="font-size: 1.3rem;"></i>
+                    {% endif %}
+                    <div>
+                        <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Tendencias') }}</div>
+                        <div style="font-size: 0.75rem; color: {% if tendencias_ok %}#28a745{% else %}#f59e0b{% endif %};">
+                            {% if tendencias_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ faltan_recientes }} {{ _('días') }}{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="d-flex align-items-center p-2" style="background: {% if predicciones_ok %}#f0fdf4{% else %}#fffbeb{% endif %}; border-radius: 8px; border-left: 4px solid {% if predicciones_ok %}#28a745{% else %}#f59e0b{% endif %};">
+                    {% if predicciones_ok %}
+                        <i class="fas fa-check-circle text-success me-2" style="font-size: 1.3rem;"></i>
+                    {% else %}
+                        <i class="fas fa-hourglass-half text-warning me-2" style="font-size: 1.3rem;"></i>
+                    {% endif %}
+                    <div>
+                        <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Predicciones') }}</div>
+                        <div style="font-size: 0.75rem; color: {% if predicciones_ok %}#28a745{% else %}#f59e0b{% endif %};">
+                            {% if predicciones_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ faltan_recientes }} {{ _('días') }}{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="d-flex align-items-center p-2" style="background: {% if ia_ok %}#f0fdf4{% else %}#fffbeb{% endif %}; border-radius: 8px; border-left: 4px solid {% if ia_ok %}#28a745{% else %}#f59e0b{% endif %};">
+                    {% if ia_ok %}
+                        <i class="fas fa-check-circle text-success me-2" style="font-size: 1.3rem;"></i>
+                    {% else %}
+                        <i class="fas fa-hourglass-half text-warning me-2" style="font-size: 1.3rem;"></i>
+                    {% endif %}
+                    <div>
+                        <div style="font-weight: 600; font-size: 0.9rem;">{{ _('IA Completa') }}</div>
+                        <div style="font-size: 0.75rem; color: {% if ia_ok %}#28a745{% else %}#f59e0b{% endif %};">
+                            {% if ia_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ [30 - dias_actividad, faltan_recientes]|max }} {{ _('días') }}{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <small class="text-muted">💡 {{ _('La IA se actualiza automáticamente cada día con tus nuevas ventas.') }}</small>
+</div>

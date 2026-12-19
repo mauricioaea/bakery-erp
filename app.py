@@ -8777,6 +8777,13 @@ def reporte_ventas_avanzado():
     from models import generar_recomendaciones_personalizadas
     recomendaciones_personalizadas = generar_recomendaciones_personalizadas(panaderia_id)
     
+    # Stock crítico y productos sin ventas ya salen en "Alertas Inteligentes"; no repetirlos
+    if recomendaciones_personalizadas.get('disponible'):
+        recomendaciones_personalizadas['recomendaciones'] = [
+            r for r in recomendaciones_personalizadas['recomendaciones']
+            if r['categoria'] not in ('stock_critico', 'productos_inactivos', 'tendencia_general')
+        ]
+    
     # =====================================================================
     # 🎯 RENDERIZAR TEMPLATE UNIFICADO CON TODOS LOS DATOS
     # =====================================================================
@@ -8796,6 +8803,7 @@ def reporte_ventas_avanzado():
                          
                          # ML (funciones existentes)
                          tendencia=tendencia_porcentaje,
+                         total_ventas_anterior=total_ventas_anterior,
                          alertas=alertas,
                          productos_analisis=productos_analisis,
                          plan=plan,

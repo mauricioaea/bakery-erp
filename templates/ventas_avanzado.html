@@ -147,16 +147,9 @@
             color: #6c757d;
         }
 
-        /* ===== ESTILOS PARA RESUMEN COMPACTO ===== */
-        .wrapper-ventas_avanzado .resumen-compacto .row > div {
-            padding: 8px 5px;
-        }
-        .wrapper-ventas_avanzado .resumen-compacto strong {
-            font-size: 0.9rem;
-            font-weight: 700;
-        }
-        .wrapper-ventas_avanzado .resumen-compacto small {
-            font-size: 0.75rem;
+        /* ===== FRASE DEL RESUMEN ===== */
+        .wrapper-ventas_avanzado .frase-resumen {
+            font-size: 1.05rem;
         }
 
         /* ===== ESTILOS OPTIMIZADOS PARA PDF (globales a propósito: también ocultan el layout) ===== */
@@ -249,24 +242,6 @@
                 min-height: 100px !important;
             }
 
-            /* ESTILOS ESPECÍFICOS PARA RESUMEN COMPACTO EN PDF */
-            .resumen-compacto .card-body {
-                padding: 5px !important;
-            }
-            .resumen-compacto .row > div {
-                padding: 3px 2px !important;
-                border-right: 1px solid #dee2e6 !important;
-            }
-            .resumen-compacto .row > div:last-child {
-                border-right: none !important;
-            }
-            .resumen-compacto strong {
-                font-size: 0.7rem !important;
-            }
-            .resumen-compacto small {
-                font-size: 0.6rem !important;
-            }
-
             /* TARJETAS MÁS COMPACTAS EN PDF */
             .card-header {
                 padding: 4px 8px !important;
@@ -316,9 +291,6 @@
             }
             .wrapper-ventas_avanzado .tabla-metricas .metric-valor {
                 font-size: 1.2rem;
-            }
-            .wrapper-ventas_avanzado .resumen-compacto .row > .col-2 {
-                width: 50%;
             }
         }
         @media screen and (max-width: 576px) {
