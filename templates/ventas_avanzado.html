@@ -10,13 +10,13 @@
     }
     
         /* ===== ESTILOS BASE ===== */
-        body {
+        .wrapper-ventas_avanzado {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background: #f8f9fa;
-            min-height: 100vh;
+            min-height: calc(100vh - 140px);
             padding: 15px;
         }
-        .reporte-container {
+        .wrapper-ventas_avanzado .reporte-container {
             background: white;
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.1);
@@ -26,18 +26,18 @@
         }
 
         /* ENCABEZADO - ESTILO CIERRE CAJA */
-        .reporte-header {
+        .wrapper-ventas_avanzado .reporte-header {
             background: #2c3e50;
             color: white;
             padding: 20px 30px;
             border-bottom: 4px solid #27ae60;
         }
-        .empresa-info h1 {
+        .wrapper-ventas_avanzado .empresa-info h1 {
             font-size: 1.8rem;
             font-weight: 700;
             margin-bottom: 5px;
         }
-        .empresa-info h4 {
+        .wrapper-ventas_avanzado .empresa-info h4 {
             font-size: 1.1rem;
             font-weight: 400;
             margin-bottom: 10px;
@@ -45,19 +45,19 @@
         }
 
         /* SELECTOR DE FECHAS */
-        .selector-fechas {
+        .wrapper-ventas_avanzado .selector-fechas {
             background: white;
             border-bottom: 1px solid #dee2e6;
             padding: 20px 30px;
         }
 
         /* MÉTRICAS PRINCIPALES - ESTILO TABLA CIERRE CAJA */
-        .metricas-principales {
+        .wrapper-ventas_avanzado .metricas-principales {
             padding: 20px 30px;
             background: #f8f9fa;
             border-bottom: 1px solid #dee2e6;
         }
-        .tabla-metricas {
+        .wrapper-ventas_avanzado .tabla-metricas {
             width: 100%;
             border-collapse: collapse;
             background: white;
@@ -65,19 +65,19 @@
             overflow: hidden;
             box-shadow: 0 1px 3px rgba(0,0,0,0.1);
         }
-        .tabla-metricas td {
+        .wrapper-ventas_avanzado .tabla-metricas td {
             padding: 15px;
             text-align: center;
             border: 1px solid #dee2e6;
             vertical-align: middle;
         }
-        .tabla-metricas .metric-valor {
+        .wrapper-ventas_avanzado .tabla-metricas .metric-valor {
             font-size: 1.5rem;
             font-weight: 700;
             color: #2c3e50;
             display: block;
         }
-        .tabla-metricas .metric-label {
+        .wrapper-ventas_avanzado .tabla-metricas .metric-label {
             font-size: 0.8rem;
             color: #6c757d;
             display: block;
@@ -85,11 +85,11 @@
         }
 
         /* GRÁFICOS COMPACTOS - CORREGIDOS */
-        .seccion-graficos {
+        .wrapper-ventas_avanzado .seccion-graficos {
             padding: 20px 30px;
             border-bottom: 1px solid #dee2e6;
         }
-        .grafico-compacto {
+        .wrapper-ventas_avanzado .grafico-compacto {
             background: white;
             border: 1px solid #dee2e6;
             border-radius: 6px;
@@ -99,7 +99,7 @@
             display: flex;
             flex-direction: column;
         }
-        .grafico-compacto h5 {
+        .wrapper-ventas_avanzado .grafico-compacto h5 {
             font-size: 0.9rem;
             font-weight: 600;
             color: #2c3e50;
@@ -108,18 +108,18 @@
             padding-bottom: 5px;
             flex-shrink: 0;
         }
-        .grafico-container {
+        .wrapper-ventas_avanzado .grafico-container {
             flex: 1;
             position: relative;
             min-height: 200px;
         }
-        .grafico-container canvas {
+        .wrapper-ventas_avanzado .grafico-container canvas {
             width: 100% !important;
             height: 100% !important;
         }
 
         /* PESTAÑAS */
-        .nav-pills .nav-link {
+        .wrapper-ventas_avanzado .nav-pills .nav-link {
             color: #495057;
             font-weight: 500;
             padding: 10px 20px;
@@ -128,14 +128,18 @@
             border: 1px solid #dee2e6;
             background: #f8f9fa;
         }
-        .nav-pills .nav-link.active {
+        .wrapper-ventas_avanzado .nav-pills .nav-link.active {
             background: #2c3e50;
             color: white;
             border-color: #2c3e50;
         }
 
+        .wrapper-ventas_avanzado .reporte-body {
+            padding: 20px 30px;
+        }
+
         /* PIE DE REPORTE */
-        .reporte-footer {
+        .wrapper-ventas_avanzado .reporte-footer {
             background: #f8f9fa;
             padding: 15px 30px;
             border-top: 1px solid #dee2e6;
@@ -144,21 +148,49 @@
         }
 
         /* ===== ESTILOS PARA RESUMEN COMPACTO ===== */
-        .resumen-compacto .row > div {
+        .wrapper-ventas_avanzado .resumen-compacto .row > div {
             padding: 8px 5px;
         }
-        .resumen-compacto strong {
+        .wrapper-ventas_avanzado .resumen-compacto strong {
             font-size: 0.9rem;
             font-weight: 700;
         }
-        .resumen-compacto small {
+        .wrapper-ventas_avanzado .resumen-compacto small {
             font-size: 0.75rem;
         }
 
-        /* ===== ESTILOS OPTIMIZADOS PARA PDF ===== */
+        /* ===== ESTILOS OPTIMIZADOS PARA PDF (globales a propósito: también ocultan el layout) ===== */
         @media print {
-            .no-print {
+            .no-print,
+            .navbar, .offcanvas, .offcanvas-backdrop,
+            body > .alert, body > .container-fluid > .alert {
                 display: none !important;
+            }
+            /* Conservar los colores aunque el navegador no imprima fondos */
+            .wrapper-ventas_avanzado,
+            .wrapper-ventas_avanzado * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .wrapper-ventas_avanzado {
+                background: white !important;
+                padding: 0 !important;
+                min-height: 0 !important;
+            }
+            .reporte-body {
+                padding: 10px 15px !important;
+            }
+            /* Las tres gráficas en una fila y sin deformarse */
+            .seccion-graficos .col-md-4 {
+                flex: 0 0 auto !important;
+                width: 33.3333% !important;
+            }
+            .wrapper-ventas_avanzado .grafico-container canvas {
+                width: auto !important;
+                height: auto !important;
+                max-width: 100% !important;
+                max-height: 100% !important;
+                margin: 0 auto;
             }
             body {
                 background: white !important;
@@ -263,34 +295,37 @@
             }
         }
 
-            /* Ajustes para móvil */
-        @media (max-width: 768px) {
-            .header {
-                padding: 15px !important;
-                flex-direction: column;
-                align-items: flex-start;
+        /* Ajustes para móvil */
+        @media screen and (max-width: 768px) {
+            .wrapper-ventas_avanzado .reporte-header,
+            .wrapper-ventas_avanzado .selector-fechas,
+            .wrapper-ventas_avanzado .metricas-principales,
+            .wrapper-ventas_avanzado .seccion-graficos,
+            .wrapper-ventas_avanzado .reporte-body {
+                padding: 15px;
             }
-            .header h1 {
-                font-size: 1.3em !important;
-                margin-bottom: 10px !important;
+            /* Las cinco métricas no caben en una fila: dos por fila */
+            .wrapper-ventas_avanzado .tabla-metricas tr {
+                display: flex;
+                flex-wrap: wrap;
             }
-            .container {
-                padding: 15px !important;
+            .wrapper-ventas_avanzado .tabla-metricas td {
+                flex: 1 1 50%;
+                width: 50%;
+                padding: 12px 5px;
             }
-            /* Ajuste para gráficas */
-            canvas {
-                max-width: 100% !important;
-                height: auto !important;
+            .wrapper-ventas_avanzado .tabla-metricas .metric-valor {
+                font-size: 1.2rem;
             }
-            /* Ajuste para tablas */
-            .table-responsive {
-                display: block;
-                width: 100%;
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
+            .wrapper-ventas_avanzado .resumen-compacto .row > .col-2 {
+                width: 50%;
             }
         }
-    
+        @media screen and (max-width: 576px) {
+            .wrapper-ventas_avanzado {
+                padding: 5px;
+            }
+        }
 </style>
 {% endblock %}
 
@@ -301,9 +336,9 @@
         <div class="reporte-header no-break">
             <div class="row align-items-center">
                 <div class="col-md-8 empresa-info">
-                    <h1>{{ _('PANADERÍA') }}</h1>
+                    <h1>{{ config.nombre_panaderia if config else _('PANADERÍA') }}</h1>
                     <h4>{{ _('Reporte Avanzado de Ventas con Inteligencia Artificial') }}</h4>
-                    <div class="d-flex align-items-center gap-3 mt-2">
+                    <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
                         <span class="badge bg-light text-dark">
                             <i class="fas fa-calendar-alt me-1"></i>
                             {{ fecha_inicio.strftime('%d/%m/%Y') }} - {{ fecha_fin.strftime('%d/%m/%Y') }}
@@ -365,7 +400,7 @@
             <table class="tabla-metricas">
                 <tr>
                     <td width="20%">
-                        <span class="metric-valor">${{ "%.2f"|format(total_ventas) if total_ventas else "0.00" }}</span>
+                        <span class="metric-valor">${{ "{:,.0f}".format(total_ventas or 0) }}</span>
                         <span class="metric-label">{{ _('TOTAL VENTAS') }}</span>
                     </td>
                     <td width="20%">
@@ -379,7 +414,7 @@
                         <span class="metric-label">{{ _('TRANSACCIONES') }}</span>
                     </td>
                     <td width="20%">
-                        <span class="metric-valor">${{ "%.0f"|format(ticket_promedio) if ticket_promedio else "0" }}</span>
+                        <span class="metric-valor">${{ "{:,.0f}".format(ticket_promedio or 0) }}</span>
                         <span class="metric-label">{{ _('TICKET PROMEDIO') }}</span>
                     </td>
                     <td width="20%">
@@ -505,12 +540,15 @@
             </small>
         </div>
     </div>
+</div>
+{% endblock %}
 
-    {% endblock %}
-
-    {% block scripts %}
+{% block scripts %}
     <script>
         function inicializarGraficos() {
+            // Sin animación: al exportar el PDF las gráficas siempre están completas
+            Chart.defaults.animation = false;
+
             // Gráfico Top Productos
             const ctxTopProductos = document.getElementById('graficoTopProductos');
             if (ctxTopProductos) {
@@ -693,8 +731,7 @@
             setTimeout(inicializarGraficos, 100);
         });
 
-        window.addEventListener('resize', function() {
-            setTimeout(inicializarGraficos, 100);
-        });
+        // Chart.js ya ajusta las gráficas al tamaño (responsive); recrearlas
+        // en cada resize las dejaba a medio dibujar en el PDF
 </script>
 {% endblock %}
