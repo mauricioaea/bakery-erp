@@ -285,6 +285,13 @@
                 display: table !important;
             }
             
+            /* Conservar los colores aunque el navegador no imprima fondos */
+            .wrapper-cierre_caja,
+            .wrapper-cierre_caja * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            
             /* El fondo y el relleno de pantalla no se imprimen */
             .wrapper-cierre_caja {
                 background: white !important;
