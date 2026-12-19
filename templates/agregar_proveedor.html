@@ -9,13 +9,13 @@
         box-sizing: border-box;
     }
     
-        body {
+        .wrapper-agregar_proveedor {
             font-family: Arial, sans-serif;
             margin: 0;
             padding: 0;
             background: #f8f9fa;
         }
-        .header {
+        .wrapper-agregar_proveedor .header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             padding: 20px;
@@ -23,27 +23,29 @@
             justify-content: space-between;
             align-items: center;
         }
-        .container {
+        .wrapper-agregar_proveedor .container {
             padding: 30px;
             max-width: 600px;
             margin: 0 auto;
         }
-        .form-container {
+        .wrapper-agregar_proveedor .form-container {
             background: white;
             padding: 30px;
             border-radius: 10px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.1);
         }
-        .form-group {
+        .wrapper-agregar_proveedor .form-group {
             margin-bottom: 20px;
         }
-        label {
+        .wrapper-agregar_proveedor label {
             display: block;
             margin-bottom: 8px;
             font-weight: bold;
             color: #333;
         }
-        input, select, textarea {
+        .wrapper-agregar_proveedor input,
+        .wrapper-agregar_proveedor select,
+        .wrapper-agregar_proveedor textarea {
             width: 100%;
             padding: 10px;
             border: 2px solid #ddd;
@@ -51,11 +53,13 @@
             font-size: 16px;
             box-sizing: border-box;
         }
-        input:focus, select:focus, textarea:focus {
+        .wrapper-agregar_proveedor input:focus,
+        .wrapper-agregar_proveedor select:focus,
+        .wrapper-agregar_proveedor textarea:focus {
             border-color: #667eea;
             outline: none;
         }
-        .btn {
+        .wrapper-agregar_proveedor .btn {
             background: #28a745;
             color: white;
             border: none;
@@ -65,10 +69,10 @@
             font-size: 16px;
             width: 100%;
         }
-        .btn:hover {
+        .wrapper-agregar_proveedor .btn:hover {
             background: #218838;
         }
-        .back-btn {
+        .wrapper-agregar_proveedor .back-btn {
             background: #6c757d;
             color: white;
             border: none;
@@ -78,47 +82,29 @@
             text-decoration: none;
             display: inline-block;
         }
-        .back-btn:hover {
+        .wrapper-agregar_proveedor .back-btn:hover {
             background: #5a6268;
         }
-        small {
+        .wrapper-agregar_proveedor small {
             color: #666;
             font-size: 0.875em;
-        }
-        .flash-messages {
-            margin-bottom: 20px;
-        }
-        .alert {
-            padding: 10px;
-            border-radius: 5px;
-            margin-bottom: 10px;
-        }
-        .alert-error {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
-        }
-        .alert-success {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
         }
 
         /* Ajustes para móvil en formularios */
         @media (max-width: 768px) {
-            .header {
+            .wrapper-agregar_proveedor .header {
                 flex-direction: column;
                 align-items: flex-start;
                 padding: 15px !important;
             }
-            .header h1 {
+            .wrapper-agregar_proveedor .header h1 {
                 font-size: 1.3em !important;
                 margin-bottom: 10px !important;
             }
-            .header > div {
+            .wrapper-agregar_proveedor .header > div {
                 width: 100%;
             }
-            .back-btn {
+            .wrapper-agregar_proveedor .back-btn {
                 width: 100%;
                 text-align: center;
                 display: block;
@@ -141,17 +127,6 @@
 
     <div class="container">
         <div class="form-container">
-            <!-- Mensajes Flash -->
-            <div class="flash-messages">
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                        {% for category, message in messages %}
-                            <div class="alert alert-{{ category }}">{{ message }}</div>
-                        {% endfor %}
-                    {% endif %}
-                {% endwith %}
-            </div>
-
             <form method="POST">
                 <div class="form-group">
                     <label for="nombre">Nombre del Proveedor:</label>
