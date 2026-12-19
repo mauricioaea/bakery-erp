@@ -10,14 +10,14 @@
     }
     
         /* ESTILOS GENERALES */
-        body {
+        .wrapper-cierre_caja {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
+            min-height: calc(100vh - 140px);
             padding: 15px;
         }
         
-        .reporte-container {
+        .wrapper-cierre_caja .reporte-container {
             background: white;
             border-radius: 12px;
             box-shadow: 0 8px 25px rgba(0,0,0,0.2);
@@ -26,17 +26,17 @@
             max-width: 1200px;
         }
         
-        .reporte-header {
+        .wrapper-cierre_caja .reporte-header {
             background: linear-gradient(135deg, #2c3e50, #34495e);
             color: white;
             padding: 20px 15px;
         }
         
-        .reporte-body {
+        .wrapper-cierre_caja .reporte-body {
             padding: 20px 15px;
         }
         
-        .metric-card {
+        .wrapper-cierre_caja .metric-card {
             background: #f8f9fa;
             border-radius: 8px;
             padding: 15px;
@@ -44,17 +44,17 @@
             border-left: 4px solid #007bff;
         }
         
-        .metric-value {
+        .wrapper-cierre_caja .metric-value {
             font-size: 1.5rem;
             font-weight: bold;
             color: #2c3e50;
             line-height: 1.2;
         }
         
-        .tendencia-positiva { color: #28a745; }
-        .tendencia-negativa { color: #dc3545; }
+        .wrapper-cierre_caja .tendencia-positiva { color: #28a745; }
+        .wrapper-cierre_caja .tendencia-negativa { color: #dc3545; }
         
-        .producto-item {
+        .wrapper-cierre_caja .producto-item {
             background: #fff;
             border-radius: 6px;
             padding: 12px;
@@ -63,20 +63,20 @@
             box-shadow: 0 1px 3px rgba(0,0,0,0.1);
         }
         
-        .badge-metodo {
+        .wrapper-cierre_caja .badge-metodo {
             font-size: 0.8rem;
             padding: 6px 12px;
             margin-bottom: 5px;
         }
         
-        .fecha-selector {
+        .wrapper-cierre_caja .fecha-selector {
             background: rgba(255,255,255,0.1);
             border-radius: 8px;
             padding: 12px;
             margin-bottom: 15px;
         }
         
-        .btn-periodo {
+        .wrapper-cierre_caja .btn-periodo {
             background: white;
             border: 2px solid #2c3e50;
             color: #2c3e50;
@@ -87,6 +87,8 @@
             font-weight: 500;
         }
 
+        /* IMPRESIÓN / PDF: estas reglas son globales a propósito, porque al
+           imprimir también deben actuar sobre el layout (márgenes, avisos) */
         /* NUEVOS ESTILOS ULTRA-COMPACTOS PARA PDF */
         @media print {
             body {
@@ -269,96 +271,103 @@
             .compact-table-container {
                 page-break-inside: avoid !important;
             }
+            
+            /* El fondo y el relleno de pantalla no se imprimen */
+            .wrapper-cierre_caja {
+                background: white !important;
+                padding: 0 !important;
+                min-height: 0 !important;
+            }
         }
 
         /* ESTILOS RESPONSIVOS PARA MÓVIL */
         @media (max-width: 768px) {
-            body {
+            .wrapper-cierre_caja {
                 padding: 10px;
                 background: #f8f9fa;
             }
             
-            .reporte-container {
+            .wrapper-cierre_caja .reporte-container {
                 border-radius: 8px;
                 box-shadow: 0 4px 15px rgba(0,0,0,0.1);
             }
             
-            .reporte-header {
+            .wrapper-cierre_caja .reporte-header {
                 padding: 15px 10px;
             }
             
-            .reporte-header h1 {
+            .wrapper-cierre_caja .reporte-header h1 {
                 font-size: 1.4rem;
                 margin-bottom: 8px;
             }
             
-            .reporte-body {
+            .wrapper-cierre_caja .reporte-body {
                 padding: 15px 10px;
             }
             
-            .metric-card {
+            .wrapper-cierre_caja .metric-card {
                 padding: 12px 10px;
                 margin-bottom: 10px;
             }
             
-            .metric-value {
+            .wrapper-cierre_caja .metric-value {
                 font-size: 1.3rem;
             }
             
-            .producto-item {
+            .wrapper-cierre_caja .producto-item {
                 padding: 10px;
                 margin-bottom: 6px;
             }
             
-            .btn-periodo {
+            .wrapper-cierre_caja .btn-periodo {
                 font-size: 0.8rem;
                 padding: 5px 12px;
             }
             
-            .producto-analisis-grid {
+            .wrapper-cierre_caja .producto-analisis-grid {
                 grid-template-columns: repeat(2, 1fr) !important;
                 gap: 8px !important;
             }
             
-            .analisis-item {
+            .wrapper-cierre_caja .analisis-item {
                 padding: 8px 5px !important;
                 font-size: 0.8rem;
             }
             
-            .analisis-item strong {
+            .wrapper-cierre_caja .analisis-item strong {
                 font-size: 0.9rem;
             }
         }
         
         @media (max-width: 576px) {
-            .reporte-header h1 {
+            .wrapper-cierre_caja .reporte-header h1 {
                 font-size: 1.2rem;
             }
             
-            .metric-value {
+            .wrapper-cierre_caja .metric-value {
                 font-size: 1.1rem;
             }
             
-            .producto-analisis-grid {
+            .wrapper-cierre_caja .producto-analisis-grid {
                 grid-template-columns: 1fr !important;
                 gap: 5px !important;
             }
             
-            .btn-periodo {
+            .wrapper-cierre_caja .btn-periodo {
                 font-size: 0.75rem;
                 padding: 4px 10px;
             }
         }
 
         /* ESTILOS COMPARTIDOS */
-        .producto-analisis-grid {
+        .wrapper-cierre_caja .producto-analisis-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 8px;
             margin-top: 8px;
         }
         
-        .analisis-item {
+        .wrapper-cierre_caja .analisis-item {
             border-radius: 6px;
             padding: 10px 8px;
             text-align: center;
@@ -366,27 +375,27 @@
             font-size: 0.85rem;
         }
         
-        .analisis-unidades {
+        .wrapper-cierre_caja .analisis-unidades {
             background: #e7f3ff;
             border-left: 3px solid #007bff;
         }
         
-        .analisis-ingresos {
+        .wrapper-cierre_caja .analisis-ingresos {
             background: #e8f5e8;
             border-left: 3px solid #28a745;
         }
         
-        .analisis-costos {
+        .wrapper-cierre_caja .analisis-costos {
             background: #fff3cd;
             border-left: 3px solid #ffc107;
         }
         
-        .analisis-utilidad {
+        .wrapper-cierre_caja .analisis-utilidad {
             background: #d1ecf1;
             border-left: 3px solid #17a2b8;
         }
         
-        .btn-pdf {
+        .wrapper-cierre_caja .btn-pdf {
             background: linear-gradient(135deg, #e74c3c, #c0392b);
             color: white;
             border: none;
@@ -397,22 +406,22 @@
         }
         
         @media (max-width: 768px) {
-            .btn-pdf {
+            .wrapper-cierre_caja .btn-pdf {
                 padding: 6px 15px;
                 font-size: 0.8rem;
             }
         }
 
-        .compact-table {
+        .wrapper-cierre_caja .compact-table {
             width: 100%;
             font-size: 0.8rem;
         }
         
-        .text-success { color: #28a745 !important; }
-        .text-danger { color: #dc3545 !important; }
-        .text-warning { color: #ffc107 !important; }
+        .wrapper-cierre_caja .text-success { color: #28a745 !important; }
+        .wrapper-cierre_caja .text-danger { color: #dc3545 !important; }
+        .wrapper-cierre_caja .text-warning { color: #ffc107 !important; }
         
-        .banner-optimizado {
+        .wrapper-cierre_caja .banner-optimizado {
             background: #28a745; 
             color: white; 
             padding: 6px; 
@@ -424,20 +433,9 @@
     
             /* Ajustes para móvil */
         @media (max-width: 768px) {
-            .header {
-                padding: 15px !important;
-                flex-direction: column;
-                align-items: flex-start;
-            }
-            .header h1 {
-                font-size: 1.3em !important;
-                margin-bottom: 10px !important;
-            }
             /* Ajuste para las tablas del cierre de caja */
-            .container {
-                padding: 15px !important;
-            }
-            table {
+
+            .wrapper-cierre_caja table {
                 display: block;
                 width: 100%;
                 overflow-x: auto;
@@ -985,7 +983,6 @@
     </div>
 
     <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function generarPDF() {
             window.print();
