@@ -272,6 +272,19 @@
                 page-break-inside: avoid !important;
             }
             
+            /* La barra y el menú del sistema no van en el reporte */
+            .navbar,
+            .offcanvas,
+            .offcanvas-backdrop {
+                display: none !important;
+            }
+            
+            /* En pantallas angostas las tablas son display:block; en papel
+               deben ser tablas normales para ocupar todo el ancho */
+            .compact-table {
+                display: table !important;
+            }
+            
             /* El fondo y el relleno de pantalla no se imprimen */
             .wrapper-cierre_caja {
                 background: white !important;
@@ -452,6 +465,8 @@
         <div class="reporte-header">
             <div class="row align-items-center">
                 <div class="col-md-8 col-12">
+                    <!-- Solo en el PDF: la barra con el nombre no se imprime -->
+                    <div class="d-none d-print-block fw-bold">{{ config.nombre_panaderia if config else 'PanaderíaPro' }}</div>
                     <h1 class="fw-bold mb-1" style="font-size: 1.6rem;">
                         <i class="fas fa-cash-register me-2"></i>{{ _('REPORTE DE CIERRE') }}
                     </h1>
