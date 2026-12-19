@@ -1833,84 +1833,79 @@ def actualizar_rotaciones_automaticas():
         print(f"Error actualizando rotaciones automáticas: {e}")
         return 0
 
-def calcular_proyeccion_ventas(producto_id, dias_proyeccion=7, panaderia_id=None):
-    """Calcula proyección de ventas usando datos históricos y ML"""
+def calcular_proyeccion_ventas(producto_id, dias_proyeccion=7, panaderia_id=None, dias_historial=60):
+    """
+    Proyecta las ventas de un producto con su promedio diario de los últimos días.
+    El promedio cuenta todos los días, también los que no tuvieron ventas, desde
+    la primera venta del producto si es más reciente que el historial.
+    dias_stock es None cuando no hay ventas con qué calcularlo.
+    """
     try:
-        from datetime import datetime, timedelta
-        from sqlalchemy import func
-        from app import db
+        hoy = datetime.now().date()
+        producto = Producto.query.get(producto_id)
+        stock_actual = (producto.stock_actual or 0) if producto else 0
+        stock_minimo = (producto.stock_minimo or 0) if producto else 0
         
-        # Obtener ventas históricas (últimos 60 días)
-        fecha_inicio = datetime.now().date() - timedelta(days=60)
-        
-        # Query con filtros completos
-        query = DetalleVenta.query.join(Venta).filter(
+        filtros = [
             DetalleVenta.producto_id == producto_id,
-            Venta.fecha_hora >= fecha_inicio,
             Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
             Venta.es_donacion == False          # ✅ excluye donaciones
-        )
+        ]
         if panaderia_id is not None:
-            query = query.filter(Venta.panaderia_id == panaderia_id)  # ✅ multi-tenant
+            filtros.append(Venta.panaderia_id == panaderia_id)  # ✅ multi-tenant
         
-        ventas = query.all()
+        fecha_inicio = hoy - timedelta(days=dias_historial - 1)
+        total_vendido = db.session.query(db.func.sum(DetalleVenta.cantidad)).join(Venta).filter(
+            *filtros, Venta.fecha_hora >= fecha_inicio
+        ).scalar() or 0
         
-        if not ventas:
-            return {'proyeccion': 0, 'rotacion_actual': 0, 'dias_stock': 999, 'nivel_riesgo': 'BAJO'}
+        promedio_ventas = 0
+        dias_stock = None
+        if total_vendido > 0:
+            primera_venta = db.session.query(db.func.min(Venta.fecha_hora)).join(DetalleVenta).filter(
+                *filtros
+            ).scalar().date()
+            dias_contados = max((hoy - max(primera_venta, fecha_inicio)).days + 1, 1)
+            promedio_ventas = total_vendido / dias_contados
+            dias_stock = max(stock_actual, 0) / promedio_ventas
         
-        # Agrupar ventas por día
-        ventas_por_dia = {}
-        for venta in ventas:
-            if venta.venta and venta.venta.fecha_hora:
-                fecha = venta.venta.fecha_hora.date()
-                if fecha not in ventas_por_dia:
-                    ventas_por_dia[fecha] = 0
-                ventas_por_dia[fecha] += venta.cantidad
-        
-        # Calcular promedio y tendencia
-        ventas_diarias = list(ventas_por_dia.values())
-        promedio_ventas = sum(ventas_diarias) / len(ventas_diarias) if ventas_diarias else 0
-        
-        # Proyección simple
-        proyeccion = promedio_ventas * dias_proyeccion
-        
-        # Obtener stock actual
-        producto = Producto.query.get(producto_id)
-        stock_actual = producto.stock_actual if producto else 0
-        
-        # Calcular días de stock restante
-        dias_stock = stock_actual / promedio_ventas if promedio_ventas > 0 else 999
-        
-        # Determinar nivel de riesgo
-        if dias_stock < 2:
+        # Nivel de riesgo: un producto agotado o bajo su mínimo nunca es riesgo bajo
+        if stock_actual <= 0 or (dias_stock is not None and dias_stock < 2):
             nivel_riesgo = 'ALTO'
-        elif dias_stock < 5:
+        elif stock_actual <= stock_minimo or (dias_stock is not None and dias_stock < 5):
             nivel_riesgo = 'MEDIO'
         else:
             nivel_riesgo = 'BAJO'
         
         return {
-            'proyeccion': round(proyeccion),
+            'proyeccion': round(promedio_ventas * dias_proyeccion),
             'rotacion_actual': round(promedio_ventas, 2),
-            'dias_stock': round(dias_stock, 1),
+            'dias_stock': round(dias_stock, 1) if dias_stock is not None else None,
             'nivel_riesgo': nivel_riesgo
         }
         
     except Exception as e:
         print(f"Error en proyección para producto {producto_id}: {e}")
-        return {'proyeccion': 0, 'rotacion_actual': 0, 'dias_stock': 0, 'nivel_riesgo': 'DESCONOCIDO'}
+        return {'proyeccion': 0, 'rotacion_actual': 0, 'dias_stock': None, 'nivel_riesgo': 'DESCONOCIDO'}
 
 def generar_recomendacion_stock(producto_id, proyeccion):
     """Genera recomendación inteligente de stock"""
-    dias_stock = proyeccion.get('dias_stock', 0)
-    nivel_riesgo = proyeccion.get('nivel_riesgo', 'BAJO')
+    nivel_riesgo = proyeccion.get('nivel_riesgo', 'DESCONOCIDO')
+    sin_ventas = proyeccion.get('dias_stock') is None
     
+    if nivel_riesgo == 'DESCONOCIDO':
+        return "No se pudo calcular la recomendación"
     if nivel_riesgo == 'ALTO':
+        if sin_ventas:
+            return "⚠️ Agotado y sin ventas recientes - Revisar si se sigue produciendo"
         return "⚠️ PRODUCIR URGENTE - Stock crítico"
-    elif nivel_riesgo == 'MEDIO':
+    if nivel_riesgo == 'MEDIO':
+        if sin_ventas:
+            return "📦 Stock bajo y sin ventas recientes - Revisar antes de producir"
         return "📦 Programar producción - Stock bajo"
-    else:
-        return "✅ Stock adecuado - Monitorear"
+    if sin_ventas:
+        return "📉 Sin ventas recientes - No producir más por ahora"
+    return "✅ Stock adecuado - Monitorear"
 
 def generar_alertas_inteligentes(panaderia_id=None):
     """

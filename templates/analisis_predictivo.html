@@ -104,7 +104,7 @@
 
         /* ===== ESTILOS SOLO PARA PDF/IMPRESIÓN (globales a propósito: también ocultan el layout) ===== */
         @media print {
-            .no-print, .btn-pdf, .selector-fechas,
+            .no-print, .btn-pdf,
             .navbar, .offcanvas, .offcanvas-backdrop,
             body > .alert, body > .container-fluid > .alert {
                 display: none !important;
@@ -232,45 +232,6 @@
 <div class="wrapper-analisis_predictivo">
     <div class="reporte-container">
 
-        <!-- Selector de Fechas (OCULTO EN PDF) -->
-        <div class="row mb-4 no-print selector-fechas">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-body">
-                        <h5 class="card-title"><i class="fas fa-calendar-alt"></i> {{ _('Seleccionar Período') }}</h5>
-                        <form id="formFechas" class="row g-3">
-                            <div class="col-md-3">
-                                <label for="fecha_inicio" class="form-label">{{ _('Fecha Inicio') }}</label>
-                                <input type="date" class="form-control" id="fecha_inicio"
-                                    value="{{ fecha_inicio.strftime('%Y-%m-%d') if fecha_inicio else '' }}">
-                            </div>
-                            <div class="col-md-3">
-                                <label for="fecha_fin" class="form-label">{{ _('Fecha Fin') }}</label>
-                                <input type="date" class="form-control" id="fecha_fin"
-                                    value="{{ fecha_fin.strftime('%Y-%m-%d') if fecha_fin else datetime.now().strftime('%Y-%m-%d') }}">
-                            </div>
-                            <div class="col-md-3">
-                                <label for="periodo" class="form-label">{{ _('Período Rápido') }}</label>
-                                <select class="form-select" id="periodo">
-                                    <option value="hoy">{{ _('Hoy') }}</option>
-                                    <option value="ayer">{{ _('Ayer') }}</option>
-                                    <option value="semana">{{ _('Esta Semana') }}</option>
-                                    <option value="mes">{{ _('Este Mes') }}</option>
-                                    <option value="mes_anterior">{{ _('Mes Anterior') }}</option>
-                                    <option value="personalizado" selected>{{ _('Personalizado') }}</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3 d-flex align-items-end">
-                                <button type="button" class="btn btn-primary w-100" onclick="actualizarReporte()">
-                                    <i class="fas fa-sync-alt"></i> {{ _('Actualizar') }}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <!-- Encabezado del Reporte -->
         <div class="reporte-header no-break">
             <div class="row align-items-center">
@@ -324,11 +285,13 @@
                                             </h6>
                                             <small class="text-muted no-print">{{ _('Detectado automáticamente por el sistema') }}</small>
                                         </div>
+                                        {% if alerta.prioridad != 'INFO' %}
                                         <span class="badge {% if alerta.prioridad == 'ALTA' %}bg-danger
                                                         {% elif alerta.prioridad == 'MEDIA' %}bg-warning
                                                         {% else %}bg-info{% endif %}">
                                             {{ _('Alta') if alerta.prioridad == 'ALTA' else _('Media') if alerta.prioridad == 'MEDIA' else _('Baja') }}
                                         </span>
+                                        {% endif %}
                                     </div>
                                 </div>
                             </div>
@@ -367,10 +330,7 @@
                             </div>
                             <div class="alert alert-info mt-3 mb-0">
                                 <i class="fas fa-lightbulb me-2"></i>
-                                <strong>{{ _('Nota para el análisis predictivo:') }}</strong> {{ _('Las donaciones están incluidas en los datos históricos utilizados para las proyecciones, lo que garantiza un cálculo preciso del inventario necesario.') }}
-                                <span class="badge bg-primary ms-2">
-                                    <i class="fas fa-robot"></i> {{ _('IA CONSIDERA DONACIONES') }}
-                                </span>
+                                <strong>{{ _('Nota para el análisis predictivo:') }}</strong> {{ _('Las proyecciones se calculan solo con las ventas. Si donas con frecuencia, suma estas unidades al planear la producción.') }}
                             </div>
                         </div>
                     </div>
@@ -382,11 +342,18 @@
                 <div class="col-12">
                     <div class="metric-card">
                         <h4><i class="fas fa-chart-line"></i> {{ _('Proyecciones de Ventas - Próximos 7 Días') }}</h4>
-                        <p class="text-muted">{{ _('Basado en análisis de tendencias históricas y patrones de venta') }}</p>
+                        <p class="text-muted">{{ _('Según el promedio diario de ventas de los últimos 60 días') }}</p>
 
                         <!-- Versión normal para pantalla -->
                         <div class="no-print">
                             {% for producto in productos_analisis %}
+                            {% set dias = producto.dias_stock %}
+                            {% set nivel = 'critico' if producto.nivel_riesgo == 'ALTO'
+                                else 'bajo' if producto.nivel_riesgo == 'MEDIO'
+                                else 'sin_ventas' if dias is none
+                                else 'bajo' if dias < 7
+                                else 'normal' if dias < 14
+                                else 'excedente' %}
                             <div class="producto-analisis {% if producto.nivel_riesgo == 'ALTO' %}riesgo-alto
                                                         {% elif producto.nivel_riesgo == 'MEDIO' %}riesgo-medio
                                                         {% else %}riesgo-bajo{% endif %}">
@@ -406,10 +373,11 @@
                                         <small class="text-muted">{{ _('proyección 7 días') }}</small>
                                     </div>
                                     <div class="col-md-2 text-center">
-                                        <strong class="fs-5 {% if producto.dias_stock < 3 %}text-danger
-                                                          {% elif producto.dias_stock < 7 %}text-warning
+                                        <strong class="fs-5 {% if nivel == 'critico' %}text-danger
+                                                          {% elif nivel == 'bajo' %}text-warning
+                                                          {% elif nivel == 'sin_ventas' %}text-secondary
                                                           {% else %}text-success{% endif %}">
-                                            {{ producto.dias_stock }} {{ _('días') }}
+                                            {% if dias is none %}{{ _('Sin ventas') }}{% elif dias > 60 %}{{ _('+60 días') }}{% else %}{{ dias }} {{ _('días') }}{% endif %}
                                         </strong>
                                         <br>
                                         <small class="text-muted">{{ _('stock restante') }}</small>
@@ -418,7 +386,7 @@
                                         <span class="badge {% if producto.nivel_riesgo == 'ALTO' %}bg-danger
                                                         {% elif producto.nivel_riesgo == 'MEDIO' %}bg-warning
                                                         {% else %}bg-success{% endif %} badge-riesgo">
-                                            {{ _('Alto') if producto.nivel_riesgo == 'ALTO' else _('Medio') if producto.nivel_riesgo == 'MEDIO' else _('Bajo') }}
+                                            {{ _('Alto') if producto.nivel_riesgo == 'ALTO' else _('Medio') if producto.nivel_riesgo == 'MEDIO' else _('Bajo') if producto.nivel_riesgo == 'BAJO' else '—' }}
                                         </span>
                                     </div>
                                     <div class="col-md-1 text-center">
@@ -436,20 +404,17 @@
                                         <div class="d-flex justify-content-between align-items-center">
                                             <small class="text-muted">{{ _('Nivel de stock:') }}</small>
                                             <small class="text-muted">
-                                                {% if producto.dias_stock < 3 %}{{ _('Crítico') }}
-                                                {% elif producto.dias_stock < 7 %}{{ _('Bajo') }}
-                                                {% elif producto.dias_stock < 14 %}{{ _('Normal') }}
-                                                {% else %}{{ _('Excedente') }}
-                                                {% endif %}
+                                                {{ _('Crítico') if nivel == 'critico' else _('Bajo') if nivel == 'bajo' else _('Sin ventas recientes') if nivel == 'sin_ventas' else _('Normal') if nivel == 'normal' else _('Excedente') }}
                                             </small>
                                         </div>
                                         <div class="progress progreso-stock">
                                             <div class="progress-bar
-                                                {% if producto.dias_stock < 3 %}bg-danger
-                                                {% elif producto.dias_stock < 7 %}bg-warning
-                                                {% elif producto.dias_stock < 14 %}bg-info
+                                                {% if nivel == 'critico' %}bg-danger
+                                                {% elif nivel == 'bajo' %}bg-warning
+                                                {% elif nivel == 'normal' %}bg-info
+                                                {% elif nivel == 'sin_ventas' %}bg-secondary
                                                 {% else %}bg-success{% endif %}"
-                                                style="width: {{ [100 - (producto.dias_stock * 7), 5]|max }}%">
+                                                style="width: {{ 5 if nivel == 'critico' else 25 if nivel == 'bajo' else 60 if nivel == 'normal' else 100 }}%">
                                             </div>
                                         </div>
                                     </div>
@@ -487,6 +452,7 @@
                                     </thead>
                                     <tbody>
                                         {% for producto in productos_analisis %}
+                                        {% set dias = producto.dias_stock %}
                                         <tr class="{% if producto.nivel_riesgo == 'ALTO' %}table-danger
                                                   {% elif producto.nivel_riesgo == 'MEDIO' %}table-warning
                                                   {% else %}table-success{% endif %}">
@@ -495,20 +461,20 @@
                                             <td>{{ producto.rotacion_actual }}</td>
                                             <td>{{ producto.proyeccion_ventas }}</td>
                                             <td>
-                                                <span class="{% if producto.dias_stock < 3 %}text-danger
-                                                           {% elif producto.dias_stock < 7 %}text-warning
-                                                           {% else %}text-success{% endif %}">
-                                                    {{ producto.dias_stock }} {{ _('días') }}
+                                                <span class="{% if producto.nivel_riesgo == 'ALTO' %}text-danger
+                                                           {% elif dias is none %}text-secondary
+                                                           {% else %}text-dark{% endif %}">
+                                                    {% if dias is none %}{{ _('Sin ventas') }}{% elif dias > 60 %}{{ _('+60 días') }}{% else %}{{ dias }} {{ _('días') }}{% endif %}
                                                 </span>
                                             </td>
                                             <td>
                                                 <span class="badge {% if producto.nivel_riesgo == 'ALTO' %}bg-danger
                                                                 {% elif producto.nivel_riesgo == 'MEDIO' %}bg-warning
                                                                 {% else %}bg-success{% endif %}">
-                                                    {{ _('Alto') if producto.nivel_riesgo == 'ALTO' else _('Medio') if producto.nivel_riesgo == 'MEDIO' else _('Bajo') }}
+                                                    {{ _('Alto') if producto.nivel_riesgo == 'ALTO' else _('Medio') if producto.nivel_riesgo == 'MEDIO' else _('Bajo') if producto.nivel_riesgo == 'BAJO' else '—' }}
                                                 </span>
                                             </td>
-                                            <td><small>{{ producto.recomendacion[:60] }}{% if producto.recomendacion|length > 60 %}...{% endif %}</small></td>
+                                            <td><small>{{ producto.recomendacion }}</small></td>
                                         </tr>
                                         {% endfor %}
                                     </tbody>
@@ -586,10 +552,11 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {% set total_alertas = alertas|length %}
                                     {% set alertas_alta = alertas|selectattr('prioridad', 'equalto', 'ALTA')|list|length %}
                                     {% set alertas_media = alertas|selectattr('prioridad', 'equalto', 'MEDIA')|list|length %}
                                     {% set alertas_baja = alertas|selectattr('prioridad', 'equalto', 'BAJA')|list|length %}
+                                    {# Sin contar la línea de resumen (prioridad INFO) #}
+                                    {% set total_alertas = alertas_alta + alertas_media + alertas_baja %}
                                     <tr class="table-danger">
                                         <td>{{ _('Alta') }}</td>
                                         <td>{{ alertas_alta }}</td>
@@ -622,7 +589,7 @@
         <div class="reporte-footer bg-light py-3 px-4 text-center">
             <small class="text-muted">
                 <i class="fas fa-sync-alt"></i>
-                {{ _('Reporte generado automáticamente el') }} {{ fecha_analisis.strftime('%d/%m/%Y a las %H:%M') }} |
+                {{ _('Reporte generado automáticamente el') }} {{ datetime.now().strftime('%d/%m/%Y a las %H:%M') }} |
                 {{ _('Sistema Panadería con IA') }} | {{ _('Análisis predictivo con aprendizaje automático') }}
             </small>
         </div>
@@ -635,58 +602,6 @@
     <script>
         function generarPDF() {
             window.print();
-        }
-
-        document.getElementById('periodo').addEventListener('change', function() {
-            const hoy = new Date();
-            const fechaFin = document.getElementById('fecha_fin');
-            const fechaInicio = document.getElementById('fecha_inicio');
-
-            switch(this.value) {
-                case 'hoy':
-                    fechaInicio.value = hoy.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
-                    break;
-                case 'ayer':
-                    const ayer = new Date(hoy);
-                    ayer.setDate(hoy.getDate() - 1);
-                    fechaInicio.value = ayer.toISOString().split('T')[0];
-                    fechaFin.value = ayer.toISOString().split('T')[0];
-                    break;
-                case 'semana':
-                    const inicioSemana = new Date(hoy);
-                    inicioSemana.setDate(hoy.getDate() - hoy.getDay());
-                    fechaInicio.value = inicioSemana.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
-                    break;
-                case 'mes':
-                    const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-                    fechaInicio.value = inicioMes.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
-                    break;
-                case 'mes_anterior':
-                    const inicioMesAnterior = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
-                    const finMesAnterior = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
-                    fechaInicio.value = inicioMesAnterior.toISOString().split('T')[0];
-                    fechaFin.value = finMesAnterior.toISOString().split('T')[0];
-                    break;
-            }
-        });
-
-        function actualizarReporte() {
-            const fechaInicio = document.getElementById('fecha_inicio').value;
-            const fechaFin = document.getElementById('fecha_fin').value;
-            const urlActual = window.location.href.split('?')[0];
-
-            if (urlActual.includes('ventas')) {
-                window.location.href = `${urlActual}?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`;
-            } else if (urlActual.includes('productos_populares')) {
-                window.location.href = `${urlActual}?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`;
-            } else if (urlActual.includes('cierre_caja')) {
-                window.location.href = `${urlActual}?fecha=${fechaInicio}`;
-            } else {
-                window.location.href = `${urlActual}?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`;
-            }
         }
 
         // Gráficos (sin animación: siempre completos al abrir la pantalla)

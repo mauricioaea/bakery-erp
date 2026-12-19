@@ -8354,14 +8354,14 @@ def reporte_analisis_predictivo():
     
     for receta in recetas_activas:
         if receta.producto:
-            # Calcular proyecciones usando ML (INCLUYENDO DONACIONES EN DATOS HISTÓRICOS)
+            # Proyección según ventas reales (no incluye donaciones)
             proyeccion = calcular_proyeccion_ventas(receta.producto.id, panaderia_id=panaderia_id)
             productos_analisis.append({
                 'producto': receta.producto.nombre,
                 'stock_actual': receta.producto.stock_actual,
                 'rotacion_actual': proyeccion.get('rotacion_actual', 0),
                 'proyeccion_ventas': proyeccion.get('proyeccion', 0),
-                'dias_stock': proyeccion.get('dias_stock', 0),
+                'dias_stock': proyeccion.get('dias_stock'),
                 'recomendacion': generar_recomendacion_stock(receta.producto.id, proyeccion),
                 'nivel_riesgo': proyeccion.get('nivel_riesgo', 'BAJO')
             })
@@ -8374,11 +8374,12 @@ def reporte_analisis_predictivo():
     donaciones_recientes = Venta.query.filter(
         Venta.fecha_hora >= fecha_inicio,
         Venta.es_donacion == True,
+        Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
         Venta.panaderia_id == panaderia_id  # ✅ FILTRO MULTI-TENANT
     ).all()
     
     total_donaciones_30dias = len(donaciones_recientes)
-    productos_donados_30dias = sum(len(v.detalles) for v in donaciones_recientes)
+    productos_donados_30dias = sum(d.cantidad for v in donaciones_recientes for d in v.detalles)
     
     return render_template('analisis_predictivo.html',
                      productos_analisis=productos_analisis,

@@ -76,7 +76,7 @@
             <!-- 📊 RESUMEN GENERAL -->
             <div class="text-center mt-3 pt-3" style="border-top: 1px solid #dee2e6;">
                 <small class="text-muted">
-                    <strong>📋 {{ _('Total:') }}</strong> {{ alertas|length }} {{ _('alertas activas') }}
+                    <strong>📋 {{ _('Total:') }}</strong> {{ alertas_stock|length + alertas_ventas|length }} {{ _('alertas activas') }}
                     ({{ alertas_stock|length }} {{ _('críticas,') }} {{ alertas_ventas|length }} {{ _('media') }})
                 </small>
             </div>
