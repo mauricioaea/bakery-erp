@@ -4,18 +4,18 @@
 
 {% block extra_css %}
 <style>
+    /* CSS de la pantalla, aislado dentro de .wrapper-editar_materia_prima para no afectar el layout */
     .wrapper-editar_materia_prima * {
-        /* Aislamiento preventivo */
         box-sizing: border-box;
     }
-    
-        body {
+
+        .wrapper-editar_materia_prima {
             font-family: Arial, sans-serif;
             margin: 0;
             padding: 0;
             background: #f8f9fa;
         }
-        .header {
+        .wrapper-editar_materia_prima .mp-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             padding: 20px;
@@ -23,38 +23,39 @@
             justify-content: space-between;
             align-items: center;
         }
-        .container {
+        .wrapper-editar_materia_prima .mp-container {
             padding: 30px;
             max-width: 800px;
             margin: 0 auto;
         }
-        .form-container {
+        .wrapper-editar_materia_prima .form-container {
             background: white;
             padding: 30px;
             border-radius: 10px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.1);
         }
-        .form-section {
+        .wrapper-editar_materia_prima .form-section {
             margin-bottom: 30px;
             padding-bottom: 20px;
             border-bottom: 1px solid #eee;
         }
-        .form-section h3 {
+        .wrapper-editar_materia_prima .form-section h3 {
             color: #333;
             margin-bottom: 15px;
             padding-bottom: 10px;
             border-bottom: 2px solid #667eea;
         }
-        .form-group {
+        .wrapper-editar_materia_prima .form-group {
             margin-bottom: 20px;
         }
-        label {
+        .wrapper-editar_materia_prima label {
             display: block;
             margin-bottom: 8px;
             font-weight: bold;
             color: #333;
         }
-        input, select {
+        .wrapper-editar_materia_prima input,
+        .wrapper-editar_materia_prima select {
             width: 100%;
             padding: 10px;
             border: 2px solid #ddd;
@@ -62,11 +63,12 @@
             font-size: 16px;
             box-sizing: border-box;
         }
-        input:focus, select:focus {
+        .wrapper-editar_materia_prima input:focus,
+        .wrapper-editar_materia_prima select:focus {
             border-color: #667eea;
             outline: none;
         }
-        .btn {
+        .wrapper-editar_materia_prima .mp-btn {
             background: #28a745;
             color: white;
             border: none;
@@ -77,16 +79,16 @@
             width: 100%;
             margin-top: 10px;
         }
-        .btn:hover {
+        .wrapper-editar_materia_prima .mp-btn:hover {
             background: #218838;
         }
-        .btn-secondary {
+        .wrapper-editar_materia_prima .btn-secondary {
             background: #6c757d;
         }
-        .btn-secondary:hover {
+        .wrapper-editar_materia_prima .btn-secondary:hover {
             background: #5a6268;
         }
-        .back-btn {
+        .wrapper-editar_materia_prima .back-btn {
             background: #6c757d;
             color: white;
             border: none;
@@ -96,100 +98,100 @@
             text-decoration: none;
             display: inline-block;
         }
-        .back-btn:hover {
+        .wrapper-editar_materia_prima .back-btn:hover {
             background: #5a6268;
         }
-        small {
+        .wrapper-editar_materia_prima small {
             color: #666;
             font-size: 0.875em;
             display: block;
             margin-top: 5px;
         }
-        .flash-messages {
-            margin-bottom: 20px;
-        }
-        .alert {
-            padding: 10px;
-            border-radius: 5px;
-            margin-bottom: 10px;
-        }
-        .alert-error {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
-        }
-        .alert-success {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
-        }
-        .error-message {
+        .wrapper-editar_materia_prima .error-message {
             color: #dc3545;
             font-size: 0.875em;
             margin-top: 5px;
             display: none;
         }
-        .info-box {
+        .wrapper-editar_materia_prima .info-box {
             background: #e7f3ff;
             padding: 15px;
             border-radius: 5px;
             margin-bottom: 20px;
             border-left: 4px solid #007bff;
         }
-        .compra-section {
+        .wrapper-editar_materia_prima .compra-section {
             background: #e8f5e8;
             padding: 20px;
             border-radius: 8px;
             border-left: 4px solid #28a745;
             margin-bottom: 20px;
         }
-        .historial-table {
+        .wrapper-editar_materia_prima .historial-table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
         }
-        .historial-table th, .historial-table td {
+        .wrapper-editar_materia_prima .historial-table th,
+        .wrapper-editar_materia_prima .historial-table td {
             padding: 8px;
             text-align: left;
             border-bottom: 1px solid #ddd;
         }
-        .historial-table th {
+        .wrapper-editar_materia_prima .historial-table th {
             background: #343a40;
             color: white;
         }
-        .stock-info {
+        .wrapper-editar_materia_prima .stock-info {
             background: #fff3cd;
             padding: 15px;
             border-radius: 5px;
             margin-bottom: 20px;
             border-left: 4px solid #ffc107;
         }
-    
+        /* Encabezado: el título y el botón Volver bajan de línea si no caben */
+        .wrapper-editar_materia_prima .mp-header {
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .wrapper-editar_materia_prima .mp-header h1 {
+            margin: 0;
+        }
+        /* El historial se desplaza en horizontal dentro de su caja */
+        .wrapper-editar_materia_prima .historial-scroll {
+            overflow-x: auto;
+        }
+        .wrapper-editar_materia_prima .historial-table {
+            min-width: 520px;
+        }
+        @media (max-width: 768px) {
+            .wrapper-editar_materia_prima .mp-header {
+                padding: 15px;
+            }
+            .wrapper-editar_materia_prima .mp-header h1 {
+                font-size: 1.3em;
+            }
+            .wrapper-editar_materia_prima .mp-container {
+                padding: 15px 8px;
+            }
+            .wrapper-editar_materia_prima .form-container {
+                padding: 20px 15px;
+            }
+        }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="wrapper-editar_materia_prima">
-    <div class="header">
+    <div class="mp-header">
         <h1>✏️ Editar Materia Prima</h1>
         <div>
             <a href="{{ url_for('materias_primas') }}" class="back-btn">← Volver a Materias Primas</a>
         </div>
     </div>
 
-    <div class="container">
+    <div class="mp-container">
         <div class="form-container">
-            <!-- Mensajes Flash -->
-            <div class="flash-messages">
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                        {% for category, message in messages %}
-                            <div class="alert alert-{{ category }}">{{ message }}</div>
-                        {% endfor %}
-                    {% endif %}
-                {% endwith %}
-            </div>
-
             <!-- INFORMACIÓN ACTUAL -->
             <div class="info-box">
                 <h3>📊 Información Actual</h3>
@@ -302,13 +304,14 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn">💾 Actualizar Materia Prima</button>
+                <button type="submit" class="mp-btn">💾 Actualizar Materia Prima</button>
             </form>
 
             <!-- HISTORIAL DE COMPRAS -->
             {% if historial_compras %}
             <div class="form-section">
                 <h3>📋 Historial de Compras</h3>
+                <div class="historial-scroll">
                 <table class="historial-table">
                     <thead>
                         <tr>
@@ -331,6 +334,7 @@
                         {% endfor %}
                     </tbody>
                 </table>
+                </div>
             </div>
             {% endif %}
         </div>
