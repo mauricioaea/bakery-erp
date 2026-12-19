@@ -55,7 +55,7 @@
             <!-- 2. Logo / Marca -->
             <a class="navbar-brand mb-0 d-flex align-items-center" href="{{ url_for('dashboard') }}">
                 <i class="fas fa-bread-slice me-2"></i>
-                <strong>{{ config.nombre_panaderia if config else 'PanaderíaPro' }}</strong>
+                <strong>{{ (config.nombre_panaderia or config.nombre_empresa if config else '') or 'PanaderíaPro' }}</strong>
             </a>
 
             {% if current_user.is_authenticated %}
