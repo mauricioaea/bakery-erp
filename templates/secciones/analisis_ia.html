@@ -294,13 +294,20 @@
 
     <!-- 🆕 BARRA DE PROGRESO DE APRENDIZAJE -->
     <div class="aprendizaje-container" style="background: white; padding: 15px; border-radius: 10px; margin-bottom: 15px;">
+        {# La IA completa pide dos cosas: 30 días con ventas en total y 7 dentro de los últimos 30 días.
+           La barra muestra la que va más atrasada, para que 100% signifique "todo activo". #}
+        {% set tendencias_ok = analisis_tendencias and analisis_tendencias.tiene_datos_suficientes %}
+        {% set predicciones_ok = predicciones_ml and predicciones_ml.disponible %}
+        {% set ia_ok = dias_actividad >= 30 and tendencias_ok and predicciones_ok %}
+        {% set recientes = analisis_tendencias.dias_analizados|default(0) if analisis_tendencias else 0 %}
+        {% set faltan_recientes = [7 - recientes, 1]|max %}
+        {% set faltan_ia = [30 - dias_actividad, 7 - recientes, 1]|max %}
+        {% set progreso = 100 if ia_ok else [dias_actividad * 100 // 30, recientes * 100 // 7, 99]|min %}
+        {% macro faltan(n) %}⏳ {{ _('Falta 1 día con ventas') if n == 1 else _('Faltan %(n)s días con ventas', n=n) }}{% endmacro %}
         <div class="d-flex justify-content-between align-items-center mb-2">
             <strong>🎓 {{ _('Fase de Aprendizaje') }}</strong>
-            <span class="badge bg-primary">{{ _('Día') }} {{ [dias_actividad, 30]|min }} {{ _('de 30') }}</span>
+            <span class="badge bg-primary">{{ _('Completa') if ia_ok else _('En progreso') }}</span>
         </div>
-
-        {% set progreso = (dias_actividad / 30 * 100)|round(0)|int %}
-        {% set progreso = 100 if progreso > 100 else progreso %}
 
         <div class="progress" style="height: 25px; border-radius: 12px; background: #e9ecef;">
             <div class="progress-bar progress-bar-striped progress-bar-animated
@@ -316,13 +323,12 @@
                 {{ progreso }}%
             </div>
         </div>
+        <small class="text-muted d-block mt-2">
+            {{ _('Días con ventas en total:') }} <strong>{{ dias_actividad }}</strong> {{ _('(se necesitan 30)') }} ·
+            {{ _('En los últimos 30 días:') }} <strong>{{ recientes }}</strong> {{ _('(se necesitan 7)') }}
+        </small>
 
         <!-- 🆕 MÓDULOS QUE SE DESBLOQUEAN -->
-        {# Tendencias y predicciones usan los últimos 30 días, no toda la historia #}
-        {% set tendencias_ok = analisis_tendencias and analisis_tendencias.tiene_datos_suficientes %}
-        {% set predicciones_ok = predicciones_ml and predicciones_ml.disponible %}
-        {% set ia_ok = dias_actividad >= 30 and tendencias_ok and predicciones_ok %}
-        {% set faltan_recientes = [7 - (analisis_tendencias.dias_analizados|default(0) if analisis_tendencias else 0), 0]|max %}
         <div class="row mt-4 g-3">
             <div class="col-md-3 col-6">
                 <div class="d-flex align-items-center p-2" style="background: #f0fdf4; border-radius: 8px; border-left: 4px solid #28a745;">
@@ -333,7 +339,7 @@
                     {% endif %}
                     <div>
                         <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Análisis Básico') }}</div>
-                        <div style="font-size: 0.75rem; color: #28a745;">✅ {{ _('Activo') }}</div>
+                        <div style="font-size: 0.75rem; color: {% if dias_actividad >= 1 %}#28a745{% else %}#f59e0b{% endif %};">{% if dias_actividad >= 1 %}✅ {{ _('Activo') }}{% else %}{{ faltan(1) }}{% endif %}</div>
                     </div>
                 </div>
             </div>
@@ -348,7 +354,7 @@
                     <div>
                         <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Tendencias') }}</div>
                         <div style="font-size: 0.75rem; color: {% if tendencias_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                            {% if tendencias_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ faltan_recientes }} {{ _('días') }}{% endif %}
+                            {% if tendencias_ok %}✅ {{ _('Activo') }}{% else %}{{ faltan(faltan_recientes) }}{% endif %}
                         </div>
                     </div>
                 </div>
@@ -364,7 +370,7 @@
                     <div>
                         <div style="font-weight: 600; font-size: 0.9rem;">{{ _('Predicciones') }}</div>
                         <div style="font-size: 0.75rem; color: {% if predicciones_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                            {% if predicciones_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ faltan_recientes }} {{ _('días') }}{% endif %}
+                            {% if predicciones_ok %}✅ {{ _('Activo') }}{% else %}{{ faltan(faltan_recientes) }}{% endif %}
                         </div>
                     </div>
                 </div>
@@ -380,7 +386,7 @@
                     <div>
                         <div style="font-weight: 600; font-size: 0.9rem;">{{ _('IA Completa') }}</div>
                         <div style="font-size: 0.75rem; color: {% if ia_ok %}#28a745{% else %}#f59e0b{% endif %};">
-                            {% if ia_ok %}✅ {{ _('Activo') }}{% else %}⏳ {{ _('Faltan') }} {{ [30 - dias_actividad, faltan_recientes]|max }} {{ _('días') }}{% endif %}
+                            {% if ia_ok %}✅ {{ _('Activo') }}{% else %}{{ faltan(faltan_ia) }}{% endif %}
                         </div>
                     </div>
                 </div>
