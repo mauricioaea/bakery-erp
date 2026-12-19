@@ -1833,25 +1833,6 @@ def actualizar_rotaciones_automaticas():
         print(f"Error actualizando rotaciones automáticas: {e}")
         return 0
 
-def calcular_rotacion_automatica_por_nombre(nombre_producto):
-    """Calcula rotación automática por nombre de producto"""
-    try:
-        from app import db
-        # Buscar producto por nombre
-        producto = Producto.query.filter_by(nombre=nombre_producto).first()
-        if producto:
-            return calcular_rotacion_automatica(producto.id)
-        
-        producto_externo = ProductoExterno.query.filter_by(nombre=nombre_producto).first()
-        if producto_externo:
-            # Para productos externos, cálculo simplificado
-            return producto_externo.total_ventas / 30 if producto_externo.total_ventas else 0
-            
-        return 0
-    except Exception as e:
-        print(f"Error calculando rotación para {nombre_producto}: {e}")
-        return 0
-
 def calcular_proyeccion_ventas(producto_id, dias_proyeccion=7, panaderia_id=None):
     """Calcula proyección de ventas usando datos históricos y ML"""
     try:

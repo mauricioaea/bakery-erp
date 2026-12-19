@@ -1373,7 +1373,7 @@ from models import ESTADOS_DEPOSITO_VALIDOS
 from models import JornadaVentas, obtener_jornada_activa
 from models import ConsecutivoPOS, ConfiguracionSistema, Cliente
 from models import calcular_rotacion_automatica, actualizar_rotaciones_automaticas
-from models import calcular_tendencia_ventas, analizar_productos_periodo, calcular_rotacion_automatica_por_nombre
+from models import calcular_tendencia_ventas, analizar_productos_periodo
 from models import calcular_proyeccion_ventas, generar_recomendacion_stock, generar_alertas_inteligentes
 from models import LogSistema, RegistroFinanciero
 from models import obtener_productos_sin_ventas_recientes, ActivoFijo, HistorialMantenimiento, CATEGORIAS_ACTIVOS, VIDA_UTIL_SUGERIDA
@@ -8143,9 +8143,8 @@ def reporte_productos_populares():
                                key=lambda x: x['cantidad_vendida'], 
                                reverse=True)
     
-    # Agregar datos de rotación automática
-    # 🆕 Fix Bug B (v2): usar días REALES del tenant (no fechas del filtro).
-    # Si el tenant tiene < 7 días de vida, la rotación "promedio 30 días" es engañosa → None (template muestra '—')
+    # Rotación/día = unidades vendidas en el período elegido / días de ese período
+    # Si el tenant tiene < 7 días de vida, el promedio es engañoso → None (template muestra '—')
     primera_venta_tenant = Venta.query.filter(
         Venta.panaderia_id == panaderia_id,
         Venta.estado == 'COMPLETADA'
@@ -8153,13 +8152,17 @@ def reporte_productos_populares():
     
     if primera_venta_tenant:
         dias_reales_tenant = (datetime.now().date() - primera_venta_tenant.fecha_hora.date()).days + 1
+        # No contar días anteriores a la primera venta ni días futuros
+        inicio_efectivo = max(fecha_inicio, primera_venta_tenant.fecha_hora.date())
+        fin_efectivo = min(fecha_fin, datetime.now().date())
+        dias_periodo = max((fin_efectivo - inicio_efectivo).days + 1, 1)
     else:
         dias_reales_tenant = 0
+        dias_periodo = 1
     
     for producto in productos_ordenados[:20]:
         if dias_reales_tenant >= 7:
-            rotacion = calcular_rotacion_automatica_por_nombre(producto['nombre'])
-            producto['rotacion_promedio'] = rotacion
+            producto['rotacion_promedio'] = round(producto['cantidad_vendida'] / dias_periodo, 2)
         else:
             producto['rotacion_promedio'] = None
     
@@ -8184,7 +8187,8 @@ def reporte_productos_populares():
         productos=productos_ordenados[:20],
         total_donaciones=total_donaciones,
         productos_donados=productos_donados,
-        dias_reales_tenant=dias_reales_tenant
+        dias_reales_tenant=dias_reales_tenant,
+        dias_periodo=dias_periodo
     )
     
     return render_template('productos_populares.html',
@@ -8201,7 +8205,7 @@ def reporte_productos_populares():
                          recomendaciones=recomendaciones)
 
 
-def _generar_recomendaciones_productos(productos, total_donaciones, productos_donados, dias_reales_tenant):
+def _generar_recomendaciones_productos(productos, total_donaciones, productos_donados, dias_reales_tenant, dias_periodo):
     """
     Genera recomendaciones dinámicas para el reporte de Productos Populares.
 
@@ -8214,6 +8218,7 @@ def _generar_recomendaciones_productos(productos, total_donaciones, productos_do
         total_donaciones: int, # de ventas con es_donacion=True en el período
         productos_donados: int, # de líneas de detalle en ventas donación
         dias_reales_tenant: int, días desde la primera venta del tenant (0 si no hay ventas)
+        dias_periodo: int, días del período analizado (divisor de rotacion_promedio)
 
     Returns:
         list[dict]: hasta 6 recomendaciones con {tipo, icono, titulo, detalle}
@@ -8277,7 +8282,8 @@ def _generar_recomendaciones_productos(productos, total_donaciones, productos_do
         p for p in productos
         if p.get('rotacion_promedio') is not None and 0 < p['rotacion_promedio'] < 5
     ]
-    if productos_rotacion_critica:
+    # Con menos de 7 días no se aconseja reducir producción: la muestra es muy corta
+    if productos_rotacion_critica and dias_periodo >= 7:
         criticos = productos_rotacion_critica[:2]
         nombres = ', '.join(f"{p['nombre']} ({p['rotacion_promedio']:.1f}/día)" for p in criticos)
         extra = f' (+{len(productos_rotacion_critica) - 2} más)' if len(productos_rotacion_critica) > 2 else ''
