@@ -82,27 +82,6 @@
     
 
     <div class="container-fluid py-4">
-        <!-- Mensajes Flash -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }} alert-dismissible fade show mb-4" role="alert">
-                        <div class="d-flex align-items-center">
-                            <i class="fas 
-                                {% if category == 'success' %}fa-check-circle{% endif %}
-                                {% if category == 'danger' %}fa-exclamation-triangle{% endif %}
-                                {% if category == 'warning' %}fa-exclamation-circle{% endif %}
-                                me-2"></i>
-                            <div class="flex-grow-1">
-                                {{ message | safe }}
-                            </div>
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
         <!-- Botón para agregar nuevo cliente -->
         <div class="row mb-4">
             <div class="col-12">

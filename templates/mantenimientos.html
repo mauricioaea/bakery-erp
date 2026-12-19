@@ -80,15 +80,6 @@
             <a href="{{ url_for('nuevo_mantenimiento', activo_id=activo.id) }}" class="btn btn-success">➕ Nuevo Mantenimiento</a>
             <a href="{{ url_for('editar_activo', id=activo.id) }}" class="btn btn-primary">✏️ Editar Activo</a>
         </div>
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div style="padding: 12px; border-radius: 8px; margin: 15px 0; background: {% if category == 'success' %}#d4edda{% else %}#f8d7da{% endif %}; color: {% if category == 'success' %}#155724{% else %}#721c24{% endif %};">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
         {% if mantenimientos %}
         <table class="table">
             <thead>

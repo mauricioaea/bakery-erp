@@ -51,21 +51,6 @@
 
 {% block content %}
 <div class="wrapper-gestion_usuarios">
-    <!-- Mensajes Flash -->
-    <div class="container-fluid mt-3">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
-                        <i class="fas {% if category == 'error' %}fa-exclamation-circle{% else %}fa-check-circle{% endif %} me-2"></i>
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-    </div>
-
     <div class="container-fluid py-4">
         <!-- ========================================== -->
         <!-- SECCIÓN DE LICENCIA MEJORADA               -->

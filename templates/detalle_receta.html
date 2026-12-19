@@ -476,18 +476,6 @@
             <span style="color: #1d1d1f; font-weight: 600;">{{ receta.nombre }}</span>
         </nav>
 
-        <!-- Mensajes Flash -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
         <!-- HEADER -->
         <div class="header-receta">
             <h2>📋 <span>{{ receta.nombre }}</span></h2>

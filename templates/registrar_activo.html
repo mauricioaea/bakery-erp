@@ -131,17 +131,6 @@
     <div class="container">
         <!-- Botón Volver eliminado (la casita del navbar cumple la función) -->
 
-        <!-- Mensajes Flash -->
-        <div class="flash-messages">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="alert alert-{{ category }}">{{ message }}</div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-        </div>
-
         <div class="header">
             <h1>➕ Registrar Nuevo Activo</h1>
             <p class="subtitle">Completa la información del equipo, herramienta o inversión</p>
