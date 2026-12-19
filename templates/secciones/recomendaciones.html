@@ -64,17 +64,35 @@
                             <div class="col-md-6">
                                 <h6>{{ _('Acciones Inmediatas (1-3 días):') }}</h6>
                                 <ul>
-                                    <li>{{ _('Revisar alertas de stock crítico') }}</li>
-                                    <li>{{ _('Analizar productos de bajo desempeño') }}</li>
-                                    <li>{{ _('Optimizar horarios de producción') }}</li>
+                                    {% if plan.agotados %}
+                                    <li><strong>{{ _('Reponer ya:') }}</strong> {{ plan.agotados|join(', ') }}. {{ _('Es de lo que más vendes y ya no queda.') }}</li>
+                                    {% endif %}
+                                    {% if plan.stock_bajo %}
+                                    <li>
+                                        <strong>{{ _('Revisar, quedan pocos o ninguno:') }}</strong>
+                                        {% for a in plan.stock_bajo[:4] %}{{ a.producto }} ({{ a.stock_actual }}){{ ', ' if not loop.last }}{% endfor %}{% if plan.stock_bajo|length > 4 %} {{ _('y %(n)s más', n=plan.stock_bajo|length - 4) }}{% endif %}.
+                                    </li>
+                                    {% endif %}
+                                    {% if not plan.agotados and not plan.stock_bajo %}
+                                    <li>{{ _('No tienes productos por reponer.') }}</li>
+                                    {% endif %}
                                 </ul>
                             </div>
                             <div class="col-md-6">
                                 <h6>{{ _('Acciones Estratégicas (1-2 semanas):') }}</h6>
                                 <ul>
-                                    <li>{{ _('Implementar recomendaciones de IA') }}</li>
-                                    <li>{{ _('Crear promociones basadas en tendencias') }}</li>
-                                    <li>{{ _('Optimizar mix de productos') }}</li>
+                                    {% if plan.mejor_dia %}
+                                    <li><strong>{{ _('Preparar más producto el %(dia)s:', dia=plan.mejor_dia.nombre) }}</strong> {{ _('es tu mejor día, con ${monto} en promedio.').replace('{monto}', '{:,.0f}'.format(plan.mejor_dia.promedio)) }}</li>
+                                    {% endif %}
+                                    {% if plan.dia_flojo %}
+                                    <li><strong>{{ _('Producir menos o hacer una promoción el %(dia)s:', dia=plan.dia_flojo.nombre) }}</strong> {{ _('es tu día más flojo, con ${monto} en promedio.').replace('{monto}', '{:,.0f}'.format(plan.dia_flojo.promedio)) }}</li>
+                                    {% endif %}
+                                    {% if plan.horas %}
+                                    <li><strong>{{ _('Tener la vitrina llena a las horas con más ventas:') }}</strong> {{ plan.horas|join(', ') }}</li>
+                                    {% endif %}
+                                    {% if not plan.mejor_dia and not plan.horas %}
+                                    <li>{{ _('Elige un período con más ventas para ver aquí tu mejor día y tus mejores horas.') }}</li>
+                                    {% endif %}
                                 </ul>
                             </div>
                         </div>

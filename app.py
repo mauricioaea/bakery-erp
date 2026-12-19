@@ -8666,6 +8666,52 @@ def reporte_ventas_avanzado():
         logger.warning(f"⚠️  Error en análisis productos: {e}")
         productos_analisis = {}
     
+    # 🏆 ORDENAR DE MÁS A MENOS VENDIDO Y COMPARAR INGRESOS ENTRE PRODUCTOS
+    # Alto: juntos dejan el 80% del dinero; Medio: el 15% siguiente; Bajo: el resto
+    productos_analisis = dict(sorted(
+        productos_analisis.items(), key=lambda item: (-item[1]['cantidad'], item[1]['nombre'].lower())
+    ))
+    ingresos_productos = sum(p['ingresos'] for p in productos_analisis.values())
+    acumulado = 0
+    for producto in sorted(productos_analisis.values(), key=lambda p: -p['ingresos']):
+        parte = acumulado / ingresos_productos if ingresos_productos > 0 else 1
+        producto['desempeno'] = 'alto' if parte < 0.80 else 'medio' if parte < 0.95 else 'bajo'
+        acumulado += producto['ingresos']
+    
+    # 📋 PLAN DE ACCIÓN CON LOS DATOS DE ESTA PANADERÍA
+    plan = {'agotados': [], 'stock_bajo': [], 'mejor_dia': None, 'dia_flojo': None, 'horas': []}
+    
+    # Agotados que están entre los 5 más vendidos del período
+    for clave in list(productos_analisis)[:5]:
+        modelo = Producto if clave.startswith('P') else ProductoExterno
+        producto = modelo.query.get(int(clave[1:]))
+        if producto and producto.activo and (producto.stock_actual or 0) <= 0:
+            plan['agotados'].append(producto.nombre)
+    plan['stock_bajo'] = sorted(
+        (a for a in alertas if a.get('tipo') == 'STOCK_CRITICO' and a['producto'] not in plan['agotados']),
+        key=lambda a: a['stock_actual']
+    )
+    
+    # Día más alto y más flojo: promedio por día de la semana, con al menos 14 días de ventas
+    if len(ventas_por_dia) >= 14:
+        nombres_dias = [_('lunes'), _('martes'), _('miércoles'), _('jueves'), _('viernes'), _('sábado'), _('domingo')]
+        montos_por_dia = {}
+        for fecha, monto in ventas_por_dia.items():
+            montos_por_dia.setdefault(fecha.weekday(), []).append(monto)
+        promedios = {n: sum(montos) / len(montos) for n, montos in montos_por_dia.items()}
+        mejor, flojo = max(promedios, key=promedios.get), min(promedios, key=promedios.get)
+        plan['mejor_dia'] = {'nombre': nombres_dias[mejor], 'promedio': promedios[mejor]}
+        if promedios[flojo] < promedios[mejor] * 0.8:
+            plan['dia_flojo'] = {'nombre': nombres_dias[flojo], 'promedio': promedios[flojo]}
+    
+    # Las tres horas con más ventas (con muy pocas ventas no dicen nada)
+    if len(ventas_normales) >= 20:
+        por_hora = Counter(venta.fecha_hora.hour for venta in ventas_normales)
+        plan['horas'] = [
+            f"{h % 12 or 12} " + ('a.\u00a0m.' if h < 12 else 'p.\u00a0m.')
+            for h in sorted(hora for hora, _cantidad in por_hora.most_common(3))
+        ]
+    
     # 🎯 PROYECCIONES ML (POR AHORA VACÍO)
     productos_analisis_ml = []
     
@@ -8752,6 +8798,7 @@ def reporte_ventas_avanzado():
                          tendencia=tendencia_porcentaje,
                          alertas=alertas,
                          productos_analisis=productos_analisis,
+                         plan=plan,
                          productos_analisis_ml=productos_analisis_ml,
                          
                          # NUEVOS DATOS PARA GRÁFICOS Y ANÁLISIS

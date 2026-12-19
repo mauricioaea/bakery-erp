@@ -34,12 +34,12 @@
                                     {% endif %}
                                 </td>
                                 <td class="text-center">
-                                    {% if producto.ingresos > 1000 %}
-                                        <i class="fas fa-rocket text-success" title="{{ _('Alto desempeño') }}"></i>
-                                    {% elif producto.ingresos > 500 %}
-                                        <i class="fas fa-chart-line text-warning" title="{{ _('Medio desempeño') }}"></i>
+                                    {% if producto.desempeno == 'alto' %}
+                                        <span class="text-nowrap"><i class="fas fa-rocket text-success"></i> {{ _('Alto') }}</span>
+                                    {% elif producto.desempeno == 'medio' %}
+                                        <span class="text-nowrap"><i class="fas fa-chart-line text-warning"></i> {{ _('Medio') }}</span>
                                     {% else %}
-                                        <i class="fas fa-exclamation-triangle text-danger" title="{{ _('Bajo desempeño') }}"></i>
+                                        <span class="text-nowrap"><i class="fas fa-arrow-down text-danger"></i> {{ _('Bajo') }}</span>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -54,6 +54,12 @@
                     </tbody>
                 </table>
             </div>
+            {% if productos_analisis %}
+            <small class="text-muted">
+                <strong>{{ _('Desempeño:') }}</strong>
+                {{ _('compara el dinero que deja cada producto. Los de nivel Alto suman cerca del 80%% de tus ingresos; los de nivel Bajo, menos del 5%%.') }}
+            </small>
+            {% endif %}
         </div>
     </div>
 </div>

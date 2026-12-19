@@ -675,6 +675,12 @@
         }
 
         // 🕒 FUNCIONES PARA SELECTOR DE FECHAS
+        // Fecha local: toISOString() usa UTC y de noche devolvía el día siguiente
+        function fechaLocal(fecha) {
+            const dos = n => String(n).padStart(2, '0');
+            return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`;
+        }
+
         function seleccionarPeriodoRapido() {
             const periodo = document.getElementById('periodo').value;
             const hoy = new Date();
@@ -693,7 +699,7 @@
                     break;
                 case 'semana_actual':
                     const inicioSemana = new Date(hoy);
-                    inicioSemana.setDate(hoy.getDate() - hoy.getDay());
+                    inicioSemana.setDate(hoy.getDate() - (hoy.getDay() + 6) % 7);  // desde el lunes
                     fechaInicio = inicioSemana;
                     fechaFin = hoy;
                     break;
@@ -710,8 +716,8 @@
             }
 
             if (fechaInicio && fechaFin) {
-                document.getElementById('fecha_inicio').value = fechaInicio.toISOString().split('T')[0];
-                document.getElementById('fecha_fin').value = fechaFin.toISOString().split('T')[0];
+                document.getElementById('fecha_inicio').value = fechaLocal(fechaInicio);
+                document.getElementById('fecha_fin').value = fechaLocal(fechaFin);
             }
         }
 
