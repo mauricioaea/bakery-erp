@@ -404,9 +404,13 @@
                         <span class="metric-label">{{ _('TOTAL VENTAS') }}</span>
                     </td>
                     <td width="20%">
-                        <span class="metric-valor {{ 'text-success' if tendencia_ventas > 0 else 'text-danger' }}">
-                            {{ "+" if tendencia_ventas > 0 }}{{ "%.1f"|format(tendencia_ventas) }}%
+                        {% if tendencia_ventas is none %}
+                        <span class="metric-valor text-muted" title="{{ _('Sin ventas en el período anterior para comparar') }}">—</span>
+                        {% else %}
+                        <span class="metric-valor {{ 'text-success' if tendencia_ventas >= 0 else 'text-danger' }}">
+                            {{ "{:+.1f}".format(tendencia_ventas) }}%
                         </span>
+                        {% endif %}
                         <span class="metric-label">{{ _('TENDENCIA') }}</span>
                     </td>
                     <td width="20%">

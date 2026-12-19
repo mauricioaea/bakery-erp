@@ -8473,11 +8473,11 @@ def reporte_ventas_avanzado():
     ventas_periodo = Venta.query.filter(
         db.func.date(Venta.fecha_hora) >= fecha_inicio,
         db.func.date(Venta.fecha_hora) <= fecha_fin,
-        Venta.panaderia_id == panaderia_id  # 🎯 FILTRO MULTICLIENTE
+        Venta.panaderia_id == panaderia_id,  # 🎯 FILTRO MULTICLIENTE
+        Venta.estado == 'COMPLETADA'         # ✅ excluye anuladas
     ).all()
     
     # 🎁 SEPARAR VENTAS NORMALES VS DONACIONES
-    # 🔍 DEBUG TEMPORAL - Ver qué devuelve SQLAlchemy
     ventas_normales = [v for v in ventas_periodo if not v.es_donacion]
     donaciones = [v for v in ventas_periodo if v.es_donacion]
     
@@ -8501,26 +8501,39 @@ def reporte_ventas_avanzado():
     # 🎯 TOP 5 PRODUCTOS MÁS VENDIDOS (REALES - CON VALIDACIÓN)
     from collections import Counter
     productos_vendidos = []
+    nombres_categorias = {
+        c.id: c.nombre for c in Categoria.query.filter_by(panaderia_id=panaderia_id).all()
+    }
     
     for venta in ventas_normales:
         for item in venta.detalles:
-            # ✅ VALIDAR QUE EL PRODUCTO NO SEA None - ESTO EVITA EL ERROR
             if item.producto is not None:
                 productos_vendidos.append({
+                    'clave': f"P{item.producto.id}",
                     'nombre': item.producto.nombre,
                     'cantidad': item.cantidad,
-                    'categoria': getattr(item.producto, 'categoria', 'Sin Categoría')
+                    'categoria': nombres_categorias.get(item.producto.categoria_id, 'Sin Categoría')
+                })
+            elif item.producto_externo is not None:
+                productos_vendidos.append({
+                    'clave': f"E{item.producto_externo.id}",
+                    'nombre': item.producto_externo.nombre,
+                    'cantidad': item.cantidad,
+                    'categoria': item.producto_externo.categoria or 'Sin Categoría'
                 })
             else:
-                logger.warning(f"⚠️  DetalleVenta {item.id} tiene producto None, omitiendo...")
+                logger.warning(f"⚠️  DetalleVenta {item.id} sin producto asociado, omitiendo...")
     
-    # Contar productos más vendidos
+    # Contar por clave: un interno y un externo pueden llamarse igual
     contador_productos = Counter()
+    nombres_productos = {}
     for producto in productos_vendidos:
-        contador_productos[producto['nombre']] += producto['cantidad']
+        contador_productos[producto['clave']] += producto['cantidad']
+        nombres_productos[producto['clave']] = producto['nombre']
     
     # Obtener top 5 productos (o menos si no hay suficientes)
-    top_5_productos = contador_productos.most_common(5)
+    top_5_productos = [(nombres_productos[clave], cantidad)
+                       for clave, cantidad in contador_productos.most_common(5)]
     top_productos_labels = [producto[0] for producto in top_5_productos]
     top_productos_data = [producto[1] for producto in top_5_productos]
     
@@ -8530,8 +8543,8 @@ def reporte_ventas_avanzado():
         categoria = producto['categoria']
         categorias_counter[categoria] += producto['cantidad']
     
-    categorias_labels = list(categorias_counter.keys())
-    categorias_data = list(categorias_counter.values())
+    categorias_labels = [categoria for categoria, _cant in categorias_counter.most_common()]
+    categorias_data = [cantidad for _cat, cantidad in categorias_counter.most_common()]
     
     # 🎯 TENDENCIA DIARIA DE VENTAS
     ventas_por_dia = {}
@@ -8549,14 +8562,15 @@ def reporte_ventas_avanzado():
     tendencia_labels = [fecha.strftime('%d/%m') for fecha in todas_fechas]
     tendencia_data = [ventas_por_dia.get(fecha, 0) for fecha in todas_fechas]
     
-    # 🎯 CÁLCULO DE TENDENCIA vs PERÍODO ANTERIOR
-    periodo_anterior_inicio = fecha_inicio - (fecha_fin - fecha_inicio)
+    # 🎯 CÁLCULO DE TENDENCIA vs PERÍODO ANTERIOR (misma cantidad de días)
+    periodo_anterior_inicio = fecha_inicio - timedelta(days=(fecha_fin - fecha_inicio).days + 1)
     periodo_anterior_fin = fecha_inicio - timedelta(days=1)
     
     ventas_periodo_anterior = Venta.query.filter(
         Venta.panaderia_id == panaderia_id,
         db.func.date(Venta.fecha_hora) >= periodo_anterior_inicio,
         db.func.date(Venta.fecha_hora) <= periodo_anterior_fin,
+        Venta.estado == 'COMPLETADA',
         Venta.es_donacion == False
     ).all()
     
@@ -8565,7 +8579,7 @@ def reporte_ventas_avanzado():
     if total_ventas_anterior > 0:
         tendencia_porcentaje = ((total_ventas_normales - total_ventas_anterior) / total_ventas_anterior * 100)
     else:
-        tendencia_porcentaje = 100 if total_ventas_normales > 0 else 0
+        tendencia_porcentaje = None  # Sin ventas previas no hay con qué comparar
     
     # 🎯 PORCENTAJES VENTAS VS DONACIONES
     porcentaje_ventas = 100 - (total_donaciones / total_transacciones * 100) if total_transacciones > 0 else 100
@@ -8574,14 +8588,6 @@ def reporte_ventas_avanzado():
     # =====================================================================
     # 🤖 SECCIÓN 2: ANÁLISIS ML (MANTENIENDO TU LÓGICA EXISTENTE)
     # =====================================================================
-    
-    # 🎯 TENDENCIA (usando tu función existente)
-    try:
-        tendencia_ml = calcular_tendencia_ventas(fecha_inicio, fecha_fin, panaderia_id=panaderia_id)
-        logger.info(f"📈 Tendencia ML: {tendencia_ml:.1f}%")
-    except Exception as e:
-        logger.warning(f"⚠️  Error en tendencia ML: {e}")
-        tendencia_ml = tendencia_porcentaje  # Usar cálculo alternativo
     
     # 🎯 ALERTAS INTELIGENTES
     try:
@@ -8651,9 +8657,9 @@ def reporte_ventas_avanzado():
     recomendaciones = []
     if top_5_productos:
         recomendaciones.append(f"Aumentar producción de '{top_5_productos[0][0]}' en 20%")
-    if tendencia_porcentaje > 50:
+    if tendencia_porcentaje is not None and tendencia_porcentaje > 50:
         recomendaciones.append("Mantener estrategia comercial actual - crecimiento excelente")
-    elif tendencia_porcentaje < 0:
+    elif tendencia_porcentaje is not None and tendencia_porcentaje < 0:
         recomendaciones.append("Revisar estrategia comercial - tendencia negativa detectada")
     
     if len(ventas_normales) > 0:
@@ -8683,7 +8689,9 @@ def reporte_ventas_avanzado():
     dias_con_ventas = db.session.query(
         db.func.date(Venta.fecha_hora).label('fecha')
     ).filter(
-        Venta.panaderia_id == panaderia_id
+        Venta.panaderia_id == panaderia_id,
+        Venta.estado == 'COMPLETADA',
+        Venta.es_donacion == False
     ).distinct().count()
 
     dias_actividad = dias_con_ventas
@@ -8725,7 +8733,7 @@ def reporte_ventas_avanzado():
                          donaciones_por_producto=donaciones_por_producto,   # 🎁 NUEVO
                          
                          # ML (funciones existentes)
-                         tendencia=tendencia_ml,
+                         tendencia=tendencia_porcentaje,
                          alertas=alertas,
                          productos_analisis=productos_analisis,
                          productos_analisis_ml=productos_analisis_ml,

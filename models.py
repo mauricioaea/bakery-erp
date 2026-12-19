@@ -2668,6 +2668,8 @@ def analizar_tendencias_ventas(panaderia_id, dias_historial=30):
             func.sum(Venta.total).label('total')
         ).filter(
             Venta.panaderia_id == panaderia_id,
+            Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
+            Venta.es_donacion == False,         # ✅ excluye donaciones
             Venta.fecha_hora >= fecha_inicio
         ).group_by(
             func.date(Venta.fecha_hora)
@@ -2679,7 +2681,7 @@ def analizar_tendencias_ventas(panaderia_id, dias_historial=30):
         if len(ventas_diarias) < 7:
             return {
                 'tiene_datos_suficientes': False,
-                'mensaje': 'Se necesitan al menos 7 días de datos para analizar tendencias.',
+                'mensaje': f'En los últimos {dias_historial} días hay {len(ventas_diarias)} con ventas. Se necesitan al menos 7 para analizar tendencias.',
                 'dias_analizados': len(ventas_diarias),
                 'tendencia': 'insuficiente_datos',
                 'recomendacion': 'Continúa registrando ventas para generar análisis más precisos.'
@@ -2808,6 +2810,8 @@ def predecir_ventas_futuras(panaderia_id, dias_a_predecir=7, dias_historial=30):
             func.sum(Venta.total).label('total')
         ).filter(
             Venta.panaderia_id == panaderia_id,
+            Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
+            Venta.es_donacion == False,         # ✅ excluye donaciones
             Venta.fecha_hora >= fecha_inicio
         ).group_by(
             func.date(Venta.fecha_hora)
@@ -2819,7 +2823,7 @@ def predecir_ventas_futuras(panaderia_id, dias_a_predecir=7, dias_historial=30):
         if len(ventas_historial) < 7:
             return {
                 'disponible': False,
-                'mensaje': 'Se necesitan al menos 7 días de datos para hacer predicciones.',
+                'mensaje': f'En los últimos {dias_historial} días hay {len(ventas_historial)} con ventas. Se necesitan al menos 7 para hacer predicciones.',
                 'dias_historial': len(ventas_historial)
             }
         
@@ -2953,6 +2957,8 @@ def generar_recomendaciones_personalizadas(panaderia_id, dias_historial=30):
             db.func.sum(DetalleVenta.cantidad).label('total_vendido')
         ).join(DetalleVenta).join(Venta).filter(
             Venta.panaderia_id == panaderia_id,
+            Venta.estado == 'COMPLETADA',
+            Venta.es_donacion == False,
             Venta.fecha_hora >= fecha_inicio,
             DetalleVenta.producto_id.isnot(None)
         ).group_by(Producto.id).order_by(
@@ -2965,6 +2971,8 @@ def generar_recomendaciones_personalizadas(panaderia_id, dias_historial=30):
             db.func.sum(DetalleVenta.cantidad).label('total_vendido')
         ).join(DetalleVenta).join(Venta).filter(
             Venta.panaderia_id == panaderia_id,
+            Venta.estado == 'COMPLETADA',
+            Venta.es_donacion == False,
             Venta.fecha_hora >= fecha_inicio,
             DetalleVenta.producto_externo_id.isnot(None)
         ).group_by(ProductoExterno.id).order_by(
@@ -2999,6 +3007,8 @@ def generar_recomendaciones_personalizadas(panaderia_id, dias_historial=30):
             ventas_recientes = DetalleVenta.query.join(Venta).filter(
                 Venta.panaderia_id == panaderia_id,
                 DetalleVenta.producto_id == producto.id,
+                Venta.estado == 'COMPLETADA',
+                Venta.es_donacion == False,
                 Venta.fecha_hora >= fecha_inicio
             ).count()
             if ventas_recientes == 0 and producto.stock_actual > 0:
@@ -3015,6 +3025,8 @@ def generar_recomendaciones_personalizadas(panaderia_id, dias_historial=30):
             ventas_recientes = DetalleVenta.query.join(Venta).filter(
                 Venta.panaderia_id == panaderia_id,
                 DetalleVenta.producto_externo_id == producto.id,
+                Venta.estado == 'COMPLETADA',
+                Venta.es_donacion == False,
                 Venta.fecha_hora >= fecha_inicio
             ).count()
             if ventas_recientes == 0 and producto.stock_actual > 0:
@@ -3043,6 +3055,8 @@ def generar_recomendaciones_personalizadas(panaderia_id, dias_historial=30):
             func.sum(Venta.total).label('total')
         ).filter(
             Venta.panaderia_id == panaderia_id,
+            Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
+            Venta.es_donacion == False,         # ✅ excluye donaciones
             Venta.fecha_hora >= fecha_inicio
         ).group_by(
             func.extract('dow', Venta.fecha_hora)  # ✅ CORREGIDO: Usar EXTRACT en lugar de strftime

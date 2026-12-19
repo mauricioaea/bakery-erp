@@ -10,7 +10,7 @@
                         <h5><i class="fas fa-thumbs-up"></i> {{ _('Fortalezas Identificadas') }}</h5>
                         <ul class="mb-0">
                             {# MEJORA: Crecimiento solo si hay suficientes días #}
-                            {% if tendencia > 0 and dias_actividad >= 7 %}
+                            {% if tendencia is not none and tendencia > 0 and dias_actividad >= 7 %}
                             <li>{{ _('Crecimiento del') }} <strong>{{ "{:.1f}".format(tendencia) }}%</strong> {{ _('vs período anterior') }}</li>
                             {% elif dias_actividad < 7 %}
                             <li>
@@ -18,8 +18,6 @@
                                 <br>
                                 <small class="text-muted">{{ _('Faltan') }} {{ 7 - dias_actividad }} {{ _('días para comparar períodos') }}</small>
                             </li>
-                            {% elif tendencia > 0 %}
-                            <li>{{ _('Crecimiento del') }} <strong>{{ "{:.1f}".format(tendencia) }}%</strong> {{ _('vs período anterior') }}</li>
                             {% endif %}
 
                             {% if promedio_venta > 500 %}
@@ -31,7 +29,7 @@
                             {% endif %}
 
                             {# Si no hay ninguna fortaleza, mostrar mensaje base #}
-                            {% if not tendencia > 0 and not promedio_venta > 500 and not total_transacciones > 50 and dias_actividad >= 7 %}
+                            {% if not (tendencia is not none and tendencia > 0) and not promedio_venta > 500 and not total_transacciones > 50 and dias_actividad >= 7 %}
                             <li>{{ _('Base estable para optimizaciones') }}</li>
                             {% endif %}
                         </ul>
@@ -42,7 +40,7 @@
                     <div class="alert alert-info">
                         <h5><i class="fas fa-bullseye"></i> {{ _('Oportunidades de Mejora') }}</h5>
                         <ul class="mb-0">
-                            {% if tendencia < 0 %}
+                            {% if tendencia is not none and tendencia < 0 %}
                             <li><strong>{{ _('Implementar promociones') }}</strong> {{ _('para revertir tendencia negativa') }}</li>
                             {% endif %}
                             {% if promedio_venta < 300 %}
