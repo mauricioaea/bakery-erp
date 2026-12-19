@@ -4,107 +4,68 @@
 
 {% block extra_css %}
 <style>
-    .wrapper-analisis_predictivo * {
-        /* Aislamiento preventivo */
-        box-sizing: border-box;
-    }
-    
-        /* ===== ESTILOS NORMALES PARA PANTALLA ===== */
         .wrapper-analisis_predictivo {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: calc(100vh - 140px);
-            padding: 20px;
-        }
-        .wrapper-analisis_predictivo .reporte-container {
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-            overflow: hidden;
-            margin: 20px auto;
-            max-width: 1400px;
-        }
-        .wrapper-analisis_predictivo .reporte-header {
-            background: linear-gradient(135deg, #9b59b6, #8e44ad);
-            color: white;
-            padding: 30px;
-            text-align: center;
-        }
-        .wrapper-analisis_predictivo .reporte-body {
-            padding: 30px;
-        }
-        .wrapper-analisis_predictivo .metric-card {
             background: #f8f9fa;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 20px;
-            border-left: 4px solid #9b59b6;
-            transition: transform 0.3s ease;
-        }
-        .wrapper-analisis_predictivo .metric-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-        }
-        .wrapper-analisis_predictivo .producto-analisis {
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 15px;
-            border-left: 5px solid #9b59b6;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
-        }
-        .wrapper-analisis_predictivo .riesgo-alto { border-left-color: #e74c3c; background: #ffeaea; }
-        .wrapper-analisis_predictivo .riesgo-medio { border-left-color: #f39c12; background: #fff4e6; }
-        .wrapper-analisis_predictivo .riesgo-bajo { border-left-color: #27ae60; background: #eaffea; }
-        .wrapper-analisis_predictivo .btn-pdf {
-            background: linear-gradient(135deg, #e74c3c, #c0392b);
-            color: white;
-            border: none;
-            padding: 12px 30px;
-            border-radius: 25px;
-            font-weight: bold;
-            transition: all 0.3s ease;
-        }
-        .wrapper-analisis_predictivo .btn-pdf:hover {
-            transform: scale(1.05);
-            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
-        }
-        .wrapper-analisis_predictivo .chart-container {
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 20px;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
-        }
-        .wrapper-analisis_predictivo .alerta-card {
-            border-radius: 10px;
+            min-height: calc(100vh - 140px);
             padding: 15px;
+        }
+        .wrapper-analisis_predictivo .reporte {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .wrapper-analisis_predictivo .resumen {
+            font-size: 1.15rem;
+            font-weight: 600;
+            border-radius: 10px;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+        }
+        .wrapper-analisis_predictivo .grupo {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-left: 6px solid var(--color);
+            border-radius: 10px;
+            padding: 15px 20px;
+            margin-bottom: 15px;
+        }
+        .wrapper-analisis_predictivo .grupo h2 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin: 0;
+        }
+        .wrapper-analisis_predictivo .grupo h2 i {
+            color: var(--color);
+            width: 1.5em;
+        }
+        .wrapper-analisis_predictivo .grupo-ayuda {
+            color: #6c757d;
             margin-bottom: 10px;
-            border-left: 4px solid;
         }
-        .wrapper-analisis_predictivo .alerta-alta { border-left-color: #e74c3c; background: #ffeaea; }
-        .wrapper-analisis_predictivo .alerta-media { border-left-color: #f39c12; background: #fff4e6; }
-        .wrapper-analisis_predictivo .alerta-baja { border-left-color: #3498db; background: #eaf2f8; }
-        .wrapper-analisis_predictivo .badge-riesgo {
-            font-size: 0.9rem;
-            padding: 6px 12px;
+        .wrapper-analisis_predictivo .lista {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+            column-gap: 30px;
         }
-        .wrapper-analisis_predictivo .progreso-stock {
-            height: 8px;
-            margin-top: 5px;
+        .wrapper-analisis_predictivo .producto {
+            border-top: 1px solid #eee;
+            padding: 8px 0;
         }
-        .wrapper-analisis_predictivo .ai-badge {
-            background: linear-gradient(135deg, #9b59b6, #8e44ad);
-            color: white;
-            padding: 3px 8px;
-            border-radius: 12px;
-            font-size: 0.7rem;
-            font-weight: bold;
+        .wrapper-analisis_predictivo summary {
+            cursor: pointer;
+            color: #0d6efd;
+            padding: 8px 0;
         }
+        .wrapper-analisis_predictivo .rojo { --color: #dc3545; }
+        .wrapper-analisis_predictivo .amarillo { --color: #ffc107; }
+        .wrapper-analisis_predictivo .azul { --color: #0d6efd; }
+        .wrapper-analisis_predictivo .gris { --color: #6c757d; }
+        .wrapper-analisis_predictivo .naranja { --color: #fd7e14; }
+        .wrapper-analisis_predictivo .verde { --color: #198754; }
 
-        /* ===== ESTILOS SOLO PARA PDF/IMPRESIÓN (globales a propósito: también ocultan el layout) ===== */
+        /* ===== PDF/IMPRESIÓN (global a propósito: también oculta el layout) ===== */
         @media print {
-            .no-print, .btn-pdf,
+            .no-print,
             .navbar, .offcanvas, .offcanvas-backdrop,
             body > .alert, body > .container-fluid > .alert {
                 display: none !important;
@@ -119,540 +80,131 @@
                 background: white !important;
                 padding: 0 !important;
                 min-height: 0 !important;
+                font-size: 12px;
             }
-            /* Dos columnas también en papel: alertas, donaciones y resúmenes */
-            .wrapper-analisis_predictivo .reporte-body .col-md-6 {
-                flex: 0 0 auto !important;
-                width: 50% !important;
+            .wrapper-analisis_predictivo .producto,
+            .wrapper-analisis_predictivo .grupo h2,
+            .wrapper-analisis_predictivo tr {
+                break-inside: avoid;
             }
-            body {
-                background: white !important;
-                font-size: 10px !important;
-                line-height: 1.1 !important;
-                padding: 5px !important;
-                margin: 0 !important;
+            .wrapper-analisis_predictivo .grupo h2,
+            .wrapper-analisis_predictivo .grupo-ayuda {
+                break-after: avoid;
             }
-            .reporte-container {
-                box-shadow: none !important;
-                margin: 0 !important;
-                border-radius: 0 !important;
-                max-width: 100% !important;
-            }
-            .reporte-header {
-                padding: 10px !important;
-                margin-bottom: 10px !important;
-                background: #8e44ad !important;
-            }
-            .reporte-body { padding: 10px !important; }
-            .metric-card {
-                padding: 8px !important;
-                margin-bottom: 8px !important;
-                border-left: 2px solid #9b59b6 !important;
-            }
-            .producto-analisis {
-                padding: 6px !important;
-                margin-bottom: 6px !important;
-                border-left: 3px solid #9b59b6 !important;
-                font-size: 9px !important;
-            }
-            .alerta-card {
-                padding: 6px !important;
-                margin-bottom: 4px !important;
-                font-size: 9px !important;
-            }
-            h1 { font-size: 1.2rem !important; }
-            h2 { font-size: 1.1rem !important; }
-            h3 { font-size: 1rem !important; }
-            h4 { font-size: 0.9rem !important; }
-            h5 { font-size: 0.8rem !important; }
-            h6 { font-size: 0.7rem !important; }
-            .page-break { page-break-after: always; }
-            .no-break { page-break-inside: avoid; }
-            .tabla-pdf { font-size: 8px !important; }
-            .tabla-pdf th,
-            .tabla-pdf td { padding: 3px 4px !important; }
-            .chart-container {
-                padding: 8px !important;
-                margin-bottom: 8px !important;
-                height: 150px !important;
-                min-height: 120px !important;
-            }
-            .chart-container table {
-                font-size: 8px !important;
-                margin-bottom: 0 !important;
-            }
-            .chart-container table th,
-            .chart-container table td {
-                padding: 3px 4px !important;
-            }
-            canvas { display: none !important; }
-            .mb-1 { margin-bottom: 0.1rem !important; }
-            .mb-2 { margin-bottom: 0.2rem !important; }
-            .mb-3 { margin-bottom: 0.3rem !important; }
-            .mb-4 { margin-bottom: 0.4rem !important; }
-        }
-        .wrapper-analisis_predictivo .alerta-card .badge {
-            flex-shrink: 0;
-            margin-left: 8px;
-        }
-        /* Ajustes para móvil */
-        @media screen and (max-width: 768px) {
-            /* Datos de cada producto: dos por fila */
-            .wrapper-analisis_predictivo .producto-analisis .col-md-2 {
-                width: 50%;
-                margin-top: 10px;
-            }
-            .wrapper-analisis_predictivo .producto-analisis .col-md-1 {
+            .wrapper-analisis_predictivo details.resto > summary {
                 display: none;
-            }
-        }
-        @media screen and (max-width: 576px) {
-            .wrapper-analisis_predictivo {
-                padding: 5px;
-            }
-            .wrapper-analisis_predictivo .reporte-container {
-                margin: 5px auto;
-            }
-            .wrapper-analisis_predictivo .reporte-header {
-                padding: 20px 15px;
-            }
-            .wrapper-analisis_predictivo .reporte-body {
-                padding: 10px;
-            }
-            .wrapper-analisis_predictivo .metric-card,
-            .wrapper-analisis_predictivo .producto-analisis,
-            .wrapper-analisis_predictivo .chart-container {
-                padding: 12px;
             }
         }
 </style>
 {% endblock %}
 
-{% block content %}
-<div class="wrapper-analisis_predictivo">
-    <div class="reporte-container">
+{% macro quedan(n) %}{% if n <= 0 %}{{ _('Agotado') }}{% elif n == 1 %}{{ _('Queda 1') }}{% else %}{{ _('Quedan %(n)s', n=n) }}{% endif %}{% endmacro %}
 
-        <!-- Encabezado del Reporte -->
-        <div class="reporte-header no-break">
-            <div class="row align-items-center">
-                <div class="col-md-2 text-center">
-                    <i class="fas fa-brain fa-3x mb-3"></i>
-                </div>
-                <div class="col-md-8">
-                    <!-- Solo en el PDF: la barra con el nombre no se imprime -->
-                    <div class="d-none d-print-block fw-bold">{{ config.nombre_panaderia if config else 'PanaderíaPro' }}</div>
-                    <h1 class="display-5 fw-bold">{{ _('ANÁLISIS PREDICTIVO CON IA') }}</h1>
-                    <h3 class="mb-0">{{ _('Proyecciones y Recomendaciones Inteligentes') }}</h3>
-                    <p class="mb-0 mt-2">
-                        <i class="fas fa-calendar-alt"></i>
-                        {{ _('Fecha de análisis:') }} {{ fecha_analisis.strftime('%d/%m/%Y') }}
-                        <span class="ai-badge ms-2 no-print">
-                            <i class="fas fa-robot"></i> {{ _('APRENDIZAJE AUTOMÁTICO ACTIVO') }}
-                        </span>
-                    </p>
-                </div>
-                <div class="col-md-2 text-center no-print">
-                    <button class="btn btn-pdf" onclick="generarPDF()">
-                        <i class="fas fa-file-pdf"></i> {{ _('Exportar PDF') }}
-                    </button>
-                </div>
-            </div>
-        </div>
+{% macro ritmo(p) %}{% if p.por_dia >= 2 %}{{ _('se venden cerca de %(n)s al día', n=p.por_dia) }}{% elif p.por_semana > 1 %}{{ _('se venden cerca de %(n)s por semana', n=p.por_semana) }}{% elif p.por_semana == 1 %}{{ _('se vende más o menos 1 por semana') }}{% else %}{{ _('casi no se vende') }}{% endif %}{% endmacro %}
 
-        <!-- Cuerpo del Reporte -->
-        <div class="reporte-body">
-            <!-- Alertas Inteligentes -->
-            {% if alertas %}
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="metric-card">
-                        <h4><i class="fas fa-exclamation-triangle"></i> {{ _('Alertas Inteligentes del Sistema') }}</h4>
-                        <div class="row mt-3">
-                            {% for alerta in alertas %}
-                            <div class="col-md-6 mb-3">
-                                <div class="alerta-card no-break {% if alerta.prioridad == 'ALTA' %}alerta-alta
-                                                    {% elif alerta.prioridad == 'MEDIA' %}alerta-media
-                                                    {% else %}alerta-baja{% endif %}">
-                                    <div class="d-flex justify-content-between align-items-start">
-                                        <div>
-                                            <h6 class="mb-1">
-                                                {% if alerta.tipo == 'STOCK_CRITICO' %}
-                                                    <i class="fas fa-boxes text-danger"></i>
-                                                {% else %}
-                                                    <i class="fas fa-chart-line text-warning"></i>
-                                                {% endif %}
-                                                {{ alerta.mensaje }}
-                                            </h6>
-                                            <small class="text-muted no-print">{{ _('Detectado automáticamente por el sistema') }}</small>
-                                        </div>
-                                        {% if alerta.prioridad != 'INFO' %}
-                                        <span class="badge {% if alerta.prioridad == 'ALTA' %}bg-danger
-                                                        {% elif alerta.prioridad == 'MEDIA' %}bg-warning
-                                                        {% else %}bg-info{% endif %}">
-                                            {{ _('Alta') if alerta.prioridad == 'ALTA' else _('Media') if alerta.prioridad == 'MEDIA' else _('Baja') }}
-                                        </span>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </div>
-                            {% endfor %}
+{% macro alcanza(p) %}{% if p.stock <= 0 %}{% elif p.dias_stock < 1 %}{{ _('No alcanza para hoy') }}.{% elif p.dias_stock < 2 %}{{ _('Alcanza para 1 día') }}.{% elif p.dias_stock < 14 %}{{ _('Alcanza para %(n)s días', n=p.dias_stock|int) }}.{% else %}{{ _('Alcanza para unas %(n)s semanas', n=(p.dias_stock / 7)|int) }}.{% endif %}{% endmacro %}
+
+{# Un renglón por producto: nombre y una frase que explica por qué está en el grupo #}
+{% macro renglon(p, tipo) %}
+                        <div class="producto">
+                            <strong>{{ p.nombre }}</strong><br>
+                            {% if tipo == 'producir' %}
+                                {{ quedan(p.stock) }}; {{ ritmo(p) }}. {{ alcanza(p) }}
+                                {% if p.faltan > 0 %}<strong>{{ _('Para cubrir 7 días: produce %(n)s.', n=p.faltan) }}</strong>{% endif %}
+                            {% elif tipo == 'no_producir' %}
+                                {{ quedan(p.stock) }}; {{ ritmo(p) }}.
+                            {% elif tipo == 'bien' %}
+                                {{ quedan(p.stock) }}; {{ ritmo(p) }}. {{ alcanza(p) }}
+                            {% elif tipo == 'sin_ventas' %}
+                                {{ quedan(p.stock) }}.
+                                {% if p.ultima_venta %}{{ _('Última venta: %(f)s.', f=p.ultima_venta.strftime('%d/%m/%Y')) }}{% else %}{{ _('Nunca se ha vendido.') }}{% endif %}
+                            {% else %}
+                                {{ quedan(p.stock) }}. {{ _('Tu mínimo es %(n)s.', n=p.stock_minimo) }}
+                                {% if not p.externo %}<span class="text-muted">{{ _('No tiene receta activa.') }}</span>{% endif %}
+                            {% endif %}
                         </div>
-                    </div>
+{% endmacro %}
+
+{% macro grupo(lista, tipo, color, icono, titulo, ayuda, visibles=6) %}
+            {% if lista %}
+            <section class="grupo {{ color }}">
+                <h2><i class="fas {{ icono }}"></i>{{ titulo }} ({{ lista|length }})</h2>
+                <p class="grupo-ayuda">{{ ayuda }}</p>
+                <div class="lista">
+                    {% for p in lista[:visibles] %}{{ renglon(p, tipo) }}{% endfor %}
                 </div>
-            </div>
+                {% if lista|length > visibles %}
+                <details class="resto">
+                    <summary>{{ _('Ver %(n)s más', n=lista|length - visibles) if visibles else _('Ver productos') }}</summary>
+                    <div class="lista">
+                        {% for p in lista[visibles:] %}{{ renglon(p, tipo) }}{% endfor %}
+                    </div>
+                </details>
+                {% endif %}
+            </section>
             {% endif %}
+{% endmacro %}
 
-            <!-- 🎁 SECCIÓN DE DONACIONES -->
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="card border-warning">
-                        <div class="card-header bg-warning text-dark">
-                            <h5 class="mb-0">
-                                <i class="fas fa-gift me-2"></i>{{ _('Impacto de Salidas No Comerciales en el Inventario') }}
-                            </h5>
-                        </div>
-                        <div class="card-body">
-                            <div class="row text-center">
-                                <div class="col-md-6">
-                                    <div class="border rounded p-3 bg-light">
-                                        <h3 class="text-warning mb-1">{{ total_donaciones }}</h3>
-                                        <p class="mb-1 fw-bold">{{ _('Salidas No Comerciales') }}</p>
-                                        <small class="text-muted">{{ _('Últimos 30 días') }}</small>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="border rounded p-3 bg-light">
-                                        <h3 class="text-warning mb-1">{{ productos_donados }}</h3>
-                                        <p class="mb-1 fw-bold">{{ _('Productos Donados') }}</p>
-                                        <small class="text-muted">{{ _('Unidades descargadas sin ingresos') }}</small>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="alert alert-info mt-3 mb-0">
-                                <i class="fas fa-lightbulb me-2"></i>
-                                <strong>{{ _('Nota para el análisis predictivo:') }}</strong> {{ _('Las proyecciones se calculan solo con las ventas. Si donas con frecuencia, suma estas unidades al planear la producción.') }}
-                            </div>
-                        </div>
-                    </div>
-                </div>
+{% block content %}
+{% set hoy_n = grupos.producir_hoy|length %}
+{% set pronto_n = grupos.producir_pronto|length %}
+{% set total = grupos.values()|map('length')|sum %}
+<div class="wrapper-analisis_predictivo">
+    <div class="reporte">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <!-- Solo en el PDF: la barra con el nombre no se imprime -->
+                <div class="d-none d-print-block fw-bold">{{ config.nombre_panaderia if config else 'PanaderíaPro' }}</div>
+                <h1 class="h3 fw-bold mb-1">{{ _('¿Qué debo producir?') }}</h1>
+                <div class="text-muted">{{ datetime.now().strftime('%d/%m/%Y %H:%M') }} · {{ _('Según tus ventas de los últimos 60 días') }}</div>
             </div>
-
-            <!-- Análisis Predictivo por Producto -->
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="metric-card">
-                        <h4><i class="fas fa-chart-line"></i> {{ _('Proyecciones de Ventas - Próximos 7 Días') }}</h4>
-                        <p class="text-muted">{{ _('Según el promedio diario de ventas de los últimos 60 días') }}</p>
-
-                        <!-- Versión normal para pantalla -->
-                        <div class="no-print">
-                            {% for producto in productos_analisis %}
-                            {% set dias = producto.dias_stock %}
-                            {% set nivel = 'critico' if producto.nivel_riesgo == 'ALTO'
-                                else 'bajo' if producto.nivel_riesgo == 'MEDIO'
-                                else 'sin_ventas' if dias is none
-                                else 'bajo' if dias < 7
-                                else 'normal' if dias < 14
-                                else 'excedente' %}
-                            <div class="producto-analisis {% if producto.nivel_riesgo == 'ALTO' %}riesgo-alto
-                                                        {% elif producto.nivel_riesgo == 'MEDIO' %}riesgo-medio
-                                                        {% else %}riesgo-bajo{% endif %}">
-                                <div class="row align-items-center">
-                                    <div class="col-md-3">
-                                        <h5 class="mb-1">{{ producto.producto }}</h5>
-                                        <small class="text-muted">{{ _('Stock actual:') }} {{ producto.stock_actual }} {{ _('unidades') }}</small>
-                                    </div>
-                                    <div class="col-md-2 text-center">
-                                        <strong class="fs-5">{{ producto.rotacion_actual }}</strong>
-                                        <br>
-                                        <small class="text-muted">{{ _('rotación/día') }}</small>
-                                    </div>
-                                    <div class="col-md-2 text-center">
-                                        <strong class="fs-5">{{ producto.proyeccion_ventas }}</strong>
-                                        <br>
-                                        <small class="text-muted">{{ _('proyección 7 días') }}</small>
-                                    </div>
-                                    <div class="col-md-2 text-center">
-                                        <strong class="fs-5 {% if nivel == 'critico' %}text-danger
-                                                          {% elif nivel == 'bajo' %}text-warning
-                                                          {% elif nivel == 'sin_ventas' %}text-secondary
-                                                          {% else %}text-success{% endif %}">
-                                            {% if dias is none %}{{ _('Sin ventas') }}{% elif dias > 60 %}{{ _('+60 días') }}{% else %}{{ dias }} {{ _('días') }}{% endif %}
-                                        </strong>
-                                        <br>
-                                        <small class="text-muted">{{ _('stock restante') }}</small>
-                                    </div>
-                                    <div class="col-md-2 text-center">
-                                        <span class="badge {% if producto.nivel_riesgo == 'ALTO' %}bg-danger
-                                                        {% elif producto.nivel_riesgo == 'MEDIO' %}bg-warning
-                                                        {% else %}bg-success{% endif %} badge-riesgo">
-                                            {{ _('Alto') if producto.nivel_riesgo == 'ALTO' else _('Medio') if producto.nivel_riesgo == 'MEDIO' else _('Bajo') if producto.nivel_riesgo == 'BAJO' else '—' }}
-                                        </span>
-                                    </div>
-                                    <div class="col-md-1 text-center">
-                                        {% if producto.nivel_riesgo == 'ALTO' %}
-                                            <i class="fas fa-exclamation-circle fa-2x text-danger"></i>
-                                        {% elif producto.nivel_riesgo == 'MEDIO' %}
-                                            <i class="fas fa-exclamation-triangle fa-2x text-warning"></i>
-                                        {% else %}
-                                            <i class="fas fa-check-circle fa-2x text-success"></i>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                                <div class="row mt-2">
-                                    <div class="col-12">
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <small class="text-muted">{{ _('Nivel de stock:') }}</small>
-                                            <small class="text-muted">
-                                                {{ _('Crítico') if nivel == 'critico' else _('Bajo') if nivel == 'bajo' else _('Sin ventas recientes') if nivel == 'sin_ventas' else _('Normal') if nivel == 'normal' else _('Excedente') }}
-                                            </small>
-                                        </div>
-                                        <div class="progress progreso-stock">
-                                            <div class="progress-bar
-                                                {% if nivel == 'critico' %}bg-danger
-                                                {% elif nivel == 'bajo' %}bg-warning
-                                                {% elif nivel == 'normal' %}bg-info
-                                                {% elif nivel == 'sin_ventas' %}bg-secondary
-                                                {% else %}bg-success{% endif %}"
-                                                style="width: {{ 5 if nivel == 'critico' else 25 if nivel == 'bajo' else 60 if nivel == 'normal' else 100 }}%">
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row mt-2">
-                                    <div class="col-12">
-                                        <div class="alert {% if producto.nivel_riesgo == 'ALTO' %}alert-danger
-                                                        {% elif producto.nivel_riesgo == 'MEDIO' %}alert-warning
-                                                        {% else %}alert-success{% endif %} py-2 mb-0">
-                                            <small>
-                                                <i class="fas fa-robot"></i>
-                                                <strong>{{ _('Recomendación IA:') }}</strong> {{ producto.recomendacion }}
-                                            </small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            {% endfor %}
-                        </div>
-
-                        <!-- Versión tabla compacta para PDF -->
-                        <div class="d-none d-print-block">
-                            <div class="table-responsive">
-                                <table class="table table-sm table-bordered tabla-pdf">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>{{ _('Producto') }}</th>
-                                            <th>{{ _('Stock') }}</th>
-                                            <th>{{ _('Rotación/día') }}</th>
-                                            <th>{{ _('Proyección') }}</th>
-                                            <th>{{ _('Días Stock') }}</th>
-                                            <th>{{ _('Riesgo') }}</th>
-                                            <th>{{ _('Recomendación') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for producto in productos_analisis %}
-                                        {% set dias = producto.dias_stock %}
-                                        <tr class="{% if producto.nivel_riesgo == 'ALTO' %}table-danger
-                                                  {% elif producto.nivel_riesgo == 'MEDIO' %}table-warning
-                                                  {% else %}table-success{% endif %}">
-                                            <td><strong>{{ producto.producto }}</strong></td>
-                                            <td>{{ producto.stock_actual }}</td>
-                                            <td>{{ producto.rotacion_actual }}</td>
-                                            <td>{{ producto.proyeccion_ventas }}</td>
-                                            <td>
-                                                <span class="{% if producto.nivel_riesgo == 'ALTO' %}text-danger
-                                                           {% elif dias is none %}text-secondary
-                                                           {% else %}text-dark{% endif %}">
-                                                    {% if dias is none %}{{ _('Sin ventas') }}{% elif dias > 60 %}{{ _('+60 días') }}{% else %}{{ dias }} {{ _('días') }}{% endif %}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span class="badge {% if producto.nivel_riesgo == 'ALTO' %}bg-danger
-                                                                {% elif producto.nivel_riesgo == 'MEDIO' %}bg-warning
-                                                                {% else %}bg-success{% endif %}">
-                                                    {{ _('Alto') if producto.nivel_riesgo == 'ALTO' else _('Medio') if producto.nivel_riesgo == 'MEDIO' else _('Bajo') if producto.nivel_riesgo == 'BAJO' else '—' }}
-                                                </span>
-                                            </td>
-                                            <td><small>{{ producto.recomendacion }}</small></td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Gráficos Predictivos -->
-            <div class="row mb-4 no-break">
-                <div class="col-md-6">
-                    <div class="chart-container">
-                        <h4><i class="fas fa-project-diagram"></i> {{ _('Distribución de Riesgos') }}</h4>
-
-                        <div class="no-print">
-                            <canvas id="riesgoChart" width="400" height="300"></canvas>
-                        </div>
-
-                        <div class="d-none d-print-block">
-                            <table class="table table-sm table-bordered">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>{{ _('Tipo de Riesgo') }}</th>
-                                        <th>{{ _('Cantidad') }}</th>
-                                        <th>{{ _('Porcentaje') }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% set total_productos = productos_analisis|length %}
-                                    {% set riesgo_alto = productos_analisis|selectattr('nivel_riesgo', 'equalto', 'ALTO')|list|length %}
-                                    {% set riesgo_medio = productos_analisis|selectattr('nivel_riesgo', 'equalto', 'MEDIO')|list|length %}
-                                    {% set riesgo_bajo = productos_analisis|selectattr('nivel_riesgo', 'equalto', 'BAJO')|list|length %}
-                                    <tr class="table-danger">
-                                        <td>{{ _('Riesgo Alto') }}</td>
-                                        <td>{{ riesgo_alto }}</td>
-                                        <td>{{ "%.1f"|format((riesgo_alto / total_productos * 100) if total_productos > 0 else 0) }}%</td>
-                                    </tr>
-                                    <tr class="table-warning">
-                                        <td>{{ _('Riesgo Medio') }}</td>
-                                        <td>{{ riesgo_medio }}</td>
-                                        <td>{{ "%.1f"|format((riesgo_medio / total_productos * 100) if total_productos > 0 else 0) }}%</td>
-                                    </tr>
-                                    <tr class="table-success">
-                                        <td>{{ _('Riesgo Bajo') }}</td>
-                                        <td>{{ riesgo_bajo }}</td>
-                                        <td>{{ "%.1f"|format((riesgo_bajo / total_productos * 100) if total_productos > 0 else 0) }}%</td>
-                                    </tr>
-                                    <tr class="table-primary">
-                                        <td><strong>{{ _('Total') }}</strong></td>
-                                        <td><strong>{{ total_productos }}</strong></td>
-                                        <td><strong>100%</strong></td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="chart-container">
-                        <h4><i class="fas fa-bell"></i> {{ _('Alertas por Prioridad') }}</h4>
-
-                        <div class="no-print">
-                            <canvas id="alertasChart" width="400" height="300"></canvas>
-                        </div>
-
-                        <div class="d-none d-print-block">
-                            <table class="table table-sm table-bordered">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>{{ _('Prioridad') }}</th>
-                                        <th>{{ _('Cantidad') }}</th>
-                                        <th>{{ _('Porcentaje') }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% set alertas_alta = alertas|selectattr('prioridad', 'equalto', 'ALTA')|list|length %}
-                                    {% set alertas_media = alertas|selectattr('prioridad', 'equalto', 'MEDIA')|list|length %}
-                                    {% set alertas_baja = alertas|selectattr('prioridad', 'equalto', 'BAJA')|list|length %}
-                                    {# Sin contar la línea de resumen (prioridad INFO) #}
-                                    {% set total_alertas = alertas_alta + alertas_media + alertas_baja %}
-                                    <tr class="table-danger">
-                                        <td>{{ _('Alta') }}</td>
-                                        <td>{{ alertas_alta }}</td>
-                                        <td>{{ "%.1f"|format((alertas_alta / total_alertas * 100) if total_alertas > 0 else 0) }}%</td>
-                                    </tr>
-                                    <tr class="table-warning">
-                                        <td>{{ _('Media') }}</td>
-                                        <td>{{ alertas_media }}</td>
-                                        <td>{{ "%.1f"|format((alertas_media / total_alertas * 100) if total_alertas > 0 else 0) }}%</td>
-                                    </tr>
-                                    <tr class="table-info">
-                                        <td>{{ _('Baja') }}</td>
-                                        <td>{{ alertas_baja }}</td>
-                                        <td>{{ "%.1f"|format((alertas_baja / total_alertas * 100) if total_alertas > 0 else 0) }}%</td>
-                                    </tr>
-                                    <tr class="table-primary">
-                                        <td><strong>{{ _('Total') }}</strong></td>
-                                        <td><strong>{{ total_alertas }}</strong></td>
-                                        <td><strong>100%</strong></td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <button type="button" class="btn btn-danger no-print" onclick="window.print()">
+                <i class="fas fa-file-pdf"></i> {{ _('Exportar PDF') }}
+            </button>
         </div>
 
-        <!-- Pie del Reporte -->
-        <div class="reporte-footer bg-light py-3 px-4 text-center">
-            <small class="text-muted">
-                <i class="fas fa-sync-alt"></i>
-                {{ _('Reporte generado automáticamente el') }} {{ datetime.now().strftime('%d/%m/%Y a las %H:%M') }} |
-                {{ _('Sistema Panadería con IA') }} | {{ _('Análisis predictivo con aprendizaje automático') }}
-            </small>
-        </div>
+        {% if not total %}
+        <div class="resumen alert alert-info">{{ _('Todavía no tienes productos con receta. Crea tus recetas para ver aquí qué producir.') }}</div>
+        {% elif hoy_n %}
+        <div class="resumen alert alert-danger">{{ _('Hoy debes producir 1 producto.') if hoy_n == 1 else _('Hoy debes producir %(n)s productos.', n=hoy_n) }}</div>
+        {% elif pronto_n %}
+        <div class="resumen alert alert-warning">{{ _('Hoy no hay nada urgente. Prepara la producción de los próximos días.') }}</div>
+        {% else %}
+        <div class="resumen alert alert-success">{{ _('Hoy no hay nada urgente por producir.') }}</div>
+        {% endif %}
+
+        {{ grupo(grupos.producir_hoy, 'producir', 'rojo', 'fa-fire', _('Produce hoy'), _('Se agotaron o se acaban hoy o mañana.'), 100) }}
+        {{ grupo(grupos.producir_pronto, 'producir', 'amarillo', 'fa-clock', _('Produce en estos días'), _('Todavía hay, pero quedan pocos.'), 100) }}
+        {{ grupo(por_comprar, 'comprar', 'azul', 'fa-shopping-cart', _('Compra o repón'), _('Quedan pocos y no salen de una receta tuya.')) }}
+        {{ grupo(grupos.no_producir, 'no_producir', 'naranja', 'fa-hand-paper', _('No produzcas más por ahora'), _('Tienes de sobra: alcanza para más de 2 meses. Vende primero lo que hay.')) }}
+        {{ grupo(grupos.sin_ventas, 'sin_ventas', 'gris', 'fa-question-circle', _('Decide si los sigues haciendo'), _('No se han vendido en los últimos 60 días.')) }}
+        {{ grupo(grupos.bien, 'bien', 'verde', 'fa-check-circle', _('Van bien'), _('No tienes que hacer nada con estos productos.'), 0) }}
+        {{ grupo(grupos.error, 'sin_ventas', 'gris', 'fa-exclamation-circle', _('No se pudieron calcular'), _('Revisa estos productos a mano.')) }}
+
+        {% if unidades_donadas %}
+        <p class="text-muted mb-0">
+            <i class="fas fa-gift"></i>
+            {{ _('En los últimos 30 días donaste o regalaste %(n)s unidades. No están incluidas en estos cálculos.', n=unidades_donadas) }}
+        </p>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-    <!-- Va en este bloque porque el layout carga Chart.js después del contenido -->
     <script>
-        function generarPDF() {
-            window.print();
-        }
-
-        // Gráficos (sin animación: siempre completos al abrir la pantalla)
-        Chart.defaults.animation = false;
-        const riesgoCtx = document.getElementById('riesgoChart').getContext('2d');
-        const riesgoChart = new Chart(riesgoCtx, {
-            type: 'doughnut',
-            data: {
-                labels: [{{ _('Riesgo Alto')|tojson }}, {{ _('Riesgo Medio')|tojson }}, {{ _('Riesgo Bajo')|tojson }}],
-                datasets: [{
-                    data: [
-                        {{ productos_analisis|selectattr('nivel_riesgo', 'equalto', 'ALTO')|list|length }},
-                        {{ productos_analisis|selectattr('nivel_riesgo', 'equalto', 'MEDIO')|list|length }},
-                        {{ productos_analisis|selectattr('nivel_riesgo', 'equalto', 'BAJO')|list|length }}
-                    ],
-                    backgroundColor: ['#e74c3c', '#f39c12', '#27ae60']
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: {
-                        position: 'bottom'
-                    }
-                }
-            }
+        // En el PDF salen todos los productos, también los de "Ver más"
+        window.addEventListener('beforeprint', function() {
+            document.querySelectorAll('details.resto:not([open])').forEach(function(d) {
+                d.open = true;
+                d.dataset.cerrar = '1';
+            });
         });
-
-        const alertasCtx = document.getElementById('alertasChart').getContext('2d');
-        const alertasChart = new Chart(alertasCtx, {
-            type: 'bar',
-            data: {
-                labels: [{{ _('Alertas Altas')|tojson }}, {{ _('Alertas Medias')|tojson }}, {{ _('Alertas Bajas')|tojson }}],
-                datasets: [{
-                    label: {{ _('Cantidad de Alertas')|tojson }},
-                    data: [
-                        {{ alertas|selectattr('prioridad', 'equalto', 'ALTA')|list|length }},
-                        {{ alertas|selectattr('prioridad', 'equalto', 'MEDIA')|list|length }},
-                        {{ alertas|selectattr('prioridad', 'equalto', 'BAJA')|list|length }}
-                    ],
-                    backgroundColor: ['#e74c3c', '#f39c12', '#3498db']
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: {
-                        display: false
-                    }
-                }
-            }
+        window.addEventListener('afterprint', function() {
+            document.querySelectorAll('details.resto[data-cerrar]').forEach(function(d) {
+                d.open = false;
+                delete d.dataset.cerrar;
+            });
         });
     </script>
 {% endblock %}

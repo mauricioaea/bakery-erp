@@ -1838,7 +1838,8 @@ def calcular_proyeccion_ventas(producto_id, dias_proyeccion=7, panaderia_id=None
     Proyecta las ventas de un producto con su promedio diario de los últimos días.
     El promedio cuenta todos los días, también los que no tuvieron ventas, desde
     la primera venta del producto si es más reciente que el historial.
-    dias_stock es None cuando no hay ventas con qué calcularlo.
+    dias_stock es None cuando no hay ventas con qué calcularlo. 'accion' resume qué
+    hacer: producir_hoy, producir_pronto, bien, no_producir o sin_ventas.
     """
     try:
         hoy = datetime.now().date()
@@ -1859,53 +1860,39 @@ def calcular_proyeccion_ventas(producto_id, dias_proyeccion=7, panaderia_id=None
             *filtros, Venta.fecha_hora >= fecha_inicio
         ).scalar() or 0
         
+        primera_venta, ultima_venta = db.session.query(
+            db.func.min(Venta.fecha_hora), db.func.max(Venta.fecha_hora)
+        ).join(DetalleVenta).filter(*filtros).one()
+        
         promedio_ventas = 0
         dias_stock = None
         if total_vendido > 0:
-            primera_venta = db.session.query(db.func.min(Venta.fecha_hora)).join(DetalleVenta).filter(
-                *filtros
-            ).scalar().date()
-            dias_contados = max((hoy - max(primera_venta, fecha_inicio)).days + 1, 1)
+            dias_contados = max((hoy - max(primera_venta.date(), fecha_inicio)).days + 1, 1)
             promedio_ventas = total_vendido / dias_contados
             dias_stock = max(stock_actual, 0) / promedio_ventas
         
-        # Nivel de riesgo: un producto agotado o bajo su mínimo nunca es riesgo bajo
-        if stock_actual <= 0 or (dias_stock is not None and dias_stock < 2):
-            nivel_riesgo = 'ALTO'
-        elif stock_actual <= stock_minimo or (dias_stock is not None and dias_stock < 5):
-            nivel_riesgo = 'MEDIO'
+        if dias_stock is None:
+            accion = 'sin_ventas'
+        elif stock_actual <= 0 or dias_stock < 2:
+            accion = 'producir_hoy'
+        elif dias_stock > 60:
+            accion = 'no_producir'      # Excedente: hay para más de dos meses
+        elif dias_stock < 5 or (stock_actual <= stock_minimo and dias_stock < 14):
+            accion = 'producir_pronto'
         else:
-            nivel_riesgo = 'BAJO'
+            accion = 'bien'
         
         return {
             'proyeccion': round(promedio_ventas * dias_proyeccion),
             'rotacion_actual': round(promedio_ventas, 2),
             'dias_stock': round(dias_stock, 1) if dias_stock is not None else None,
-            'nivel_riesgo': nivel_riesgo
+            'ultima_venta': ultima_venta.date() if ultima_venta else None,
+            'accion': accion
         }
         
     except Exception as e:
         print(f"Error en proyección para producto {producto_id}: {e}")
-        return {'proyeccion': 0, 'rotacion_actual': 0, 'dias_stock': None, 'nivel_riesgo': 'DESCONOCIDO'}
-
-def generar_recomendacion_stock(producto_id, proyeccion):
-    """Genera recomendación inteligente de stock"""
-    nivel_riesgo = proyeccion.get('nivel_riesgo', 'DESCONOCIDO')
-    sin_ventas = proyeccion.get('dias_stock') is None
-    
-    if nivel_riesgo == 'DESCONOCIDO':
-        return "No se pudo calcular la recomendación"
-    if nivel_riesgo == 'ALTO':
-        if sin_ventas:
-            return "⚠️ Agotado y sin ventas recientes - Revisar si se sigue produciendo"
-        return "⚠️ PRODUCIR URGENTE - Stock crítico"
-    if nivel_riesgo == 'MEDIO':
-        if sin_ventas:
-            return "📦 Stock bajo y sin ventas recientes - Revisar antes de producir"
-        return "📦 Programar producción - Stock bajo"
-    if sin_ventas:
-        return "📉 Sin ventas recientes - No producir más por ahora"
-    return "✅ Stock adecuado - Monitorear"
+        return {'proyeccion': 0, 'rotacion_actual': 0, 'dias_stock': None, 'ultima_venta': None, 'accion': 'error'}
 
 def generar_alertas_inteligentes(panaderia_id=None):
     """

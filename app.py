@@ -1374,7 +1374,7 @@ from models import JornadaVentas, obtener_jornada_activa
 from models import ConsecutivoPOS, ConfiguracionSistema, Cliente
 from models import calcular_rotacion_automatica, actualizar_rotaciones_automaticas
 from models import calcular_tendencia_ventas, analizar_productos_periodo
-from models import calcular_proyeccion_ventas, generar_recomendacion_stock, generar_alertas_inteligentes
+from models import calcular_proyeccion_ventas, generar_alertas_inteligentes
 from models import LogSistema, RegistroFinanciero
 from models import obtener_productos_sin_ventas_recientes, ActivoFijo, HistorialMantenimiento, CATEGORIAS_ACTIVOS, VIDA_UTIL_SUGERIDA
 from facturacion.generador_xml import generar_xml_ubl_21
@@ -8333,7 +8333,7 @@ def _generar_recomendaciones_productos(productos, total_donaciones, productos_do
 @permisos_requeridos('reportes', 'ver')
 @login_required
 def reporte_analisis_predictivo():
-    """Reporte de análisis predictivo con recomendaciones ML"""
+    """Qué producir, qué comprar y qué no producir, según las ventas de los últimos 60 días"""
     if 'user_id' not in session:
         return redirect(url_for('login'))
     
@@ -8343,51 +8343,66 @@ def reporte_analisis_predictivo():
         flash('No se pudo determinar la panadería', 'error')
         return redirect(url_for('dashboard'))
     
-    # Obtener datos para análisis predictivo
-    productos_analisis = []
-    
     # ✅ FILTRAR RECETAS POR TENANT
     recetas_activas = Receta.query.filter_by(
         panaderia_id=panaderia_id,  # ✅ FILTRO MULTI-TENANT
         activo=True
     ).all()
+    productos_con_receta = {
+        receta.producto.id: receta.producto
+        for receta in recetas_activas if receta.producto and receta.producto.activo
+    }
     
-    for receta in recetas_activas:
-        if receta.producto:
-            # Proyección según ventas reales (no incluye donaciones)
-            proyeccion = calcular_proyeccion_ventas(receta.producto.id, panaderia_id=panaderia_id)
-            productos_analisis.append({
-                'producto': receta.producto.nombre,
-                'stock_actual': receta.producto.stock_actual,
-                'rotacion_actual': proyeccion.get('rotacion_actual', 0),
-                'proyeccion_ventas': proyeccion.get('proyeccion', 0),
-                'dias_stock': proyeccion.get('dias_stock'),
-                'recomendacion': generar_recomendacion_stock(receta.producto.id, proyeccion),
-                'nivel_riesgo': proyeccion.get('nivel_riesgo', 'BAJO')
-            })
+    # Agrupar por lo que hay que hacer con cada producto
+    grupos = {accion: [] for accion in
+              ('producir_hoy', 'producir_pronto', 'sin_ventas', 'no_producir', 'bien', 'error')}
+    for producto in productos_con_receta.values():
+        # Proyección según ventas reales (no incluye donaciones)
+        proyeccion = calcular_proyeccion_ventas(producto.id, panaderia_id=panaderia_id)
+        stock = max(producto.stock_actual or 0, 0)
+        grupos[proyeccion['accion']].append({
+            'nombre': producto.nombre,
+            'stock': stock,
+            'stock_minimo': producto.stock_minimo or 0,
+            'por_dia': round(proyeccion['rotacion_actual']),
+            'por_semana': proyeccion['proyeccion'],
+            'faltan': max(proyeccion['proyeccion'] - stock, 0),
+            'dias_stock': proyeccion['dias_stock'],
+            'ultima_venta': proyeccion['ultima_venta']
+        })
     
-    # Alertas inteligentes (YA FILTRAN POR TENANT)
-    alertas = generar_alertas_inteligentes(panaderia_id)
+    # Primero lo que se acaba antes; en excedentes, lo que más sobra
+    for accion in ('producir_hoy', 'producir_pronto', 'bien'):
+        grupos[accion].sort(key=lambda p: (p['dias_stock'], -p['por_semana']))
+    grupos['no_producir'].sort(key=lambda p: -p['dias_stock'])
+    grupos['sin_ventas'].sort(key=lambda p: (p['stock'] > 0, p['nombre'].lower()))
     
-    # ✅ OBTENER DATOS DE DONACIONES RECIENTES (CON FILTRO POR TENANT)
-    fecha_inicio = datetime.now().date() - timedelta(days=30)
-    donaciones_recientes = Venta.query.filter(
-        Venta.fecha_hora >= fecha_inicio,
+    # Lo que se acaba y no se hornea aquí: externos y productos sin receta activa
+    por_comprar = [
+        {'nombre': p.nombre, 'stock': max(p.stock_actual or 0, 0), 'stock_minimo': p.stock_minimo or 0,
+         'externo': isinstance(p, ProductoExterno)}
+        for modelo in (ProductoExterno, Producto)
+        for p in modelo.query.filter(
+            modelo.panaderia_id == panaderia_id,  # ✅ FILTRO MULTI-TENANT
+            modelo.activo == True,
+            modelo.stock_actual <= modelo.stock_minimo
+        ).order_by(modelo.stock_actual, modelo.nombre).all()
+        if modelo is ProductoExterno or p.id not in productos_con_receta
+    ]
+    
+    # ✅ UNIDADES DONADAS RECIENTES (CON FILTRO POR TENANT)
+    unidades_donadas = db.session.query(db.func.sum(DetalleVenta.cantidad)).join(Venta).filter(
+        Venta.fecha_hora >= datetime.now().date() - timedelta(days=30),
         Venta.es_donacion == True,
         Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
         Venta.panaderia_id == panaderia_id  # ✅ FILTRO MULTI-TENANT
-    ).all()
-    
-    total_donaciones_30dias = len(donaciones_recientes)
-    productos_donados_30dias = sum(d.cantidad for v in donaciones_recientes for d in v.detalles)
+    ).scalar() or 0
     
     return render_template('analisis_predictivo.html',
-                     productos_analisis=productos_analisis,
-                     alertas=alertas,
-                     fecha_analisis=datetime.now().date(),
-                     datetime=datetime,
-                     total_donaciones=total_donaciones_30dias,
-                     productos_donados=productos_donados_30dias)
+                     grupos=grupos,
+                     por_comprar=por_comprar,
+                     unidades_donadas=unidades_donadas,
+                     datetime=datetime)
     
 
 # (aquí termina reporte_analisis_predictivo)
