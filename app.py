@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 import json
 import logging
@@ -5324,6 +5325,18 @@ def calcular_precio_receta():
             'error': str(e)
         }), 500
 
+def numero_formulario(campo, defecto):
+    """Número enviado en un formulario; si el campo llega vacío usa el valor por defecto."""
+    valor = request.form.get(campo, '').strip()
+    return float(valor) if valor else float(defecto)
+
+
+def indices_formulario(grupo):
+    """Posiciones enviadas en un grupo tipo grupo[0][materia_prima_id], aunque falte alguna del medio."""
+    patron = re.compile(re.escape(grupo) + r'\[(\d+)\]\[materia_prima_id\]')
+    return sorted(int(m.group(1)) for m in map(patron.fullmatch, request.form) if m)
+
+
 @app.route('/crear_receta', methods=['GET', 'POST'])
 @permisos_requeridos('recetas', 'gestionar')
 @login_required
@@ -5345,7 +5358,7 @@ def crear_receta():
         try:
             # ✅ CAPTURAR PRECIO REAL DEL FORMULARIO
             # ✅ REDONDEAR a entero (pesos colombianos)
-            precio_venta_real = float(request.form.get('precio_venta_real', 0)) or 0
+            precio_venta_real = numero_formulario('precio_venta_real', 0)
             
             # Crear la receta base
             nueva_receta = Receta(
@@ -5353,10 +5366,10 @@ def crear_receta():
                 descripcion=request.form.get('descripcion', ''),
                 categoria=request.form['categoria'],
                 peso_unidad_gramos=float(request.form['peso_unidad_gramos']),
-                porcentaje_perdida=float(request.form.get('porcentaje_perdida', 10.0)),
-                porcentaje_merma_manejo=float(request.form.get('porcentaje_merma_manejo', 0.0)),
-                porcentaje_cif=float(request.form.get('porcentaje_cif', 45.0)),
-                margen_deseado=float(request.form.get('margen_deseado', 30.0)),
+                porcentaje_perdida=numero_formulario('porcentaje_perdida', 10.0),
+                porcentaje_merma_manejo=numero_formulario('porcentaje_merma_manejo', 0.0),
+                porcentaje_cif=numero_formulario('porcentaje_cif', 45.0),
+                margen_deseado=numero_formulario('margen_deseado', 30.0),
                 activo=True,
                 precio_venta_real=precio_venta_real,
                 panaderia_id=panaderia_actual
@@ -5371,10 +5384,9 @@ def crear_receta():
             peso_total_masa = 0
 
             # Recoger ingredientes del formulario
-            i = 0
-            while f'ingredientes[{i}][materia_prima_id]' in request.form:
+            for i in indices_formulario('ingredientes'):
                 materia_prima_id = request.form[f'ingredientes[{i}][materia_prima_id]']
-                gramos = float(request.form[f'ingredientes[{i}][gramos]'])
+                gramos = numero_formulario(f'ingredientes[{i}][gramos]', 0)
                 
                 # ✅ CORREGIDO: Filtrar materia prima por tenant
                 materia_prima = MateriaPrima.query.filter_by(
@@ -5406,9 +5418,10 @@ def crear_receta():
                     costo_total_materias_primas += costo_ingrediente
                     peso_total_masa += cantidad_gramos
                     ingredientes_data.append(ingrediente)
-                
-                i += 1
             
+            if not ingredientes_data:
+                raise ValueError('agrega al menos un ingrediente con sus gramos')
+
             # Calcular porcentajes después de tener el peso total
             for ingrediente in ingredientes_data:
                 if peso_total_masa > 0:
@@ -5417,11 +5430,10 @@ def crear_receta():
             # =============================================
             # PROCESAR TOPPINGS (adicionales, no afectan peso ni unidades)
             # =============================================
-            j = 0
-            while f'toppings[{j}][materia_prima_id]' in request.form:
+            for j in indices_formulario('toppings'):
                 topping_mp_id = request.form[f'toppings[{j}][materia_prima_id]']
                 # ✅ Los toppings se manejan en GRAMOS por unidad
-                cantidad_por_unidad = float(request.form.get(f'toppings[{j}][cantidad_gramos]', 0))
+                cantidad_por_unidad = numero_formulario(f'toppings[{j}][cantidad_gramos]', 0)
                 
                 if topping_mp_id and cantidad_por_unidad > 0:
                     # Filtrar materia prima por tenant
@@ -5453,8 +5465,6 @@ def crear_receta():
                         
                         db.session.add(nuevo_topping)
                         costo_total_materias_primas += costo_topping_total
-                
-                j += 1
 
             # ✅ CALCULAR UNIDADES CON MERMA DE MANEJO (SOLO ESTA AFECTA EL COSTO)
             # La pérdida por horneado NO afecta el número de unidades vendibles
@@ -5535,7 +5545,7 @@ def crear_receta():
             
         except Exception as e:
             db.session.rollback()
-            flash(f'❌ Error al crear la receta: {str(e)}', 'error')
+            flash(f'❌ No se pudo crear la receta: {str(e)}', 'error')
             return redirect(url_for('crear_receta'))
     
     return render_template('crear_receta.html', materias_primas=materias_primas)
@@ -5577,16 +5587,16 @@ def editar_receta(id):
         try:
             # ✅ ACTUALIZAR PRECIO REAL EN EDICIÓN
             # ✅ REDONDEAR a entero
-            nuevo_precio_real = float(request.form.get('precio_venta_real', 0)) or 0
+            nuevo_precio_real = numero_formulario('precio_venta_real', 0)
             
             receta.nombre = request.form['nombre']
             receta.descripcion = request.form.get('descripcion', '')
             receta.categoria = request.form['categoria']
             receta.peso_unidad_gramos = float(request.form['peso_unidad_gramos'])
-            receta.porcentaje_perdida = float(request.form.get('porcentaje_perdida', 10.0))
-            receta.porcentaje_merma_manejo = float(request.form.get('porcentaje_merma_manejo', 0.0))
-            receta.porcentaje_cif = float(request.form.get('porcentaje_cif', 45.0))
-            receta.margen_deseado = float(request.form.get('margen_deseado', 30.0)) 
+            receta.porcentaje_perdida = numero_formulario('porcentaje_perdida', 10.0)
+            receta.porcentaje_merma_manejo = numero_formulario('porcentaje_merma_manejo', 0.0)
+            receta.porcentaje_cif = numero_formulario('porcentaje_cif', 45.0)
+            receta.margen_deseado = numero_formulario('margen_deseado', 30.0) 
             receta.precio_venta_real = nuevo_precio_real
             
             # ✅ ELIMINAR INGREDIENTES EXISTENTES Y AGREGAR NUEVOS
@@ -5597,10 +5607,9 @@ def editar_receta(id):
             peso_total_masa = 0
             ingredientes_data = []
             
-            i = 0
-            while f'ingredientes[{i}][materia_prima_id]' in request.form:
+            for i in indices_formulario('ingredientes'):
                 materia_prima_id = request.form[f'ingredientes[{i}][materia_prima_id]']
-                gramos = float(request.form[f'ingredientes[{i}][gramos]'])
+                gramos = numero_formulario(f'ingredientes[{i}][gramos]', 0)
                 
                 # ✅ CORREGIDO: Filtrar materia prima por tenant
                 materia_prima = MateriaPrima.query.filter_by(
@@ -5632,9 +5641,10 @@ def editar_receta(id):
                     costo_total_materias_primas += costo_ingrediente
                     peso_total_masa += cantidad_gramos
                     ingredientes_data.append(ingrediente)
-                
-                i += 1
             
+            if not ingredientes_data:
+                raise ValueError('agrega al menos un ingrediente con sus gramos')
+
             # Recalcular porcentajes
             for ingrediente in ingredientes_data:
                 if peso_total_masa > 0:
@@ -5645,11 +5655,10 @@ def editar_receta(id):
             # =============================================
             RecetaTopping.query.filter_by(receta_id=receta.id).delete()
             
-            j = 0
-            while f'toppings[{j}][materia_prima_id]' in request.form:
+            for j in indices_formulario('toppings'):
                 topping_mp_id = request.form[f'toppings[{j}][materia_prima_id]']
                 # ✅ Los toppings se manejan en GRAMOS por unidad
-                cantidad_por_unidad = float(request.form.get(f'toppings[{j}][cantidad_gramos]', 0))
+                cantidad_por_unidad = numero_formulario(f'toppings[{j}][cantidad_gramos]', 0)
                 
                 if topping_mp_id and cantidad_por_unidad > 0:
                     topping_mp = MateriaPrima.query.filter_by(
@@ -5678,8 +5687,6 @@ def editar_receta(id):
                         
                         db.session.add(nuevo_topping)
                         costo_total_materias_primas += costo_topping_total
-                
-                j += 1
 
             # ✅ CALCULAR UNIDADES CON MERMA DE MANEJO (SOLO ESTA AFECTA EL COSTO)
             # La pérdida por horneado NO afecta el número de unidades vendibles
@@ -5725,7 +5732,7 @@ def editar_receta(id):
             
         except Exception as e:
             db.session.rollback()
-            flash(f'❌ Error al actualizar la receta: {str(e)}', 'error')
+            flash(f'❌ No se pudo actualizar la receta: {str(e)}', 'error')
             return redirect(url_for('editar_receta', id=id))
     
     # Para GET, mostrar formulario con datos existentes
