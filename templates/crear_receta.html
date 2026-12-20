@@ -192,6 +192,7 @@
         .wrapper-crear_receta .aviso-unidades { color: #b45309; font-weight: bold; margin-top: 6px; }
         .wrapper-crear_receta .precio-real { margin: 20px 0 0; }
         .wrapper-crear_receta .recomendacion { font-weight: bold; }
+        .wrapper-crear_receta .precio-pos { font-size: 14px; color: #333; }
         .wrapper-crear_receta .acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; }
         .wrapper-crear_receta .acciones .btn { margin-right: 0; padding: 12px 25px; font-size: 16px; }
 
@@ -408,7 +409,11 @@
                     <input type="number" id="precio_venta_real" name="precio_venta_real" step="any" min="0" inputmode="decimal"
                            placeholder="Ej: 6000"
                            value="{{ receta.precio_venta_real|int if receta and receta.precio_venta_real else '' }}">
+                    {% if editar and receta.producto %}
+                    <small class="precio-pos">🛒 Hoy se cobra a <strong>{{ receta.producto.precio_venta|currency }}</strong> en el Punto de Venta. Al guardar, se cobrará el precio real que escribas aquí; si lo dejas vacío, no cambia.</small>
+                    {% else %}
                     <small>Si no ingresas un precio real, el sistema usará el precio calculado automáticamente.</small>
+                    {% endif %}
                 </div>
 
                 <div id="comparacion-precio" class="precio-info" hidden>

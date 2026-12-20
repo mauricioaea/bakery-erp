@@ -678,6 +678,11 @@
                                 <span id="loading-{{ receta.id }}" class="loading-spinner" style="display: none;"></span>
                             </span>
                         </div>
+                        {% if receta.producto and (receta.producto.precio_venta - receta.precio_venta_efectivo)|abs >= 1 %}
+                        <div style="background: #fff3cd; color: #664d03; padding: 8px 10px; border-radius: 5px; margin-bottom: 8px; font-size: 0.85em;">
+                            🛒 Hoy se cobra a <strong>{{ receta.producto.precio_venta|currency }}</strong> en el Punto de Venta
+                        </div>
+                        {% endif %}
                         <div class="costo-item">
                             <span class="costo-label">Utilidad Real:</span>
                             <span class="costo-value" style="color: {% if receta.utilidad_real_pesos > 0 %}#27ae60{% else %}#e74c3c{% endif %};">
@@ -830,23 +835,13 @@
             // MANEJADOR PARA ACTUALIZAR PRECIOS REALES
             const precioInputs = document.querySelectorAll('.precio-real-input');
             precioInputs.forEach(input => {
-                let timeoutId;
-                input.addEventListener('input', function() {
+                // Se guarda solo si el precio cambió de verdad (al salir de la casilla o con Enter):
+                // este precio es el que se cobra en el Punto de Venta.
+                input.addEventListener('change', function() {
                     const recetaId = this.getAttribute('data-receta-id');
-                    const nuevoPrecio = parseFloat(this.value) || 0;
                     const loadingElement = document.getElementById(`loading-${recetaId}`);
                     loadingElement.style.display = 'inline-block';
-                    clearTimeout(timeoutId);
-                    timeoutId = setTimeout(() => {
-                        actualizarPrecioReal(recetaId, nuevoPrecio, loadingElement);
-                    }, 1000);
-                });
-                input.addEventListener('blur', function() {
-                    const recetaId = this.getAttribute('data-receta-id');
-                    const nuevoPrecio = parseFloat(this.value) || 0;
-                    const loadingElement = document.getElementById(`loading-${recetaId}`);
-                    clearTimeout(timeoutId);
-                    actualizarPrecioReal(recetaId, nuevoPrecio, loadingElement);
+                    actualizarPrecioReal(recetaId, parseFloat(this.value) || 0, loadingElement);
                 });
             });
         });

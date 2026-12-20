@@ -1,5 +1,6 @@
 import os
 import re
+import math
 import uuid
 import json
 import logging
@@ -1366,7 +1367,7 @@ from models import db, MODULOS_SISTEMA, ROLES_PERMISOS
 # 🆕 AHORA IMPORTAR TODOS LOS MODELOS GLOBALMENTE (ORDEN CORREGIDO)
 # 🔴 CRÍTICO: ConfiguracionPanaderia y Tenant DEBEN estar PRIMERO
 from models import ConfiguracionPanaderia, Tenant
-from models import Usuario, Producto, Venta, DetalleVenta, MateriaPrima, Receta, RecetaIngrediente, RecetaTopping, Panaderia
+from models import Usuario, Producto, Venta, DetalleVenta, MateriaPrima, Receta, RecetaIngrediente, RecetaTopping, Panaderia, HistorialPrecioReceta
 from models import OrdenProduccion, Categoria, Proveedor, HistorialCompra, HistorialInventario, BajaInventario
 from models import ConfiguracionProduccion, HistorialRotacionProducto, ControlVidaUtil, Factura
 from models import ProductoExterno, CompraExterna, RegistroDiario, SaldoBanco, PagoIndividual, DepositoBancario
@@ -5149,6 +5150,34 @@ def calcular_ingredientes(id):
     
     return jsonify(ingredientes_calculados)
 
+def aplicar_precio_real(receta, nuevo_precio, origen):
+    """Guarda el precio real de la receta y lo aplica al producto del Punto de Venta.
+
+    Solo se llama cuando una persona guarda el precio: los cambios de costo o de precio
+    teórico nunca mueven lo que se le cobra al cliente. Con precio 0 o vacío el
+    Punto de Venta conserva el precio que ya cobraba.
+    """
+    if not math.isfinite(nuevo_precio) or nuevo_precio < 0:
+        raise ValueError('el precio real no puede ser negativo')
+
+    producto = receta.producto
+    precio_anterior = (producto.precio_venta if producto else receta.precio_venta_real) or 0
+    receta.precio_venta_real = nuevo_precio
+
+    if nuevo_precio > 0 and abs(nuevo_precio - precio_anterior) >= 0.01:
+        if producto:
+            producto.precio_venta = nuevo_precio
+        db.session.add(HistorialPrecioReceta(
+            receta_id=receta.id,
+            precio_anterior=precio_anterior,
+            precio_nuevo=nuevo_precio,
+            usuario_id=current_user.id,
+            fecha_cambio=datetime.now(),
+            motivo=f'{origen} - {current_user.nombre_completo}',
+            panaderia_id=receta.panaderia_id
+        ))
+
+
 # ✅ NUEVA API PARA ACTUALIZAR PRECIO REAL EN TIEMPO REAL
 
 
@@ -5198,10 +5227,10 @@ def actualizar_precio_real(receta_id):
     # ✅ CORREGIDO: Asegurar que la receta pertenezca al tenant actual
     receta = Receta.query.filter_by(id=receta_id, panaderia_id=current_user.panaderia_id).first_or_404()
     data = request.get_json()
-    nuevo_precio = float(data.get('precio_real', 0))
     
     try:
-        receta.precio_venta_real = nuevo_precio
+        nuevo_precio = float(data.get('precio_real') or 0)
+        aplicar_precio_real(receta, nuevo_precio, 'Lista de recetas')
         db.session.commit()
         
         return jsonify({
@@ -5597,7 +5626,7 @@ def editar_receta(id):
             receta.porcentaje_merma_manejo = numero_formulario('porcentaje_merma_manejo', 0.0)
             receta.porcentaje_cif = numero_formulario('porcentaje_cif', 45.0)
             receta.margen_deseado = numero_formulario('margen_deseado', 30.0) 
-            receta.precio_venta_real = nuevo_precio_real
+            aplicar_precio_real(receta, nuevo_precio_real, 'Editar receta')
             
             # ✅ ELIMINAR INGREDIENTES EXISTENTES Y AGREGAR NUEVOS
             RecetaIngrediente.query.filter_by(receta_id=receta.id).delete()
@@ -5727,7 +5756,10 @@ def editar_receta(id):
             
             db.session.commit()
             
-            flash(f'✅ Receta "{receta.nombre}" actualizada! Precio real: ${nuevo_precio_real:,.0f}', 'success')
+            mensaje = f'✅ Receta "{receta.nombre}" actualizada!'
+            if receta.producto:
+                mensaje += f' En el Punto de Venta se cobra a ${receta.producto.precio_venta:,.0f}'
+            flash(mensaje, 'success')
             return redirect(url_for('detalle_receta', id=receta.id))
             
         except Exception as e:
@@ -5768,6 +5800,7 @@ def eliminar_receta(id):
         
         # Eliminar ingredientes primero (cascade debería hacerlo, pero por seguridad)
         RecetaIngrediente.query.filter_by(receta_id=id, panaderia_id=current_user.panaderia_id).delete()
+        HistorialPrecioReceta.query.filter_by(receta_id=id).delete()
         
         # Eliminar la receta
         db.session.delete(receta)
