@@ -9,56 +9,62 @@
         box-sizing: border-box;
     }
     
-        body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }
-        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 15px; }
-        .btn { padding: 10px 20px; border-radius: 25px; text-decoration: none; font-weight: bold; border: none; cursor: pointer; display: inline-block; }
-        .btn-primary { background: #667eea; color: white; }
-        .btn-success { background: #28a745; color: white; }
-        .btn-danger { background: #dc3545; color: white; }
-        .btn-secondary { background: #6c757d; color: white; }
-        .btn-sm { padding: 5px 12px; font-size: 0.8em; }
-        .table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        .table th { background: #343a40; color: white; padding: 12px; text-align: left; }
-        .table td { padding: 10px; border-bottom: 1px solid #eee; }
-        .badge { padding: 4px 12px; border-radius: 15px; font-size: 0.8em; font-weight: bold; }
-        .badge-preventivo { background: #17a2b8; color: white; }
-        .badge-correctivo { background: #ffc107; color: black; }
-        .badge-reparacion { background: #fd7e14; color: white; }
-        .badge-{{ activo.estado|lower }} { background: #28a745; color: white; }
-        .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
-        
-        /* El responsive de la tabla ahora se maneja desde responsive.css global */
+        .wrapper-mantenimientos { font-family: Arial, sans-serif; padding: 20px 0; }
+        .wrapper-mantenimientos .container { max-width: 1000px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .wrapper-mantenimientos .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 15px; }
+        .wrapper-mantenimientos .btn { padding: 10px 20px; border-radius: 25px; text-decoration: none; font-weight: bold; border: none; cursor: pointer; display: inline-block; }
+        .wrapper-mantenimientos .btn-primary { background: #667eea; color: white; }
+        .wrapper-mantenimientos .btn-success { background: #28a745; color: white; }
+        .wrapper-mantenimientos .btn-danger { background: #dc3545; color: white; }
+        .wrapper-mantenimientos .btn-secondary { background: #6c757d; color: white; }
+        .wrapper-mantenimientos .btn-sm { padding: 5px 12px; font-size: 0.8em; }
+        .wrapper-mantenimientos .table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .wrapper-mantenimientos .table th { background: #343a40; color: white; padding: 12px; text-align: left; }
+        .wrapper-mantenimientos .table td { padding: 10px; border-bottom: 1px solid #eee; }
+        .wrapper-mantenimientos .badge { padding: 4px 12px; border-radius: 15px; font-size: 0.8em; font-weight: bold; }
+        .wrapper-mantenimientos .badge-preventivo { background: #17a2b8; color: white; }
+        .wrapper-mantenimientos .badge-correctivo { background: #ffc107; color: black; }
+        .wrapper-mantenimientos .badge-reparacion { background: #fd7e14; color: white; }
+        .wrapper-mantenimientos .badge-activo { background: #28a745; color: white; }
+        .wrapper-mantenimientos .badge-mantenimiento { background: #ffc107; color: black; }
+        .wrapper-mantenimientos .badge-inactivo { background: #dc3545; color: white; }
+        .wrapper-mantenimientos .header .btn { white-space: nowrap; }
+        .wrapper-mantenimientos .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
 
         /* Ajustes para móvil */
     @media (max-width: 768px) {
-        .header {
+        .wrapper-mantenimientos .container { padding: 20px 15px; }
+        .wrapper-mantenimientos .header {
             padding: 15px !important;
             flex-direction: column;
             align-items: flex-start;
             gap: 10px;
         }
-        .header h1 {
+        .wrapper-mantenimientos .header h1 {
             font-size: 1.3em !important;
             margin-bottom: 0 !important;
         }
-        .header > div {
+        .wrapper-mantenimientos .header > div {
             width: 100%;
         }
-        .header .btn {
+        .wrapper-mantenimientos .header .btn {
             width: 100%;
             text-align: center;
         }
-        .actions {
+        .wrapper-mantenimientos .actions {
             flex-direction: column;
             gap: 10px;
         }
-        .actions .btn {
+        .wrapper-mantenimientos .actions .btn {
             width: 100%;
             text-align: center;
         }
     }
-    
+    /* Celular: cada mantenimiento es una tarjeta (.resp-table-stack de responsive.css) */
+    @media (max-width: 576px) {
+        .wrapper-mantenimientos .table td { overflow-wrap: anywhere; padding-left: 45%; min-height: 38px; }
+        .wrapper-mantenimientos .table td .btn { padding: 8px 20px; }
+    }
 </style>
 {% endblock %}
 
@@ -81,7 +87,8 @@
             <a href="{{ url_for('editar_activo', id=activo.id) }}" class="btn btn-primary">✏️ Editar Activo</a>
         </div>
         {% if mantenimientos %}
-        <table class="table">
+        <div class="table-responsive">
+        <table class="table resp-table-stack">
             <thead>
                 <tr>
                     <th>Fecha</th>
@@ -95,18 +102,19 @@
             <tbody>
                 {% for m in mantenimientos %}
                 <tr>
-                    <td>{{ m.fecha_mantenimiento.strftime('%d/%m/%Y') }}</td>
-                    <td><span class="badge badge-{{ m.tipo|lower }}">{{ m.tipo }}</span></td>
-                    <td>{{ m.descripcion }}</td>
-                    <td>${{ "{:,.0f}".format(m.costo) }}</td>
-                    <td>{{ m.tecnico or '-' }}</td>
-                    <td>
+                    <td data-label="Fecha">{{ m.fecha_mantenimiento.strftime('%d/%m/%Y') }}</td>
+                    <td data-label="Tipo"><span class="badge badge-{{ m.tipo|lower }}">{{ m.tipo|upper|replace('REPARACION', 'REPARACIÓN') }}</span></td>
+                    <td data-label="Descripción">{{ m.descripcion }}</td>
+                    <td data-label="Costo">${{ "{:,.0f}".format(m.costo) }}</td>
+                    <td data-label="Técnico">{{ m.tecnico or '-' }}</td>
+                    <td data-label="Acciones">
                         <a href="{{ url_for('detalle_mantenimiento', id=m.id) }}" class="btn btn-primary btn-sm">👁️ Ver</a>
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <p style="text-align: center; padding: 30px; color: #666;">📝 No hay mantenimientos registrados para este activo</p>
         {% endif %}

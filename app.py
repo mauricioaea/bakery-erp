@@ -10894,7 +10894,7 @@ def listar_mantenimientos(activo_id):
         # ✅ OBTENER ACTIVO
         activo_result = db.session.execute(
             text(f"""
-                SELECT id, nombre FROM {schema_name}.activos_fijos 
+                SELECT id, nombre, estado FROM {schema_name}.activos_fijos 
                 WHERE id = :activo_id AND panaderia_id = :panaderia_id
             """),
             {'activo_id': activo_id, 'panaderia_id': panaderia_id}
@@ -10904,7 +10904,7 @@ def listar_mantenimientos(activo_id):
             flash('Activo no encontrado', 'error')
             return redirect(url_for('activos_fijos'))
         
-        activo = {'id': activo_result[0], 'nombre': activo_result[1]}
+        activo = {'id': activo_result[0], 'nombre': activo_result[1], 'estado': activo_result[2] or 'ACTIVO'}
         
         # ✅ OBTENER MANTENIMIENTOS
                 # ✅ OBTENER MANTENIMIENTOS (por activo_fijo_id, no activo_id)
