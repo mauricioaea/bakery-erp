@@ -4800,7 +4800,7 @@ def editar_materia_prima(id):
                 )
                 db.session.add(nueva_compra)
                 
-                flash(f'✅ Se agregaron {nuevo_stock_gramos} {materia.unidad_medida} al stock. Nuevo costo promedio: ${nuevo_costo_promedio:.2f}/g', 'success')
+                flash(f'✅ Se agregaron {nuevo_stock_gramos:,.0f} g al stock. Nuevo costo promedio: ${nuevo_costo_promedio:.2f}/g', 'success')
                 if recetas_con_materia:
                     flash(f'📊 Se actualizó el costo y el precio teórico de {len(recetas_con_materia)} receta(s). Los precios de venta no cambiaron.', 'info')
             
@@ -5134,7 +5134,7 @@ def calcular_ingredientes(id):
             'nombre': ingrediente.materia_prima.nombre,
             'cantidad_original': ingrediente.cantidad_gramos,
             'cantidad_calculada': round(cantidad_necesaria, 2),
-            'unidad': ingrediente.materia_prima.unidad_medida,
+            'unidad': 'g',  # las recetas y el stock siempre están en gramos
             'stock_disponible': ingrediente.materia_prima.stock_actual,
             'suficiente': suficiente,
             'tipo': 'ingrediente'  # ← NUEVO
@@ -5503,6 +5503,8 @@ def crear_receta():
 
             # Unidades, costos y precio teórico: fórmula única en models.py
             nueva_receta.aplicar_calculos(peso_total_masa, costo_total_materias_primas)
+            if nueva_receta.unidades_obtenidas < 1:
+                raise ValueError('la masa no alcanza para una unidad; revisa el peso por unidad o los gramos')
             precio_venta_unitario = nueva_receta.precio_venta_unitario
             unidades_obtenidas = nueva_receta.unidades_obtenidas
             
@@ -5516,7 +5518,7 @@ def crear_receta():
                 stock_minimo=10,
                 codigo_barras=f"PROD{nueva_receta.id:06d}",
                 tipo_producto='produccion',
-                es_pan=True if 'pan' in nueva_receta.nombre.lower() else False,
+                es_pan=nueva_receta.es_pan,
                 receta_id=nueva_receta.id,
                 activo=True,
                 panaderia_id=panaderia_actual
@@ -5559,6 +5561,8 @@ def obtener_categoria_id(nombre_categoria, panaderia_id):
     """Obtiene el ID de categoría basado en el nombre - crea si no existe"""
     # Normalizar nombre de categoría
     nombre_categoria = nombre_categoria.strip().title()
+    # El formulario envía estas dos sin tilde: usar la categoría ya existente
+    nombre_categoria = {'Pasteleria': 'Pastelería', 'Bolleria': 'Bollería'}.get(nombre_categoria, nombre_categoria)
     
     # ✅ CORREGIDO: Filtrar categoría por tenant
     categoria = Categoria.query.filter_by(nombre=nombre_categoria, panaderia_id=panaderia_id).first()
@@ -5593,6 +5597,7 @@ def editar_receta(id):
             # ✅ REDONDEAR a entero
             nuevo_precio_real = numero_formulario('precio_venta_real', 0)
             
+            categoria_anterior = receta.categoria
             receta.nombre = request.form['nombre']
             receta.descripcion = request.form.get('descripcion', '')
             receta.categoria = request.form['categoria']
@@ -5694,6 +5699,15 @@ def editar_receta(id):
 
             # Unidades, costos y precio teórico: fórmula única en models.py
             receta.aplicar_calculos(peso_total_masa, costo_total_materias_primas)
+            if receta.unidades_obtenidas < 1:
+                raise ValueError('la masa no alcanza para una unidad; revisa el peso por unidad o los gramos')
+
+            # El Punto de Venta muestra el mismo nombre y categoría que la receta
+            if receta.producto:
+                receta.producto.nombre = receta.nombre
+                receta.producto.es_pan = receta.es_pan
+                if receta.categoria != categoria_anterior:
+                    receta.producto.categoria_id = obtener_categoria_id(receta.categoria, current_user.panaderia_id)
             
             db.session.commit()
             

@@ -709,6 +709,11 @@ class Receta(db.Model):
         return self.precio_venta_real if self.precio_venta_real > 0 else self.precio_venta_unitario
     
     @property
+    def es_pan(self):
+        """Es pan según su categoría (no por el nombre: "empanada" contiene "pan")"""
+        return (self.categoria or '').strip().lower() in ('pan', 'panaderia', 'panadería')
+
+    @property
     def unidades_exactas(self):
         """Unidades para vender del lote, con decimales: 2 panes con 2% de merma = 1,96.
 
@@ -1491,7 +1496,7 @@ class OrdenProduccion(db.Model):
                 stock_minimo=10,
                 codigo_barras=f"PROD{self.receta.id:06d}",
                 tipo_producto='produccion',
-                es_pan=True if 'pan' in self.receta.nombre.lower() else False,
+                es_pan=self.receta.es_pan,
                 receta_id=self.receta.id,
                 activo=True,
                 panaderia_id=self.panaderia_id  # ✅ AGREGAR FILTRO MULTICLIENTE

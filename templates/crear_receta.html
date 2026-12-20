@@ -574,6 +574,9 @@
         if (!$('ingredientes-container').children.length) {
             e.preventDefault();
             alert('❌ Debe agregar al menos un ingrediente a la receta.');
+        } else if (!$('aviso-unidades').hidden) {
+            e.preventDefault();
+            alert('❌ La masa no alcanza para una unidad. Revisa el peso por unidad o los gramos.');
         }
     });
 
