@@ -500,12 +500,14 @@
         const cifPct = numero('porcentaje_cif', 45);
         const margenPct = numero('margen_deseado', 30);
 
-        const teoricas = pesoUnidad > 0 ? Math.floor(ing.gramos / pesoUnidad) : 0;
-        const unidades = Math.floor(teoricas * (1 - merma));
+        const teoricas = pesoUnidad > 0 ? Math.floor(ing.gramos / pesoUnidad + 1e-9) : 0;
+        const exactas = teoricas * (1 - merma);           // 2 panes con 2% de merma = 1,96
+        const unidades = Math.floor(exactas + 0.5);       // las que se muestran
+        // Misma fórmula que Receta.aplicar_calculos (models.py)
         const costoMP = ing.costo + top.costo;
         const cif = costoMP * cifPct / 100;
         const total = costoMP + cif;
-        const costoUnidad = unidades > 0 ? total / unidades : 0;
+        const costoUnidad = unidades > 0 ? total / exactas : 0;
         const precio = costoUnidad > 0 && margenPct < 100 ? costoUnidad / (1 - margenPct / 100) : 0;
 
         poner('peso-total', ing.gramos.toLocaleString('es-CO', { maximumFractionDigits: 1 }));

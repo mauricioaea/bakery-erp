@@ -4777,6 +4777,18 @@ def editar_materia_prima(id):
                 materia.costo_promedio = nuevo_costo_promedio
                 materia.fecha_ultima_actualizacion = datetime.now()
                 
+                # El costo y el precio teórico de las recetas siguen al nuevo costo.
+                # El precio real y el del Punto de Venta no cambian.
+                recetas_con_materia = Receta.query.filter(
+                    Receta.panaderia_id == panaderia_id,
+                    db.or_(
+                        Receta.ingredientes.any(RecetaIngrediente.materia_prima_id == id),
+                        Receta.toppings.any(db.and_(RecetaTopping.materia_prima_id == id, RecetaTopping.activo == True))
+                    )
+                ).all()
+                for receta in recetas_con_materia:
+                    receta.actualizar_costos()
+                
                 # REGISTRAR EN HISTORIAL
                 nueva_compra = HistorialCompra(
                     materia_prima_id=materia.id,
@@ -4789,6 +4801,8 @@ def editar_materia_prima(id):
                 db.session.add(nueva_compra)
                 
                 flash(f'✅ Se agregaron {nuevo_stock_gramos} {materia.unidad_medida} al stock. Nuevo costo promedio: ${nuevo_costo_promedio:.2f}/g', 'success')
+                if recetas_con_materia:
+                    flash(f'📊 Se actualizó el costo y el precio teórico de {len(recetas_con_materia)} receta(s). Los precios de venta no cambiaron.', 'info')
             
             # ACTUALIZAR DATOS BÁSICOS (solo los que NO se actualizaron arriba)
             materia.nombre = request.form['nombre']
@@ -5487,41 +5501,10 @@ def crear_receta():
                         db.session.add(nuevo_topping)
                         costo_total_materias_primas += costo_topping_total
 
-            # ✅ CALCULAR UNIDADES CON MERMA DE MANEJO (SOLO ESTA AFECTA EL COSTO)
-            # La pérdida por horneado NO afecta el número de unidades vendibles
-            # Solo la merma por manejo (pan que se cae, quema, rompe) reduce las unidades
-            
-            merma_manejo = nueva_receta.porcentaje_merma_manejo / 100
-            unidades_teoricas = int(peso_total_masa / nueva_receta.peso_unidad_gramos) if nueva_receta.peso_unidad_gramos > 0 else 0
-            unidades_obtenidas = int(unidades_teoricas * (1 - merma_manejo))
-            
-            # ✅ Peso horneado (SOLO INFORMATIVO - para etiquetas)
-            peso_horneado_unidad = nueva_receta.peso_unidad_gramos * (1 - (nueva_receta.porcentaje_perdida / 100))
-            
-            # ✅ Costos (NO se ajustan por horneado, solo por manejo)
-            cif_porcentaje = nueva_receta.porcentaje_cif / 100
-            costo_indirecto = costo_total_materias_primas * cif_porcentaje
-            costo_total_produccion = costo_total_materias_primas + costo_indirecto
-            
-            # ✅ Precio teórico con margen deseado del usuario
-            margen_objetivo = nueva_receta.margen_deseado / 100
-            costo_unitario = costo_total_produccion / unidades_obtenidas if unidades_obtenidas > 0 else 0
-            precio_venta_unitario = costo_unitario / (1 - margen_objetivo) if unidades_obtenidas > 0 and costo_unitario > 0 and margen_objetivo < 1 else 0
-            
-            margen_ganancia = precio_venta_unitario * margen_objetivo if unidades_obtenidas > 0 else 0
-            precio_por_gramo = precio_venta_unitario / nueva_receta.peso_unidad_gramos if nueva_receta.peso_unidad_gramos > 0 else 0
-            
-            # ✅ ACTUALIZAR RECETA CON TODOS LOS DATOS CALCULADOS
-            nueva_receta.peso_total_masa = peso_total_masa
-            nueva_receta.unidades_obtenidas = unidades_obtenidas
-            nueva_receta.peso_horneado_unidad = peso_horneado_unidad
-            nueva_receta.costo_materias_primas = costo_total_materias_primas
-            nueva_receta.costo_indirecto = costo_indirecto
-            nueva_receta.costo_total = costo_total_produccion
-            nueva_receta.margen_ganancia = margen_ganancia
-            nueva_receta.precio_venta_unitario = precio_venta_unitario
-            nueva_receta.precio_por_gramo = precio_por_gramo
-            nueva_receta.precio_venta = precio_venta_unitario * unidades_obtenidas
+            # Unidades, costos y precio teórico: fórmula única en models.py
+            nueva_receta.aplicar_calculos(peso_total_masa, costo_total_materias_primas)
+            precio_venta_unitario = nueva_receta.precio_venta_unitario
+            unidades_obtenidas = nueva_receta.unidades_obtenidas
             
             # ✅ NUEVO: CREAR PRODUCTO AUTOMÁTICAMENTE A PARTIR DE LA RECETA
             producto_automatico = Producto(
@@ -5709,42 +5692,8 @@ def editar_receta(id):
                         db.session.add(nuevo_topping)
                         costo_total_materias_primas += costo_topping_total
 
-            # ✅ CALCULAR UNIDADES CON MERMA DE MANEJO (SOLO ESTA AFECTA EL COSTO)
-            # La pérdida por horneado NO afecta el número de unidades vendibles
-            
-            merma_manejo = receta.porcentaje_merma_manejo / 100
-            unidades_teoricas = int(peso_total_masa / receta.peso_unidad_gramos) if receta.peso_unidad_gramos > 0 else 0
-            unidades_obtenidas = int(unidades_teoricas * (1 - merma_manejo))
-            
-            # ✅ Peso horneado (SOLO INFORMATIVO - para etiquetas)
-            peso_horneado_unidad = receta.peso_unidad_gramos * (1 - (receta.porcentaje_perdida / 100))
-            
-            # ✅ Costos (NO se ajustan por horneado, solo por manejo)
-            cif_porcentaje = receta.porcentaje_cif / 100
-            costo_indirecto = costo_total_materias_primas * cif_porcentaje
-            costo_total_produccion = costo_total_materias_primas + costo_indirecto
-            
-            # ✅ Precio teórico con margen deseado del usuario
-            margen_objetivo = receta.margen_deseado / 100
-            costo_unitario = costo_total_produccion / unidades_obtenidas if unidades_obtenidas > 0 else 0
-            
-            
-            precio_venta_unitario = costo_unitario / (1 - margen_objetivo) if unidades_obtenidas > 0 and costo_unitario > 0 and margen_objetivo < 1 else 0
-            
-            margen_ganancia = precio_venta_unitario * margen_objetivo if unidades_obtenidas > 0 else 0
-            precio_por_gramo = precio_venta_unitario / receta.peso_unidad_gramos if receta.peso_unidad_gramos > 0 else 0
-            
-            # ✅ ACTUALIZAR CAMPOS RECALCULADOS
-            receta.peso_total_masa = peso_total_masa
-            receta.unidades_obtenidas = unidades_obtenidas
-            receta.peso_horneado_unidad = peso_horneado_unidad
-            receta.costo_materias_primas = costo_total_materias_primas
-            receta.costo_indirecto = costo_indirecto
-            receta.costo_total = costo_total_produccion
-            receta.margen_ganancia = margen_ganancia
-            receta.precio_venta_unitario = precio_venta_unitario
-            receta.precio_por_gramo = precio_por_gramo
-            receta.precio_venta = precio_venta_unitario * unidades_obtenidas
+            # Unidades, costos y precio teórico: fórmula única en models.py
+            receta.aplicar_calculos(peso_total_masa, costo_total_materias_primas)
             
             db.session.commit()
             
@@ -13386,7 +13335,7 @@ def api_productos_vitrina():
             if p.receta_id:
                 receta = Receta.query.get(p.receta_id)
                 if receta and receta.unidades_obtenidas and receta.unidades_obtenidas > 0:
-                    costo_real = float(receta.costo_total or 0) / float(receta.unidades_obtenidas)
+                    costo_real = float(receta.costo_unitario)
 
             productos_list.append({
                 'id': p.id,
@@ -13481,7 +13430,7 @@ def registrar_baja():
             if producto.receta_id:
                 receta = Receta.query.get(producto.receta_id)
                 if receta and receta.unidades_obtenidas and receta.unidades_obtenidas > 0:
-                    costo_unitario = float(receta.costo_total or 0) / float(receta.unidades_obtenidas)
+                    costo_unitario = float(receta.costo_unitario)
 
             costo_total_item = costo_unitario * cantidad
 

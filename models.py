@@ -709,11 +709,75 @@ class Receta(db.Model):
         return self.precio_venta_real if self.precio_venta_real > 0 else self.precio_venta_unitario
     
     @property
+    def unidades_exactas(self):
+        """Unidades para vender del lote, con decimales: 2 panes con 2% de merma = 1,96.
+
+        Es el promedio a lo largo de muchos lotes y es entre lo que se reparte el costo.
+        """
+        if not self.peso_unidad_gramos or self.peso_unidad_gramos <= 0:
+            return 0
+        teoricas = math.floor((self.peso_total_masa or 0) / self.peso_unidad_gramos + 1e-9)
+        return teoricas * (1 - (self.porcentaje_merma_manejo or 0) / 100)
+
+    @property
     def costo_unitario(self):
-        """Costo por unidad producida"""
-        if self.unidades_obtenidas > 0:
-            return self.costo_total / self.unidades_obtenidas
-        return 0
+        """Costo por unidad para vender"""
+        if not self.unidades_obtenidas or self.unidades_obtenidas <= 0:
+            return 0
+        exactas = self.unidades_exactas
+        # Recetas antiguas pueden tener unidades que no salen de su fórmula: se respetan
+        # hasta que se recalculen
+        unidades = exactas if math.floor(exactas + 0.5) == self.unidades_obtenidas else self.unidades_obtenidas
+        return (self.costo_total or 0) / unidades
+
+    def aplicar_calculos(self, peso_total_masa, costo_materias_primas):
+        """Única fórmula de unidades, costos y precio teórico de la receta.
+
+        La usan crear, editar y la compra de materias primas. La misma cuenta en vivo
+        está en crear_receta.html (función calcular). Nunca toca el precio real.
+        """
+        self.peso_total_masa = peso_total_masa
+        self.costo_materias_primas = costo_materias_primas
+        self.costo_indirecto = costo_materias_primas * self.porcentaje_cif / 100
+        self.costo_total = self.costo_materias_primas + self.costo_indirecto
+
+        # La pérdida de horneado solo cambia el peso final; la merma de manejo reduce las unidades
+        self.peso_horneado_unidad = self.peso_unidad_gramos * (1 - self.porcentaje_perdida / 100)
+        self.unidades_obtenidas = math.floor(self.unidades_exactas + 0.5)
+
+        margen = self.margen_deseado / 100
+        self.precio_venta_unitario = self.costo_unitario / (1 - margen) if margen < 1 else 0
+        self.margen_ganancia = self.precio_venta_unitario * margen
+        self.precio_por_gramo = self.precio_venta_unitario / self.peso_unidad_gramos if self.peso_unidad_gramos > 0 else 0
+        self.precio_venta = self.precio_venta_unitario * self.unidades_obtenidas
+
+    def actualizar_costos(self):
+        """Recalcula la receta con el costo actual de sus materias primas.
+
+        Cambian el costo y el precio teórico; el precio real y el del Punto de Venta no.
+        """
+        for campo, defecto in (('porcentaje_perdida', 10.0), ('porcentaje_merma_manejo', 0.0),
+                               ('porcentaje_cif', 45.0), ('margen_deseado', 30.0)):
+            if getattr(self, campo) is None:
+                setattr(self, campo, defecto)
+
+        peso = costo = 0
+        for ingrediente in self.ingredientes:
+            ingrediente.costo_unitario = ingrediente.materia_prima.costo_promedio or 0
+            ingrediente.costo_ingrediente = ingrediente.cantidad_gramos * ingrediente.costo_unitario
+            ingrediente.costo_total = ingrediente.costo_ingrediente
+            peso += ingrediente.cantidad_gramos
+            costo += ingrediente.costo_ingrediente
+
+        teoricas = math.floor(peso / self.peso_unidad_gramos + 1e-9) if self.peso_unidad_gramos else 0
+        for topping in self.toppings:
+            if topping.activo and topping.materia_prima:
+                # cantidad_por_unidad son los gramos del lote completo
+                topping.costo_total = topping.cantidad_por_unidad * (topping.materia_prima.costo_promedio or 0)
+                topping.costo_unitario = topping.costo_total / teoricas if teoricas > 0 else 0
+                costo += topping.costo_total
+
+        self.aplicar_calculos(peso, costo)
 
     @property
     def utilidad_real_pesos(self):
@@ -764,10 +828,9 @@ class Receta(db.Model):
 
     @property
     def punto_equilibrio_unidades(self):
-        """Punto de equilibrio en unidades (cuántas vender para cubrir costos fijos)"""
-        if self.utilidad_real_pesos > 0:
-            # Considerando solo costos variables para el punto de equilibrio
-            return math.ceil(self.costo_total / self.utilidad_real_pesos)
+        """Cuántas unidades hay que vender para recuperar lo que costó el lote"""
+        if self.precio_venta_efectivo and self.precio_venta_efectivo > 0:
+            return math.ceil((self.costo_total or 0) / self.precio_venta_efectivo - 1e-9)
         return 0
 
     @property
