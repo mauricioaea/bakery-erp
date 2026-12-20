@@ -10981,7 +10981,7 @@ def nuevo_mantenimiento(activo_id):
             fecha_mantenimiento = datetime.strptime(request.form['fecha_mantenimiento'], '%Y-%m-%d').date()
             tipo = request.form['tipo']
             descripcion = request.form['descripcion']
-            costo = float(request.form.get('costo', 0))
+            costo = max(float(request.form.get('costo') or 0), 0)  # vacío = sin costo
             tecnico = request.form.get('tecnico', '')
             notas = request.form.get('notas', '')
             

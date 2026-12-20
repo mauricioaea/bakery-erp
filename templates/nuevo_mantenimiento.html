@@ -9,39 +9,35 @@
         box-sizing: border-box;
     }
     
-        body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }
-        .container { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-        h1 { margin-bottom: 10px; }
-        .form-group { margin-bottom: 20px; }
-        .form-group label { display: block; margin-bottom: 8px; font-weight: bold; }
-        .form-control { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 1em; }
-        .btn { padding: 12px 25px; border-radius: 25px; border: none; cursor: pointer; font-weight: bold; }
-        .btn-success { background: #28a745; color: white; }
-        .btn-secondary { background: #6c757d; color: white; }
-        .actions { display: flex; gap: 15px; margin-top: 20px; }
-        select.form-control { appearance: auto; }
-        @media (max-width: 768px) { .actions { flex-direction: column; } .actions .btn { width: 100%; text-align: center; } }
+        .wrapper-nuevo_mantenimiento { font-family: Arial, sans-serif; padding: 20px 0; }
+        .wrapper-nuevo_mantenimiento .container { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .wrapper-nuevo_mantenimiento h1 { margin-bottom: 10px; }
+        .wrapper-nuevo_mantenimiento .form-group { margin-bottom: 20px; }
+        .wrapper-nuevo_mantenimiento .form-group label { display: block; margin-bottom: 8px; font-weight: bold; }
+        .wrapper-nuevo_mantenimiento .form-control { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 1em; }
+        .wrapper-nuevo_mantenimiento .btn { padding: 12px 25px; border-radius: 25px; border: none; cursor: pointer; font-weight: bold; }
+        .wrapper-nuevo_mantenimiento .btn-success { background: #28a745; color: white; }
+        .wrapper-nuevo_mantenimiento .btn-secondary { background: #6c757d; color: white; }
+        .wrapper-nuevo_mantenimiento .actions { display: flex; gap: 15px; margin-top: 20px; }
+        .wrapper-nuevo_mantenimiento select.form-control { appearance: auto; }
+        .wrapper-nuevo_mantenimiento .form-group label.opcion { display: flex; align-items: center; gap: 10px; font-weight: normal; cursor: pointer; }
+        .wrapper-nuevo_mantenimiento .opcion input { width: 20px; height: 20px; flex-shrink: 0; }
 
         /* Ajustes para móvil */
     @media (max-width: 768px) {
-        .header {
-            padding: 15px !important;
-            flex-direction: column;
-            align-items: flex-start;
-        }
-        .header h1 {
+        .wrapper-nuevo_mantenimiento h1 {
             font-size: 1.3em !important;
             margin-bottom: 10px !important;
         }
-        .container {
+        .wrapper-nuevo_mantenimiento .container {
             padding: 15px !important;
         }
         /* Hacer que los botones del formulario ocupen todo el ancho */
-        .actions {
+        .wrapper-nuevo_mantenimiento .actions {
             flex-direction: column;
             gap: 10px;
         }
-        .actions .btn {
+        .wrapper-nuevo_mantenimiento .actions .btn {
             width: 100%;
             text-align: center;
         }
@@ -59,13 +55,13 @@
 
         <form method="POST">
             <div class="form-group">
-                <label>Fecha del mantenimiento *</label>
-                <input type="date" name="fecha_mantenimiento" class="form-control" value="{{ now.strftime('%Y-%m-%d') }}" required>
+                <label for="fecha_mantenimiento">Fecha del mantenimiento *</label>
+                <input type="date" id="fecha_mantenimiento" name="fecha_mantenimiento" class="form-control" value="{{ now.strftime('%Y-%m-%d') }}" required>
             </div>
 
             <div class="form-group">
-                <label>Tipo de mantenimiento *</label>
-                <select name="tipo" class="form-control" required>
+                <label for="tipo">Tipo de mantenimiento *</label>
+                <select id="tipo" name="tipo" class="form-control" required>
                     <option value="PREVENTIVO">🔧 Preventivo</option>
                     <option value="CORRECTIVO">⚡ Correctivo</option>
                     <option value="REPARACION">🛠️ Reparación</option>
@@ -73,27 +69,27 @@
             </div>
 
             <div class="form-group">
-                <label>Descripción *</label>
-                <textarea name="descripcion" class="form-control" rows="3" placeholder="Describe el mantenimiento realizado..." required></textarea>
+                <label for="descripcion">Descripción *</label>
+                <textarea id="descripcion" name="descripcion" class="form-control" rows="3" maxlength="500" placeholder="Describe el mantenimiento realizado..." required></textarea>
             </div>
 
             <div class="form-group">
-                <label>Costo</label>
-                <input type="number" step="0.01" name="costo" class="form-control" placeholder="0.00" value="0">
+                <label for="costo">Costo</label>
+                <input type="number" step="0.01" min="0" id="costo" name="costo" class="form-control" placeholder="0.00" value="0">
             </div>
 
             <div class="form-group">
-                <label>Técnico / Responsable</label>
-                <input type="text" name="tecnico" class="form-control" placeholder="Nombre del técnico">
+                <label for="tecnico">Técnico / Responsable</label>
+                <input type="text" id="tecnico" name="tecnico" class="form-control" maxlength="100" placeholder="Nombre del técnico">
             </div>
 
             <div class="form-group">
-                <label>Notas adicionales</label>
-                <textarea name="notas" class="form-control" rows="2" placeholder="Observaciones..."></textarea>
+                <label for="notas">Notas adicionales</label>
+                <textarea id="notas" name="notas" class="form-control" rows="2" maxlength="500" placeholder="Observaciones..."></textarea>
             </div>
 
             <div class="form-group">
-                <label>
+                <label class="opcion">
                     <input type="checkbox" name="cambiar_estado" value="1">
                     Cambiar estado del activo a "MANTENIMIENTO"
                 </label>
