@@ -65,11 +65,12 @@
             color: #666;
         }
         .wrapper-factura_electronica .qr-code { text-align: center; margin: 10px 0; }
-        .wrapper-factura_electronica .resolucion-dian {
-            font-size: 9px;
+        .wrapper-factura_electronica .aviso-dian {
+            border: 2px solid #000;
+            padding: 6px;
+            margin: 10px 0;
             text-align: center;
-            margin-top: 10px;
-            color: #444;
+            font-weight: bold;
         }
         .wrapper-factura_electronica .acciones {
             display: flex;
@@ -108,7 +109,11 @@
 </style>
 {% endblock %}
 
+{% macro dinero(valor) %}{{ config_moneda.simbolo }}{{ ("{:,.%df}" % config_moneda.decimales).format(valor) }}{% endmacro %}
+
 {% block content %}
+{# Solo es factura electrónica válida si la DIAN la aceptó y le asignó CUFE #}
+{% set validada = venta.cufe and venta.estado_dian == 'ACEPTADA' %}
 <div class="wrapper-factura_electronica">
     <div class="header">
         <div class="empresa">{{ config.nombre_empresa }}</div>
@@ -118,13 +123,19 @@
     </div>
     
     <div class="factura-info">
-        <strong>FACTURA ELECTRÓNICA DE VENTA</strong><br>
+        <strong>{{ 'FACTURA ELECTRÓNICA DE VENTA' if validada else 'COMPROBANTE DE VENTA' }}</strong><br>
         No. {{ venta.consecutivo_pos or venta.id }}<br>
         Fecha: {{ venta.fecha_hora.strftime('%Y-%m-%d %H:%M') }}<br>
-        {% if venta.cufe %}
-        CUFE: {{ venta.cufe[:20] }}...<br>
+        {% if validada %}
+        CUFE: {{ venta.cufe }}<br>
         {% endif %}
     </div>
+    {% if not validada %}
+    <div class="aviso-dian">
+        {% if venta.estado_dian == 'RECHAZADA' %}Rechazada por la DIAN.{% else %}Pendiente de envío a la DIAN.{% endif %}<br>
+        No válida como factura electrónica.
+    </div>
+    {% endif %}
     
     <div class="cliente-info">
         <h4>INFORMACIÓN DEL CLIENTE</h4>
@@ -166,7 +177,7 @@
                     {% endif %}
                 </td>
                 <td>{{ detalle.cantidad }}</td>
-                <td>${{ "{:,.0f}".format(detalle.precio_unitario * detalle.cantidad) }}</td>
+                <td>{{ dinero(detalle.precio_unitario * detalle.cantidad) }}</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -175,24 +186,23 @@
     <div class="totales">
         <div class="total-row">
             <span>Subtotal:</span>
-            <span>${{ "{:,.0f}".format(venta.total) }}</span>
+            <span>{{ dinero(venta.total) }}</span>
         </div>
         <div class="total-row">
             <span>IVA (0%):</span>
-            <span>$0</span>
+            <span>{{ dinero(0) }}</span>
         </div>
         <div class="total-row total-final">
             <span>TOTAL:</span>
-            <span>${{ "{:,.0f}".format(venta.total) }}</span>
+            <span>{{ dinero(venta.total) }}</span>
         </div>
     </div>
     
     <div class="metodo-pago">
-        <strong>Método de pago:</strong> {{ venta.metodo_pago|title }}<br>
-        <strong>Estado DIAN:</strong> {{ venta.estado_dian.replace('_', ' ')|title }}
+        <strong>Método de pago:</strong> {{ venta.metodo_pago|title }}
     </div>
     
-    {% if venta.qr_factura %}
+    {% if validada and venta.qr_factura %}
     <div class="qr-code">
         <!-- Espacio para QR de la factura -->
         <div style="border: 1px solid #ccc; padding: 5px; display: inline-block;">
@@ -201,20 +211,14 @@
     </div>
     {% endif %}
     
-    <div class="resolucion-dian">
-        Resolución DIAN: 18764002797412 del 2020-07-27<br>
-        Numeración: {{ venta.consecutivo_pos or venta.id }} al 999999<br>
-        Factura electrónica - Régimen Simplificado
-    </div>
-    
     <div class="legal">
-        {{ venta.texto_legal or "Este documento es una representación impresa de la factura electrónica" }}<br>
+        {% if validada %}Representación impresa de la factura electrónica<br>{% endif %}
         Fecha de impresión: {{ ahora.strftime('%Y-%m-%d %H:%M:%S') }}
     </div>
     
     <div class="no-print acciones">
         <button type="button" onclick="window.print()" class="btn btn-primary">🖨️ Imprimir</button>
-        <a href="{{ url_for('exportar_xml_venta', venta_id=venta.id) }}" class="btn btn-success">📄 Descargar XML</a>
+        <a href="{{ url_for('exportar_xml_venta', venta_id=venta.id) }}" class="btn btn-success">📄 {{ 'Descargar XML' if validada else 'XML (borrador)' }}</a>
         <button type="button" onclick="cerrarFactura()" class="btn btn-secondary">❌ Cerrar</button>
     </div>
 </div>

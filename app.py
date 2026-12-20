@@ -1377,6 +1377,7 @@ from models import calcular_tendencia_ventas, analizar_productos_periodo
 from models import calcular_proyeccion_ventas, generar_alertas_inteligentes
 from models import LogSistema, RegistroFinanciero
 from models import obtener_productos_sin_ventas_recientes, ActivoFijo, HistorialMantenimiento, CATEGORIAS_ACTIVOS, VIDA_UTIL_SUGERIDA
+from facturacion import facturacion_electronica_disponible
 from facturacion.generador_xml import generar_xml_ubl_21
 
 
@@ -2698,6 +2699,13 @@ def obtener_consecutivo_pos():
         return 1  # Fallback seguro
 
 
+def tipo_facturacion_vigente(config):
+    """'ELECTRONICA' solo si la panadería la eligió y el sistema ya puede enviar a la DIAN"""
+    if config.tipo_facturacion == 'ELECTRONICA' and facturacion_electronica_disponible():
+        return 'ELECTRONICA'
+    return 'POS'
+
+
 def obtener_configuracion_sistema():
     """
     Obtiene la configuración del sistema para la panadería actual.
@@ -2909,9 +2917,9 @@ def api_consecutivo_pos_estado():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@app.route('/api/consecutivo-pos/reiniciar', methods=['GET', 'POST'])
+@app.route('/api/consecutivo-pos/reiniciar', methods=['POST'])
 @login_required
-@modulo_requerido('configuracion')
+@solo_super_admin
 @tenant_required
 def api_consecutivo_pos_reiniciar():
     """⚠️ SOLO PARA PRUEBAS: Reinicia el consecutivo POS a 0"""
@@ -3092,14 +3100,14 @@ def registrar_venta():
                     'error': 'Para factura electrónica se requiere seleccionar un cliente'
                 })
             
-            if config.tipo_facturacion != 'ELECTRONICA':
+            if tipo_facturacion_vigente(config) != 'ELECTRONICA':
                 return jsonify({
                     'success': False,
                     'error': 'El sistema no está configurado para facturación electrónica'
                 })
         
         # 🆕 DETERMINAR TIPO DE DOCUMENTO FINAL
-        if tipo_documento_solicitado == 'ELECTRONICA' and config.tipo_facturacion == 'ELECTRONICA':
+        if tipo_documento_solicitado == 'ELECTRONICA' and tipo_facturacion_vigente(config) == 'ELECTRONICA':
             tipo_documento = 'ELECTRONICA'
             consecutivo_pos = None
             texto_legal = "Factura electrónica de venta - Régimen simplificado"
@@ -3643,7 +3651,7 @@ def obtener_configuracion_sistema_api():
         config = obtener_configuracion_sistema()
         
         return jsonify({
-            'tipo_facturacion': config.tipo_facturacion,
+            'tipo_facturacion': tipo_facturacion_vigente(config),
             'nombre_empresa': config.nombre_empresa,
             'nit_empresa': config.nit_empresa
         })
@@ -3741,6 +3749,9 @@ def configuracion_facturacion():
         try:
             # Actualizar configuración
             config.tipo_facturacion = request.form.get('tipo_facturacion', 'POS')
+            if config.tipo_facturacion != 'POS' and not facturacion_electronica_disponible():
+                config.tipo_facturacion = 'POS'
+                flash('La factura electrónica estará disponible próximamente. Se mantiene el recibo POS.', 'info')
             config.nombre_empresa = request.form.get('nombre_empresa', '')
             config.nit_empresa = request.form.get('nit_empresa', '')
             config.direccion_empresa = request.form.get('direccion_empresa', '')
@@ -3769,7 +3780,8 @@ def configuracion_facturacion():
         except Exception as e:
             flash(f'❌ Error actualizando configuración: {str(e)}', 'error')
     
-    return render_template('configuracion_facturacion.html', config=config)
+    return render_template('configuracion_facturacion.html', config=config,
+                           electronica_disponible=facturacion_electronica_disponible())
 
 @app.route('/api/exportar-xml/<int:venta_id>')
 @login_required
@@ -3874,6 +3886,7 @@ def imprimir_factura_electronica(venta_id):
             venta=venta,
             detalles=detalles,
             config=config,
+            config_moneda=obtener_configuracion_moneda(),
             ahora=datetime.now()
         )
         
@@ -3907,6 +3920,10 @@ def recibo_pos(venta_id):
             return redirect(url_for('punto_venta'))
         
         logger.info(f"✅ [RECIBO] Venta encontrada - Total: ${venta.total}")
+        
+        # Las facturas electrónicas no tienen consecutivo POS: usan su propio documento
+        if venta.tipo_documento == 'ELECTRONICA':
+            return redirect(url_for('imprimir_factura_electronica', venta_id=venta.id))
         
         # ✅ OBTENER DETALLES DE LA VENTA
         detalles = DetalleVenta.query.filter_by(venta_id=venta_id).all()
@@ -6813,6 +6830,7 @@ def imprimir_factura(factura_id):
                                 venta=venta,
                                 detalles=detalles,
                                 config=config,
+                                config_moneda=obtener_configuracion_moneda(),
                                 ahora=datetime.now())
         else:
             
