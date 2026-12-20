@@ -191,7 +191,8 @@
         .wrapper-crear_receta .resumen-toppings { background: #f0e6f6; border-left-color: #9b59b6; }
         .wrapper-crear_receta .aviso-unidades { color: #b45309; font-weight: bold; margin-top: 6px; }
         .wrapper-crear_receta .precio-real { margin: 20px 0 0; }
-        .wrapper-crear_receta .recomendacion { font-weight: bold; }
+        .wrapper-crear_receta .recomendacion { font-weight: bold; margin-top: 6px; }
+        .wrapper-crear_receta .nota-meta { font-size: 13px; font-weight: bold; color: #333; }
         .wrapper-crear_receta .precio-pos { font-size: 14px; color: #333; }
         .wrapper-crear_receta .acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; }
         .wrapper-crear_receta .acciones .btn { margin-right: 0; padding: 12px 25px; font-size: 16px; }
@@ -334,6 +335,7 @@
                     <span>30% (recomendado)</span>
                     <span>50% (alto)</span>
                 </div>
+                <small class="nota-meta">🎯 Es tu meta. Subirla no cambia lo que cobras ni lo que ganas hoy: solo el precio teórico.</small>
                 <small>
                     💰 <strong>¿Qué es el margen deseado?</strong> Es el porcentaje de ganancia que quieres obtener sobre el precio de venta.
                     <br>📌 <strong>Importante:</strong> El precio teórico se calcula con este margen. 
@@ -421,6 +423,7 @@
                     <div id="diferencia-precio"></div>
                     <div id="ganancia-real"></div>
                     <div id="recomendacion-precio" class="recomendacion"></div>
+                    <div id="consejo-precio"></div>
                 </div>
             </div>
 
@@ -479,7 +482,17 @@
         return { costo, gramos, cantidad };
     }
 
+    // Los toppings son opcionales: una fila vacía no impide guardar; a medio llenar, sí avisa
+    function revisarToppings() {
+        [...$('toppings-container').children].forEach(fila => {
+            const select = fila.querySelector('select'), gramos = fila.querySelector('input');
+            gramos.required = select.value !== '';
+            select.required = gramos.value !== '';
+        });
+    }
+
     function calcular() {
+        revisarToppings();
         const ing = sumar('ingredientes');
         const top = sumar('toppings');
         const pesoUnidad = numero('peso_unidad_gramos', 0);
@@ -520,15 +533,26 @@
 
         const dif = real - sugerido;
         const pct = v => v.toLocaleString('es-CO', { maximumFractionDigits: 1 });
-        let texto = '✅ Precio adecuado', color = '#1e7e34';
-        if (real < costo) { texto = '🔴 Vendes por debajo del costo: pierdes dinero'; color = '#c82333'; }
-        else if (dif < -sugerido * 0.1) { texto = '🔴 Precio muy bajo'; color = '#c82333'; }
-        else if (dif < 0) { texto = '🟠 Precio un poco bajo'; color = '#b45309'; }
-        else if (dif > sugerido * 0.2) { texto = '🟡 Precio alto'; color = '#856404'; }
+        const margen = numero('margen_deseado', 30);
+        const alcanzable = Math.floor((real - costo) / real * 100);
+        let texto, color, consejo;
+        // Mismos estados que Receta.meta_utilidad (models.py), usados en el detalle de la receta
+        if (real < costo) {
+            texto = '🔴 PIERDES DINERO EN CADA UNIDAD'; color = '#c82333';
+            consejo = `Cuesta ${pesos(costo)} y la vendes a ${pesos(real)}.`;
+        } else if (real < sugerido - 0.5) {
+            texto = '🟠 GANAS, PERO MENOS DE LO QUE DESEAS'; color = '#b45309';
+            consejo = `Tu meta es ${pesos(sugerido * margen / 100)} (${pct(margen)}%). Para lograrla puedes vender a ${pesos(sugerido)} o bajar el costo por unidad de ${pesos(costo)} a ${pesos(real * (1 - margen / 100))}.`
+                + (alcanzable >= 1 ? ` Con este precio, la utilidad deseada que puedes alcanzar es ${alcanzable}%.` : '');
+        } else {
+            texto = '✅ LOGRAS LA UTILIDAD QUE DESEAS'; color = '#1e7e34';
+            consejo = dif > sugerido * 0.2 ? 'Tu precio está bastante por encima del teórico: compáralo con el de la competencia.' : '';
+        }
 
         poner('diferencia-precio', `Diferencia: ${pesos(dif)} (${pct(dif / sugerido * 100)}%)`);
         poner('ganancia-real', `Utilidad real por unidad: ${pesos(real - costo)} (${pct((real - costo) / real * 100)}%)`);
         poner('recomendacion-precio', texto);
+        poner('consejo-precio', consejo);
         $('recomendacion-precio').style.color = color;
     }
 

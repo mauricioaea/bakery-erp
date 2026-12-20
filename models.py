@@ -730,6 +730,34 @@ class Receta(db.Model):
         return 0
 
     @property
+    def meta_utilidad(self):
+        """Compara lo que se gana de verdad con la utilidad deseada (margen_deseado).
+
+        estado: 'sin_datos', 'perdida', 'bajo_meta' o 'cumple'.
+        La misma comparación en vivo está en crear_receta.html (función comparar).
+        """
+        precio, costo, teorico = self.precio_venta_efectivo or 0, self.costo_unitario, self.precio_venta_unitario or 0
+        margen = self.margen_deseado if self.margen_deseado is not None else 30.0
+
+        if precio <= 0 or costo <= 0:
+            estado = 'sin_datos'
+        elif precio < costo:
+            estado = 'perdida'
+        elif precio < teorico - 0.5:  # medio peso de tolerancia por redondeo
+            estado = 'bajo_meta'
+        else:
+            estado = 'cumple'
+
+        return {
+            'estado': estado,
+            'margen': margen,
+            'utilidad_deseada': teorico * margen / 100,
+            'falta_precio': teorico - precio,
+            'costo_maximo': precio * (1 - margen / 100),
+            'margen_alcanzable': math.floor((precio - costo) / precio * 100) if precio > costo else 0,
+        }
+
+    @property
     def margen_contribucion(self):
         """Margen de contribución por unidad (igual a utilidad en pesos)"""
         return self.utilidad_real_pesos

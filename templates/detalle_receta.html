@@ -307,6 +307,8 @@
         background: #fef2f2;
         border-left: 4px solid #dc3545;
     }
+    .wrapper-detalle_receta .recomendacion-box p { margin: 6px 0 0; }
+    .wrapper-detalle_receta .recomendacion-box ul { margin: 4px 0 0; padding-left: 20px; }
 
     /* Comparación */
     .wrapper-detalle_receta .comparacion-card {
@@ -633,36 +635,29 @@
                 </div>
 
                 <!-- Recomendación -->
-                <div class="recomendacion-box 
-                    {% if receta.rentabilidad_categoria in ['Alta', 'Media'] %}success
-                    {% elif receta.rentabilidad_categoria == 'Baja' %}warning
-                    {% else %}danger{% endif %}">
-                    <strong>
-                        {% if receta.rentabilidad_categoria == 'Alta' %}
-                        ✅ EXCELENTE RENTABILIDAD
-                        {% elif receta.rentabilidad_categoria == 'Media' %}
-                        ✅ RENTABILIDAD ACEPTABLE
-                        {% elif receta.rentabilidad_categoria == 'Baja' %}
-                        ⚠️ RENTABILIDAD BAJA
-                        {% elif receta.rentabilidad_categoria == 'Mínima' %}
-                        ⚠️ RENTABILIDAD MÍNIMA
-                        {% else %}
-                        ❌ PÉRDIDA
-                        {% endif %}
-                    </strong>
-                    <span style="margin-left: 12px; font-weight: 400;">
-                        {% if receta.rentabilidad_categoria == 'Alta' %}
-                        Este producto tiene una excelente rentabilidad. Considera aumentar la producción.
-                        {% elif receta.rentabilidad_categoria == 'Media' %}
-                        Rentabilidad aceptable. Mantén este producto en tu portafolio.
-                        {% elif receta.rentabilidad_categoria == 'Baja' %}
-                        Rentabilidad baja. Considera revisar costos o ajustar precio.
-                        {% elif receta.rentabilidad_categoria == 'Mínima' %}
-                        Rentabilidad mínima. Revisa costos o precios.
-                        {% else %}
-                        Estás perdiendo dinero con este producto. Revisa urgentemente.
-                        {% endif %}
-                    </span>
+                {% set meta = receta.meta_utilidad %}
+                <div class="recomendacion-box {{ {'cumple': 'success', 'bajo_meta': 'warning', 'sin_datos': 'warning'}.get(meta.estado, 'danger') }}">
+                    {% if meta.estado == 'perdida' %}
+                    <strong>🔴 PIERDES DINERO EN CADA UNIDAD</strong>
+                    <p>Cuesta {{ receta.costo_unitario|currency }} y se vende a {{ receta.precio_venta_efectivo|currency }}: pierdes {{ (receta.costo_unitario - receta.precio_venta_efectivo)|currency }} por unidad.
+                    Para lograr tu meta del {{ meta.margen|round(1) }}% tendrías que vender a {{ receta.precio_venta_unitario|currency }}.</p>
+                    {% elif meta.estado == 'bajo_meta' %}
+                    <strong>🟠 GANAS, PERO MENOS DE LO QUE DESEAS</strong>
+                    <p>Ganas {{ receta.utilidad_real_pesos|currency }} por unidad ({{ receta.utilidad_real_porcentaje|round(1) }}%) y tu meta es {{ meta.utilidad_deseada|currency }} ({{ meta.margen|round(1) }}%). Para lograrla puedes:</p>
+                    <ul>
+                        <li>vender a {{ receta.precio_venta_unitario|currency }} (subir {{ meta.falta_precio|currency }}), o</li>
+                        <li>bajar el costo por unidad de {{ receta.costo_unitario|currency }} a {{ meta.costo_maximo|currency }}.</li>
+                    </ul>
+                    {% if meta.margen_alcanzable >= 1 %}
+                    <p>Si {{ receta.precio_venta_efectivo|currency }} es el precio que te conviene por la competencia, la utilidad deseada que puedes alcanzar es {{ meta.margen_alcanzable }}%.</p>
+                    {% endif %}
+                    {% elif meta.estado == 'cumple' %}
+                    <strong>✅ LOGRAS LA UTILIDAD QUE DESEAS</strong>
+                    <p>Ganas {{ receta.utilidad_real_pesos|currency }} por unidad ({{ receta.utilidad_real_porcentaje|round(1) }}%) y tu meta es {{ meta.margen|round(1) }}%.</p>
+                    {% else %}
+                    <strong>⚠️ FALTAN DATOS</strong>
+                    <p>Revisa el costo de los ingredientes y el peso por unidad para calcular la utilidad.</p>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -671,12 +666,12 @@
         <div class="comparacion-card">
             <h5>📊 Comparación: Precio Real vs Teórico</h5>
             <div class="comparacion-grid">
-                <div class="comparacion-item real {% if receta.precio_venta_real >= receta.precio_venta_unitario %}real{% else %}warning{% endif %}">
+                <div class="comparacion-item real {% if meta.estado == 'cumple' %}real{% else %}warning{% endif %}">
                     <div class="label">💰 Precio Real</div>
-                    <div class="value">{{ receta.precio_venta_real|currency }}</div>
-                    <div class="status {% if receta.precio_venta_real >= receta.precio_venta_unitario %}bueno{% else %}malo{% endif %}">
-                        {% if receta.precio_venta_real >= receta.precio_venta_unitario %}
-                        ✅ Por encima del precio teórico
+                    <div class="value">{{ receta.precio_venta_efectivo|currency }}</div>
+                    <div class="status {% if meta.estado == 'cumple' %}bueno{% else %}malo{% endif %}">
+                        {% if meta.estado == 'cumple' %}
+                        ✅ Alcanza o supera el precio teórico
                         {% else %}
                         ⚠️ Por debajo del precio teórico
                         {% endif %}
@@ -718,10 +713,10 @@
                         </tbody>
                         <tfoot>
                             <tr>
-                                <td><strong>TOTAL</strong></td>
+                                <td><strong>TOTAL INGREDIENTES</strong></td>
                                 <td class="text-center"><strong>100%</strong></td>
                                 <td class="text-end"><strong>{{ receta.peso_total_masa|round(1) }}g</strong></td>
-                                <td class="text-end"><strong>{{ receta.costo_materias_primas|currency }}</strong></td>
+                                <td class="text-end"><strong>{{ receta.ingredientes|sum(attribute='costo_ingrediente')|currency }}</strong></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -777,6 +772,10 @@
                                 <td class="text-end"><strong>
                                     {{ toppings_activos|sum(attribute='costo_total')|currency }}
                                 </strong></td>
+                            </tr>
+                            <tr>
+                                <td colspan="3"><strong>{{ _('INGREDIENTES + TOPPINGS') }}</strong></td>
+                                <td class="text-end"><strong>{{ receta.costo_materias_primas|currency }}</strong></td>
                             </tr>
                         </tfoot>
                     </table>
