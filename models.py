@@ -1296,41 +1296,34 @@ class OrdenProduccion(db.Model):
         """Devuelve el producto asociado a esta receta"""
         return self.receta.producto if self.receta else None
     
-    # ✅ MANTENER SOLO UNA DEFINICIÓN de este método
-    def calcular_ingredientes_necesarios(self):
-        """Calcula los ingredientes necesarios para esta orden"""
-        if not self.receta:
-            return {}
-        
-        ingredientes = {}
-        for ingrediente in self.receta.ingredientes:
-            if self.receta.unidades_obtenidas and self.receta.unidades_obtenidas > 0:
-                cantidad_necesaria = (ingrediente.cantidad_gramos / self.receta.unidades_obtenidas) * self.cantidad_producir
-            else:
-                cantidad_necesaria = 0
-                
-            ingredientes[ingrediente.materia_prima.nombre] = {
-                'cantidad': cantidad_necesaria,
-                'unidad': ingrediente.materia_prima.unidad_medida,
-                'materia_prima_id': ingrediente.materia_prima_id
-            }
-        return ingredientes
-    
+    def calcular_consumos(self):
+        """Materias primas que consume la orden: ingredientes y toppings activos (puede no haber).
+
+        Las recetas, el stock y los costos se manejan en gramos, sin importar la
+        unidad de medida de la materia prima.
+        """
+        if not self.receta or not self.receta.unidades_obtenidas or self.receta.unidades_obtenidas <= 0:
+            return []
+
+        factor = self.cantidad_producir / self.receta.unidades_obtenidas
+        consumos = [(i.materia_prima, i.cantidad_gramos * factor) for i in self.receta.ingredientes]
+        consumos += [(t.materia_prima, t.cantidad_por_unidad * factor) for t in self.receta.toppings if t.activo]
+        return [(materia, gramos) for materia, gramos in consumos if materia]
+
     def verificar_ingredientes_disponibles(self):
-        """Verifica si hay suficientes materias primas para esta orden"""
-        ingredientes = self.calcular_ingredientes_necesarios()
-        faltantes = []
-        
-        for nombre, datos in ingredientes.items():
-            materia_prima = MateriaPrima.query.get(datos['materia_prima_id'])
-            if materia_prima and materia_prima.stock_actual < datos['cantidad']:
-                faltantes.append({
-                    'nombre': nombre,
-                    'necesario': datos['cantidad'],
-                    'disponible': materia_prima.stock_actual,
-                    'unidad': datos['unidad']
-                })
-        
+        """Verifica si alcanzan las materias primas (ingredientes + toppings) para esta orden"""
+        necesarios = {}
+        for materia, gramos in self.calcular_consumos():
+            # Se suma por materia prima: puede repetirse, o ser ingrediente y topping a la vez
+            necesarios[materia] = necesarios.get(materia, 0) + gramos
+
+        faltantes = [{
+            'nombre': materia.nombre,
+            'necesario': round(gramos, 2),
+            'disponible': round(materia.stock_actual or 0, 2),
+            'unidad': 'g'
+        } for materia, gramos in necesarios.items() if (materia.stock_actual or 0) < gramos - 0.001]
+
         return len(faltantes) == 0, faltantes
     
     def iniciar_produccion(self):
@@ -1396,44 +1389,17 @@ class OrdenProduccion(db.Model):
 
     def _descontar_ingredientes(self):
         """Descuenta las materias primas utilizadas en la producción (ingredientes base + toppings)"""
-        ingredientes = self.calcular_ingredientes_necesarios()
-        
-        # 1. Descontar ingredientes base
-        for nombre, datos in ingredientes.items():
-            materia_prima = MateriaPrima.query.get(datos['materia_prima_id'])
-            if materia_prima:
-                materia_prima.stock_actual -= datos['cantidad']
-                
-                # ✅ Registrar en historial de inventario
-                movimiento = HistorialInventario(
-                    materia_prima_id=materia_prima.id,
-                    orden_produccion_id=self.id,
-                    cantidad_utilizada=datos['cantidad'],
-                    tipo_movimiento='produccion',
-                    panaderia_id=self.panaderia_id
-                )
-                db.session.add(movimiento)
-        
-        # 2. Descontar toppings
-        if self.receta:
-            factor_escala = (self.cantidad_producir / self.receta.unidades_obtenidas) if self.receta.unidades_obtenidas > 0 else 0
+        for materia, gramos in self.calcular_consumos():
+            materia.stock_actual = (materia.stock_actual or 0) - gramos
             
-            for topping in self.receta.toppings:
-                if topping.activo and topping.materia_prima_id:
-                    materia_prima_topping = MateriaPrima.query.get(topping.materia_prima_id)
-                    if materia_prima_topping:
-                        cantidad_necesaria_topping = topping.cantidad_por_unidad * factor_escala
-                        materia_prima_topping.stock_actual -= cantidad_necesaria_topping
-                        
-                        # ✅ Registrar en historial de inventario
-                        movimiento_topping = HistorialInventario(
-                            materia_prima_id=materia_prima_topping.id,
-                            orden_produccion_id=self.id,
-                            cantidad_utilizada=cantidad_necesaria_topping,
-                            tipo_movimiento='produccion',
-                            panaderia_id=self.panaderia_id
-                        )
-                        db.session.add(movimiento_topping)
+            # ✅ Registrar en historial de inventario
+            db.session.add(HistorialInventario(
+                materia_prima_id=materia.id,
+                orden_produccion_id=self.id,
+                cantidad_utilizada=gramos,
+                tipo_movimiento='produccion',
+                panaderia_id=self.panaderia_id
+            ))
 
     # ✅ MANTENER ESTE MÉTODO COMO RESPALDO
     def _crear_producto_desde_receta(self):

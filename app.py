@@ -5096,11 +5096,24 @@ def calcular_ingredientes(id):
     cantidad = request.args.get('cantidad', receta.unidades_obtenidas, type=int)
     
     ingredientes_calculados = []
+    factor_escala = cantidad / receta.unidades_obtenidas if receta.unidades_obtenidas > 0 else 0
+    toppings_activos = [t for t in receta.toppings if t.activo and t.materia_prima]
+    
+    # Total por materia prima (puede repetirse, o ser ingrediente y topping a la vez).
+    # El stock siempre está en gramos, sin importar la unidad de medida.
+    necesarios = {}
+    for ingrediente in receta.ingredientes:
+        necesarios[ingrediente.materia_prima_id] = necesarios.get(ingrediente.materia_prima_id, 0) + ingrediente.cantidad_gramos * factor_escala
+    for topping in toppings_activos:
+        necesarios[topping.materia_prima_id] = necesarios.get(topping.materia_prima_id, 0) + topping.cantidad_por_unidad * factor_escala
+    
+    def alcanza(materia_prima):
+        return (materia_prima.stock_actual or 0) >= necesarios[materia_prima.id] - 0.001
     
     # 1. Ingredientes base
     for ingrediente in receta.ingredientes:
-        cantidad_necesaria = (ingrediente.cantidad_gramos / receta.unidades_obtenidas) * cantidad if receta.unidades_obtenidas > 0 else 0
-        suficiente = ingrediente.materia_prima.stock_actual >= cantidad_necesaria
+        cantidad_necesaria = ingrediente.cantidad_gramos * factor_escala
+        suficiente = alcanza(ingrediente.materia_prima)
         
         ingredientes_calculados.append({
             'id': ingrediente.id,
@@ -5115,38 +5128,17 @@ def calcular_ingredientes(id):
     
     # 2. Toppings (gramos por lote × factor de escala)
     if receta.unidades_obtenidas > 0:
-        factor_escala = cantidad / receta.unidades_obtenidas
-        for topping in receta.toppings:
-            if topping.activo and topping.materia_prima_id and topping.materia_prima:
-                cantidad_necesaria_topping = topping.cantidad_por_unidad * factor_escala
-                
-                # ✅ Los toppings SIEMPRE se manejan en gramos.
-                # Convertir el stock disponible a gramos si la MP está en otra unidad.
-                mp_topping = topping.materia_prima
-                factor_conversion = 1
-                if mp_topping.unidad_medida == 'kg':
-                    factor_conversion = 1000
-                elif mp_topping.unidad_medida == 'lb':
-                    factor_conversion = 453.592
-                elif mp_topping.unidad_medida == 'unidad':
-                    # Si la MP está en "unidad" pero es un topping, asumimos que el costo_promedio
-                    # ya está expresado por gramo (ej. Bocadillo: $7/g).
-                    # El stock también está en gramos (ej. 1750g).
-                    factor_conversion = 1
-                
-                stock_en_gramos = mp_topping.stock_actual * factor_conversion
-                suficiente = stock_en_gramos >= cantidad_necesaria_topping
-                
-                ingredientes_calculados.append({
-                    'id': f'topping_{topping.id}',
-                    'nombre': mp_topping.nombre,
-                    'cantidad_original': topping.cantidad_por_unidad,
-                    'cantidad_calculada': round(cantidad_necesaria_topping, 2),
-                    'unidad': 'g',  # ✅ SIEMPRE gramos para toppings
-                    'stock_disponible': round(stock_en_gramos, 2),
-                    'suficiente': suficiente,
-                    'tipo': 'topping'
-                })
+        for topping in toppings_activos:
+            ingredientes_calculados.append({
+                'id': f'topping_{topping.id}',
+                'nombre': topping.materia_prima.nombre,
+                'cantidad_original': topping.cantidad_por_unidad,
+                'cantidad_calculada': round(topping.cantidad_por_unidad * factor_escala, 2),
+                'unidad': 'g',  # ✅ SIEMPRE gramos para toppings
+                'stock_disponible': round(topping.materia_prima.stock_actual or 0, 2),
+                'suficiente': alcanza(topping.materia_prima),
+                'tipo': 'topping'
+            })
     
     return jsonify(ingredientes_calculados)
 
