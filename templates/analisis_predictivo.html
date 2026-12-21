@@ -98,28 +98,28 @@
 </style>
 {% endblock %}
 
-{% macro quedan(n) %}{% if n <= 0 %}{{ _('Agotado') }}{% elif n == 1 %}{{ _('Queda 1') }}{% else %}{{ _('Quedan %(n)s', n=n) }}{% endif %}{% endmacro %}
+{% macro quedan(p) %}{% if p.stock <= 0 and p.porciones %}{{ _('Quedan %(n)s porciones', n=p.porciones) }}{% else %}{% if p.stock <= 0 %}{{ _('Agotado') }}{% elif p.stock == 1 %}{{ _('Queda 1') }}{% else %}{{ _('Quedan %(n)s', n=p.stock) }}{% endif %}{% if p.porciones %} {{ _('y %(n)s porciones', n=p.porciones) }}{% endif %}{% endif %}{% endmacro %}
 
 {% macro ritmo(p) %}{% if p.por_dia >= 2 %}{{ _('se venden cerca de %(n)s al día', n=p.por_dia) }}{% elif p.por_semana > 1 %}{{ _('se venden cerca de %(n)s por semana', n=p.por_semana) }}{% elif p.por_semana == 1 %}{{ _('se vende más o menos 1 por semana') }}{% else %}{{ _('casi no se vende') }}{% endif %}{% endmacro %}
 
-{% macro alcanza(p) %}{% if p.stock <= 0 %}{% elif p.dias_stock < 1 %}{{ _('No alcanza para hoy') }}.{% elif p.dias_stock < 2 %}{{ _('Alcanza para 1 día') }}.{% elif p.dias_stock < 14 %}{{ _('Alcanza para %(n)s días', n=p.dias_stock|int) }}.{% else %}{{ _('Alcanza para unas %(n)s semanas', n=(p.dias_stock / 7)|int) }}.{% endif %}{% endmacro %}
+{% macro alcanza(p) %}{% if p.stock <= 0 and not p.porciones %}{% elif p.dias_stock < 1 %}{{ _('No alcanza para hoy') }}.{% elif p.dias_stock < 2 %}{{ _('Alcanza para 1 día') }}.{% elif p.dias_stock < 14 %}{{ _('Alcanza para %(n)s días', n=p.dias_stock|int) }}.{% else %}{{ _('Alcanza para unas %(n)s semanas', n=(p.dias_stock / 7)|int) }}.{% endif %}{% endmacro %}
 
 {# Un renglón por producto: nombre y una frase que explica por qué está en el grupo #}
 {% macro renglon(p, tipo) %}
                         <div class="producto">
                             <strong>{{ p.nombre }}</strong><br>
                             {% if tipo == 'producir' %}
-                                {{ quedan(p.stock) }}; {{ ritmo(p) }}. {{ alcanza(p) }}
+                                {{ quedan(p) }}; {{ ritmo(p) }}. {{ alcanza(p) }}
                                 {% if p.faltan > 0 %}<strong>{{ _('Para cubrir 7 días: produce %(n)s.', n=p.faltan) }}</strong>{% endif %}
                             {% elif tipo == 'no_producir' %}
-                                {{ quedan(p.stock) }}; {{ ritmo(p) }}.
+                                {{ quedan(p) }}; {{ ritmo(p) }}.
                             {% elif tipo == 'bien' %}
-                                {{ quedan(p.stock) }}; {{ ritmo(p) }}. {{ alcanza(p) }}
+                                {{ quedan(p) }}; {{ ritmo(p) }}. {{ alcanza(p) }}
                             {% elif tipo == 'sin_ventas' %}
-                                {{ quedan(p.stock) }}.
+                                {{ quedan(p) }}.
                                 {% if p.ultima_venta %}{{ _('Última venta: %(f)s.', f=p.ultima_venta.strftime('%d/%m/%Y')) }}{% else %}{{ _('Nunca se ha vendido.') }}{% endif %}
                             {% else %}
-                                {{ quedan(p.stock) }}. {{ _('Tu mínimo es %(n)s.', n=p.stock_minimo) }}
+                                {{ quedan(p) }}. {{ _('Tu mínimo es %(n)s.', n=p.stock_minimo) }}
                                 {% if not p.externo %}<span class="text-muted">{{ _('No tiene receta activa.') }}</span>{% endif %}
                             {% endif %}
                         </div>

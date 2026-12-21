@@ -425,12 +425,17 @@ function configurarBusquedaTiempoReal() {
     });
 }
 
+// "Porción" y "porcion" se buscan igual
+function sinTildes(texto) {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 function filtrarProductos() {
-    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const searchTerm = sinTildes(document.getElementById('searchInput').value.trim());
     const categoriaSeleccionada = document.getElementById('categoriaFilter').value;
     
     productosFiltrados = todosProductos.filter(producto => {
-        const coincideNombre = producto.nombre.toLowerCase().includes(searchTerm);
+        const coincideNombre = sinTildes(producto.nombre).includes(searchTerm);
         const coincideCategoria = !categoriaSeleccionada || producto.categoria === categoriaSeleccionada;
         return coincideNombre && coincideCategoria;
     });

@@ -545,6 +545,55 @@ class Producto(db.Model):
             ))
         return porcion
 
+    @property
+    def ultimo_corte(self):
+        """El último corte de esta torta, solo si se puede deshacer; si no, None.
+
+        Se puede mientras todas sus porciones sigan en el stock y no se haya deshecho ya.
+        """
+        if not self.porcion:
+            return None
+        corte, entera = (
+            HistorialInventario.query.filter(
+                HistorialInventario.producto_id == producto.id,
+                HistorialInventario.tipo_movimiento.in_(('particion_torta', 'deshacer_corte'))
+            ).order_by(HistorialInventario.id.desc()).first()
+            for producto in (self.porcion, self)
+        )
+        if not corte or not entera or corte.tipo_movimiento != 'particion_torta':
+            return None
+        if (self.porcion.stock_actual or 0) < corte.cantidad_nueva:
+            return None
+        return {'tortas': int(entera.cantidad_utilizada), 'porciones': int(corte.cantidad_utilizada)}
+
+    def deshacer_corte(self, usuario_id):
+        """Devuelve el último corte: vuelven las tortas enteras y salen sus porciones.
+
+        El precio de la porción no se toca: solo cambia cuando el panadero lo escribe.
+        """
+        corte, porcion = self.ultimo_corte, self.porcion
+        if not corte:
+            return None
+
+        antes_torta, antes_porcion = self.stock_actual or 0, porcion.stock_actual
+        quedan = antes_porcion - corte['porciones']
+        if quedan > 0:
+            # Se saca del promedio lo que costaron las tortas que se devuelven
+            costo = (antes_porcion * (porcion.costo_compra or 0) - corte['tortas'] * self.costo_real) / quedan
+            if costo > 0:
+                porcion.costo_compra = costo
+        self.stock_actual = antes_torta + corte['tortas']
+        porcion.stock_actual = quedan
+
+        nota = f"Se deshizo el corte de {corte['tortas']} de {self.nombre} ({corte['porciones']} porciones)"
+        for producto, antes, cantidad in ((self, antes_torta, corte['tortas']), (porcion, antes_porcion, corte['porciones'])):
+            db.session.add(HistorialInventario(
+                panaderia_id=self.panaderia_id, producto_id=producto.id, cantidad_anterior=antes,
+                cantidad_nueva=producto.stock_actual, cantidad_utilizada=cantidad,
+                tipo_movimiento='deshacer_corte', usuario_id=usuario_id, observaciones=nota
+            ))
+        return corte
+
     def sincronizar_porcion(self):
         """La porción siempre lleva el nombre y la categoría de su torta"""
         if self.porcion:
@@ -2009,8 +2058,18 @@ def calcular_proyeccion_ventas(producto_id, dias_proyeccion=7, panaderia_id=None
         stock_actual = (producto.stock_actual or 0) if producto else 0
         stock_minimo = (producto.stock_minimo or 0) if producto else 0
         
+        # Una torta también se vende por porciones: 10 porciones de una partida en 10 = 1 torta
+        ids, unidades = [producto_id], DetalleVenta.cantidad
+        porcion = producto.porcion if producto else None
+        if porcion and porcion.porciones_habituales:
+            ids.append(porcion.id)
+            unidades = db.case((DetalleVenta.producto_id == porcion.id,
+                                DetalleVenta.cantidad * 1.0 / porcion.porciones_habituales),
+                               else_=DetalleVenta.cantidad)
+            stock_actual = max(stock_actual, 0) + max(porcion.stock_actual or 0, 0) / porcion.porciones_habituales
+        
         filtros = [
-            DetalleVenta.producto_id == producto_id,
+            DetalleVenta.producto_id.in_(ids),
             Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
             Venta.es_donacion == False          # ✅ excluye donaciones
         ]
@@ -2018,9 +2077,9 @@ def calcular_proyeccion_ventas(producto_id, dias_proyeccion=7, panaderia_id=None
             filtros.append(Venta.panaderia_id == panaderia_id)  # ✅ multi-tenant
         
         fecha_inicio = hoy - timedelta(days=dias_historial - 1)
-        total_vendido = db.session.query(db.func.sum(DetalleVenta.cantidad)).join(Venta).filter(
+        total_vendido = float(db.session.query(db.func.sum(unidades)).join(Venta).filter(
             *filtros, Venta.fecha_hora >= fecha_inicio
-        ).scalar() or 0
+        ).scalar() or 0)
         
         primera_venta, ultima_venta = db.session.query(
             db.func.min(Venta.fecha_hora), db.func.max(Venta.fecha_hora)
@@ -2049,6 +2108,7 @@ def calcular_proyeccion_ventas(producto_id, dias_proyeccion=7, panaderia_id=None
             'rotacion_actual': round(promedio_ventas, 2),
             'dias_stock': round(dias_stock, 1) if dias_stock is not None else None,
             'ultima_venta': ultima_venta.date() if ultima_venta else None,
+            'stock': stock_actual,  # En tortas: las enteras más las que hay en porciones
             'accion': accion
         }
         
@@ -2206,8 +2266,10 @@ def obtener_productos_sin_ventas_recientes(panaderia_id=None, dias=7):
                 modelo.panaderia_id == panaderia_id,  # ✅ FILTRO POR TENANT
                 modelo.activo == True,
                 ~modelo.id.in_(con_ventas),
-                # Porciones agotadas: no hay nada quieto en vitrina
-                *([db.or_(Producto.torta_id.is_(None), Producto.stock_actual > 0)] if modelo is Producto else [])
+                # Porciones agotadas: no hay nada quieto en vitrina. Y si se venden
+                # las porciones, la torta sí tiene ventas
+                *([db.or_(Producto.torta_id.is_(None), Producto.stock_actual > 0),
+                   ~Producto.porcion.has(Producto.id.in_(con_ventas))] if modelo is Producto else [])
             ).order_by(modelo.nombre).all()
         
         return productos_sin_ventas
@@ -3150,7 +3212,7 @@ def generar_recomendaciones_personalizadas(panaderia_id, dias_historial=30):
         for producto in productos_olvidados:
             ventas_recientes = DetalleVenta.query.join(Venta).filter(
                 Venta.panaderia_id == panaderia_id,
-                DetalleVenta.producto_id == producto.id,
+                DetalleVenta.producto_id.in_([p.id for p in (producto, producto.porcion) if p]),
                 Venta.estado == 'COMPLETADA',
                 Venta.es_donacion == False,
                 Venta.fecha_hora >= fecha_inicio

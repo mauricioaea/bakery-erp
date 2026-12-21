@@ -263,6 +263,8 @@
         }
         .stock-acciones-simple .btn { font-size: 0.8em; padding: 5px 12px; }
         .stock-porciones { margin-top: 8px; font-size: 0.9em; color: #6b3a86; }
+        .btn-deshacer { background: none; border: none; padding: 8px 4px; color: #0b5ed7; text-decoration: underline; cursor: pointer; font-size: 0.95em; }
+        .btn-deshacer:disabled { color: #888; cursor: wait; }
         .btn-partir { background: #9b59b6; color: white; }
         .btn-partir:hover { background: #8e44ad; }
         .btn-partir:disabled { background: #6c757d; opacity: 0.6; cursor: not-allowed; }
@@ -617,7 +619,13 @@
                     </div>
                     
                     {% if receta.torta and receta.torta.porcion %}
-                    <div class="stock-porciones">🍰 <strong>{{ receta.torta.porcion.stock_actual }}</strong> porciones a {{ receta.torta.porcion.precio_venta|currency }}</div>
+                    <div class="stock-porciones">🍰 <strong>{{ receta.torta.porcion.stock_actual }}</strong> porciones a {{ receta.torta.porcion.precio_venta|currency }}
+                        {% set corte = receta.torta.ultimo_corte %}
+                        {% if corte %}
+                        <button type="button" class="btn-deshacer" onclick="deshacerCorte(this)" data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}"
+                                data-tortas="{{ corte.tortas }}" data-porciones="{{ corte.porciones }}">↩️ Deshacer corte</button>
+                        {% endif %}
+                    </div>
                     {% endif %}
                     
                     <div class="stock-acciones-simple">
@@ -1257,6 +1265,27 @@
                     boton.disabled = false;
                 });
         });
+
+        function deshacerCorte(boton) {
+            const d = boton.dataset;
+            const enteras = d.tortas === '1' ? 'Vuelve 1 entera' : `Vuelven ${d.tortas} enteras`;
+            if (!confirm(`¿Deshacer el último corte de ${d.nombre}?\n\n${enteras} y se quitan ${d.porciones} porciones del stock.`)) {
+                return;
+            }
+            boton.disabled = true;
+
+            fetch(`/produccion/deshacer_corte/${d.id}`, { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    alert(data.success ? '✅ ' + data.mensaje : '❌ ' + data.error);
+                    location.reload();
+                })
+                .catch(error => {
+                    alert('❌ Error de conexión');
+                    console.error('Error:', error);
+                    boton.disabled = false;
+                });
+        }
 
         function cancelarOrden(ordenId) {
             if (!confirm('¿Estás seguro de cancelar esta orden de producción?')) {

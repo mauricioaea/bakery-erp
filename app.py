@@ -6641,6 +6641,41 @@ def partir_torta(producto_id):
         return jsonify({'error': 'No se pudo partir la torta. No se cambió nada.'}), 500
 
 
+@app.route('/produccion/deshacer_corte/<int:producto_id>', methods=['POST'])
+@login_required
+@modulo_requerido('produccion')
+@tenant_required
+def deshacer_corte(producto_id):
+    """Devuelve el último corte de una torta, mientras sus porciones sigan en el stock"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    try:
+        # Bloquea la torta y sus porciones: nadie las vende mientras se devuelven
+        torta = Producto.query.filter_by(
+            id=producto_id, panaderia_id=session.get('panaderia_id')
+        ).with_for_update().populate_existing().first()
+        if not torta or not torta.porcion:
+            return jsonify({'error': 'Este producto no tiene cortes'}), 404
+        db.session.refresh(torta.porcion, with_for_update=True)
+        
+        corte = torta.deshacer_corte(session['user_id'])
+        if not corte:
+            db.session.rollback()
+            return jsonify({'error': 'Ese corte ya no se puede deshacer: ya salieron porciones o ya se había deshecho.'}), 400
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'mensaje': f"Corte deshecho. Ahora hay {torta.stock_actual} enteras de {torta.nombre} "
+                       f"y {torta.porcion.stock_actual} porciones."
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        logger.exception(f'Error al deshacer el corte de {producto_id}: {e}')
+        return jsonify({'error': 'No se pudo deshacer el corte. No se cambió nada.'}), 500
+
+
 @app.route('/produccion/cancelar_orden/<int:orden_id>')
 @login_required
 @modulo_requerido('produccion')
@@ -8461,10 +8496,11 @@ def reporte_analisis_predictivo():
         grupos[proyeccion['accion']].append({
             'nombre': producto.nombre,
             'stock': stock,
+            'porciones': max(producto.porcion.stock_actual or 0, 0) if producto.porcion else 0,
             'stock_minimo': producto.stock_minimo or 0,
             'por_dia': round(proyeccion['rotacion_actual']),
             'por_semana': proyeccion['proyeccion'],
-            'faltan': max(proyeccion['proyeccion'] - stock, 0),
+            'faltan': max(math.ceil(proyeccion['proyeccion'] - max(proyeccion.get('stock', stock), 0) - 1e-9), 0),
             'dias_stock': proyeccion['dias_stock'],
             'ultima_venta': proyeccion['ultima_venta']
         })
