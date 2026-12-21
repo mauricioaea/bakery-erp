@@ -5975,17 +5975,20 @@ def produccion_diaria():
         if stock_actual <= stock_minimo_personalizado:
             alertas.append({
                 'nivel': 'critico',
-                'mensaje': f'🔴 STOCK CRÍTICO: {receta.nombre} - Solo {stock_actual} unidades (Mínimo: {stock_minimo_personalizado})'
+                'receta_id': receta.id,
+                'mensaje': f'{receta.nombre} - Solo {stock_actual} unidades (Mínimo: {stock_minimo_personalizado})'
             })
         elif stock_actual <= (stock_minimo_personalizado * 2):
             alertas.append({
                 'nivel': 'advertencia', 
-                'mensaje': f'🟡 STOCK BAJO: {receta.nombre} - {stock_actual} unidades (Mínimo: {stock_minimo_personalizado})'
+                'receta_id': receta.id,
+                'mensaje': f'{receta.nombre} - {stock_actual} unidades (Mínimo: {stock_minimo_personalizado})'
             })
         elif stock_actual >= config.stock_maximo:
             alertas.append({
                 'nivel': 'info',
-                'mensaje': f'🔵 STOCK ALTO: {receta.nombre} - {stock_actual} unidades (Máximo: {config.stock_maximo})'
+                'receta_id': receta.id,
+                'mensaje': f'Stock alto de {receta.nombre} - {stock_actual} unidades (Máximo: {config.stock_maximo})'
             })
         
         recetas_con_stock.append({
@@ -6177,12 +6180,12 @@ def api_historial_produccion():
         for orden in ordenes:
             receta_nombre = orden.receta.nombre if orden.receta else 'Receta eliminada'
             recetas_set.add(receta_nombre)
-            total_producido += orden.cantidad_producir
+            total_producido += orden.unidades_producidas
             
             resultado.append({
                 'id': orden.id,
                 'receta_nombre': receta_nombre,
-                'cantidad': orden.cantidad_producir,
+                'cantidad': orden.unidades_producidas,
                 'fecha_fin': orden.fecha_fin.isoformat() if orden.fecha_fin else None,
                 'usuario': orden.usuario.username if orden.usuario else 'N/A'
             })
@@ -6521,7 +6524,7 @@ def iniciar_produccion(orden_id):
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
-@app.route('/produccion/confirmar_produccion/<int:orden_id>')
+@app.route('/produccion/confirmar_produccion/<int:orden_id>', methods=['POST'])
 @login_required
 @modulo_requerido('produccion')
 @tenant_required
@@ -6542,12 +6545,17 @@ def confirmar_produccion(orden_id):
         if orden.estado != 'EN_PRODUCCION':
             return jsonify({'error': 'Solo se pueden confirmar órdenes en producción'}), 400
         
+        # Unidades que realmente salieron (0 es válido: se dañó toda la producción)
+        cantidad_real = request.form.get('cantidad_real', type=int)
+        if cantidad_real is None or cantidad_real < 0 or cantidad_real > 1000000:
+            return jsonify({'error': 'Escribe cuántas unidades salieron (un número entero, desde 0)'}), 400
+        
         # Completar producción (esto actualiza stock y descuenta ingredientes automáticamente)
-        if orden.completar_produccion():
+        if orden.completar_produccion(cantidad_real):
             db.session.commit()
             return jsonify({
                 'success': True,
-                'mensaje': f'Producción de {orden.cantidad_producir} unidades de {orden.receta.nombre} completada. Stock actualizado.'
+                'mensaje': f'Producción de {orden.receta.nombre} completada. Se sumaron {cantidad_real} unidades al stock.'
             })
         else:
             return jsonify({'error': 'No se pudo completar la producción'}), 500
@@ -6688,7 +6696,7 @@ def reporte_produccion_diaria():
         })
     
     # Métricas del rango
-    total_producido = sum(orden.cantidad_producir for orden in ordenes_rango)
+    total_producido = sum(orden.unidades_producidas for orden in ordenes_rango)
     total_recetas = len(set(orden.receta_id for orden in ordenes_rango))
     
     return render_template("reporte_produccion.html",

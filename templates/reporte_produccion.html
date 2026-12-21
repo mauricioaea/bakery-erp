@@ -155,7 +155,7 @@
                     <tr>
                         <td>{{ orden.fecha_fin.strftime('%d/%m/%Y') if orden.fecha_fin else _('N/A') }}</td>
                         <td>{{ orden.receta.nombre if orden.receta else _('Sin receta') }}</td>
-                        <td>{{ orden.cantidad_producir }} {{ _('unidades') }}</td>
+                        <td>{{ orden.unidades_producidas }} {{ _('unidades') }}{% if orden.unidades_producidas != orden.cantidad_producir %} <small>({{ _('ordenadas') }}: {{ orden.cantidad_producir }})</small>{% endif %}</td>
                         <td>{{ orden.fecha_fin.strftime('%H:%M') if orden.fecha_fin else _('N/A') }}</td>
                     </tr>
                     {% endfor %}

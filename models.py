@@ -1402,14 +1402,25 @@ class OrdenProduccion(db.Model):
             return True
         return False
     
-    def completar_produccion(self):
-        """Marca la orden como completada, actualiza stock y descuenta ingredientes"""
+    @property
+    def unidades_producidas(self):
+        """Unidades que realmente salieron. Las órdenes anteriores a este dato valen por lo ordenado."""
+        if self.cantidad_real:
+            return self.cantidad_real
+        return self.cantidad_producir if self.stock_generado else 0
+
+    def completar_produccion(self, cantidad_real=None):
+        """
+        Marca la orden como completada: suma al stock las unidades que realmente salieron
+        y descuenta los ingredientes de lo ordenado (la mezcla se gastó completa).
+        """
         if self.estado == 'EN_PRODUCCION':
+            self.cantidad_real = self.cantidad_producir if cantidad_real is None else cantidad_real
             self.estado = 'COMPLETADA'
             self.fecha_fin = datetime.now()
             
             print(f"🔍 DEBUG: Completando producción - Receta: {self.receta.nombre if self.receta else 'N/A'}")
-            print(f"🔍 DEBUG: Cantidad a producir: {self.cantidad_producir}")
+            print(f"🔍 DEBUG: Ordenadas: {self.cantidad_producir} - Salieron: {self.cantidad_real}")
         
             # ✅ ACTUALIZAR STOCK DEL PRODUCTO
             if self.receta and self.receta.producto:
@@ -1417,11 +1428,11 @@ class OrdenProduccion(db.Model):
                 stock_antes = producto.stock_actual
                 print(f"🔍 DEBUG: Producto antes de actualizar: {producto.nombre} - Stock: {producto.stock_actual}")
 
-                producto.stock_actual += self.cantidad_producir
-                self.stock_generado = True
+                producto.stock_actual += self.cantidad_real
+                self.stock_generado = self.cantidad_real > 0
 
                 print(f"🔍 DEBUG: Producto después de actualizar: {producto.nombre} - Stock: {producto.stock_actual}")
-                print(f"✅ Stock actualizado: +{self.cantidad_producir} unidades de {producto.nombre}")
+                print(f"✅ Stock actualizado: +{self.cantidad_real} unidades de {producto.nombre}")
 
                 # ✅ NUEVO (Fase E): Registrar movimiento de producto terminado en HistorialInventario
                 movimiento_producto = HistorialInventario(
@@ -1430,11 +1441,13 @@ class OrdenProduccion(db.Model):
                     materia_prima_id=None,
                     cantidad_anterior=stock_antes,
                     cantidad_nueva=producto.stock_actual,
-                    cantidad_utilizada=self.cantidad_producir,
+                    cantidad_utilizada=self.cantidad_real,
                     tipo_movimiento='produccion',
                     observaciones=(
                         f"Producción confirmada — orden #{self.id} — "
                         f"receta: {self.receta.nombre}"
+                        + (f" — ordenadas: {self.cantidad_producir}"
+                           if self.cantidad_real != self.cantidad_producir else "")
                     )
                 )
                 db.session.add(movimiento_producto)
@@ -1492,7 +1505,7 @@ class OrdenProduccion(db.Model):
                 descripcion=self.receta.descripcion,
                 categoria_id=categoria.id,
                 precio_venta=self.receta.precio_venta_efectivo,
-                stock_actual=self.cantidad_producir,
+                stock_actual=self.cantidad_real,
                 stock_minimo=10,
                 codigo_barras=f"PROD{self.receta.id:06d}",
                 tipo_producto='produccion',
@@ -1509,7 +1522,7 @@ class OrdenProduccion(db.Model):
             self.receta.producto_id = producto_automatico.id
             self.stock_generado = True
             
-            print(f"✅ Producto automático creado: {producto_automatico.nombre} con {self.cantidad_producir} unidades")
+            print(f"✅ Producto automático creado: {producto_automatico.nombre} con {self.cantidad_real} unidades")
             return True
             
         except Exception as e:

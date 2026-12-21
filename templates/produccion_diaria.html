@@ -325,7 +325,8 @@
         }
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; font-weight: 600; margin-bottom: 5px; color: #333; }
-        .form-group input {
+        .form-group input,
+        .form-group select {
             width: 100%;
             padding: 10px 12px;
             border: 2px solid #e9ecef;
@@ -333,7 +334,9 @@
             font-size: 1em;
             transition: border-color 0.3s ease;
         }
-        .form-group input:focus {
+        .form-group select { background: #fff; }
+        .form-group input:focus,
+        .form-group select:focus {
             border-color: #667eea;
             outline: none;
             box-shadow: 0 0 0 3px rgba(102,126,234,0.15);
@@ -485,7 +488,7 @@
                 <div class="alerta-item alerta-critica">
                     <span class="alerta-mensaje">🔴 <strong>¡STOCK CRÍTICO!</strong> {{ alerta.mensaje }}</span>
                     <span class="alerta-accion">
-                        <button onclick="abrirModalOrdenar('{{ alerta.receta_id }}', '{{ alerta.receta_nombre }}')" 
+                        <button onclick="abrirModalOrdenar({{ alerta.receta_id }})" 
                                 class="btn btn-danger btn-sm">▶ Ordenar Ahora</button>
                     </span>
                 </div>
@@ -493,7 +496,7 @@
                 <div class="alerta-item alerta-advertencia">
                     <span class="alerta-mensaje">🟡 <strong>Stock Bajo:</strong> {{ alerta.mensaje }}</span>
                     <span class="alerta-accion">
-                        <button onclick="abrirModalOrdenar('{{ alerta.receta_id }}', '{{ alerta.receta_nombre }}')" 
+                        <button onclick="abrirModalOrdenar({{ alerta.receta_id }})" 
                                 class="btn btn-warning btn-sm">▶ Ordenar</button>
                     </span>
                 </div>
@@ -550,7 +553,7 @@
                             <button onclick="iniciarProduccion({{ orden.id }})" class="btn btn-success btn-sm">▶ Iniciar</button>
                             <button onclick="cancelarOrden({{ orden.id }})" class="btn btn-danger btn-sm">✕ Cancelar</button>
                         {% elif orden.estado == 'EN_PRODUCCION' %}
-                            <button onclick="confirmarProduccion({{ orden.id }})" class="btn btn-success btn-sm">✅ Confirmar</button>
+                            <button onclick="abrirModalConfirmar(this)" data-orden-id="{{ orden.id }}" data-nombre="{{ orden.receta.nombre if orden.receta else 'Sin receta' }}" data-ordenadas="{{ orden.cantidad_producir }}" class="btn btn-success btn-sm">✅ Confirmar</button>
                             <button onclick="cancelarOrden({{ orden.id }})" class="btn btn-danger btn-sm">✕ Cancelar</button>
                         {% endif %}
                     </div>
@@ -608,7 +611,7 @@
                     </div>
                     
                     <div class="stock-acciones-simple">
-                        <button onclick="abrirModalOrdenar('{{ receta.id }}', '{{ receta.nombre }}')" 
+                        <button onclick="abrirModalOrdenar({{ receta.id }})" 
                                 class="btn btn-success btn-sm">📦 Ordenar</button>
                         <a href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}" 
                            class="btn btn-warning btn-sm">⚙️ Configurar</a>
@@ -634,7 +637,7 @@
                 <div class="orden-simple" style="background: #f0fdf4; border-color: #bbf7d0;">
                     <div class="orden-info">
                         <span class="orden-nombre">✅ {{ orden.receta.nombre if orden.receta else 'Sin receta' }}</span>
-                        <span class="orden-cantidad">{{ orden.cantidad_producir }} unidades</span>
+                        <span class="orden-cantidad">{{ orden.unidades_producidas }} unidades{% if orden.unidades_producidas != orden.cantidad_producir %} <small>(se ordenaron {{ orden.cantidad_producir }})</small>{% endif %}</span>
                         <span style="color: #28a745; font-size: 0.8em;">
                             📅 {{ orden.fecha_fin.strftime('%d/%m/%Y') if orden.fecha_fin else 'N/A' }}
                             🕐 {{ orden.fecha_fin.strftime('%H:%M') if orden.fecha_fin else 'N/A' }}
@@ -694,7 +697,7 @@
                                     </span>
                                 </td>
                                 <td style="padding: 10px 12px; text-align: center;">
-                                    <button onclick="abrirModalOrdenar('{{ receta.id }}', '{{ receta.nombre }}')" class="btn btn-success btn-sm">📦 Ordenar</button>
+                                    <button onclick="abrirModalOrdenar({{ receta.id }})" class="btn btn-success btn-sm">📦 Ordenar</button>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -716,8 +719,16 @@
                 <button class="modal-close" onclick="cerrarModal()">&times;</button>
             </div>
             <form id="formProduccion" method="POST">
-                <input type="hidden" id="recetaId" name="receta_id">
                 <div class="modal-body">
+                    <div class="form-group">
+                        <label for="recetaId">🍞 ¿Qué vas a producir?</label>
+                        <select id="recetaId" name="receta_id" required>
+                            <option value="">Elige una receta...</option>
+                            {% for receta in recetas_con_stock|sort(attribute='nombre') %}
+                            <option value="{{ receta.id }}">{{ receta.nombre }} (hay {{ receta.stock_actual }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                     <div class="form-group">
                         <label for="cantidadProducir">📦 Cantidad a Producir:</label>
                         <input type="number" id="cantidadProducir" name="cantidad" min="1" value="1" required>
@@ -727,7 +738,7 @@
                         <strong>📋 Resumen de Ingredientes:</strong>
                         <div class="resumen-ingredientes" id="resumenIngredientes">
                             <div style="text-align: center; color: #888; padding: 10px;">
-                                Selecciona una cantidad para ver los ingredientes
+                                Elige una receta para ver los ingredientes
                             </div>
                         </div>
                         <div class="resumen-stats">
@@ -738,7 +749,36 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" onclick="cerrarModal()" class="btn btn-outline">❌ Cancelar</button>
-                    <button type="submit" class="btn btn-success">✅ Confirmar Producción</button>
+                    <button type="submit" class="btn btn-success">✅ Crear orden</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================
+    MODAL: CONFIRMAR PRODUCCIÓN (cuántas salieron)
+    ======================================== -->
+    <div class="modal-overlay" id="modalConfirmar">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>✅ ¿Cuántas salieron?</h3>
+                <button type="button" class="modal-close" aria-label="Cerrar" onclick="cerrarModalConfirmar()">&times;</button>
+            </div>
+            <form id="formConfirmar" method="POST">
+                <div class="modal-body">
+                    <p style="margin-bottom: 15px;"><strong id="confirmarNombre"></strong>: ordenaste <strong id="confirmarOrdenadas"></strong> unidades.</p>
+                    <div class="form-group">
+                        <label for="cantidadReal">🍞 Unidades buenas que salieron del horno:</label>
+                        <input type="number" id="cantidadReal" name="cantidad_real" min="0" step="1" inputmode="numeric" required>
+                    </div>
+                    <p id="confirmarAviso" role="status" style="font-weight: 600;"></p>
+                    <p style="margin-top: 10px; color: #666; font-size: 0.9em;">
+                        Al stock se suman las que salieron. Los ingredientes se descuentan por lo que ordenaste, porque esa mezcla ya se gastó.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" onclick="cerrarModalConfirmar()" class="btn btn-outline">❌ Cancelar</button>
+                    <button type="submit" id="btnConfirmarReal" class="btn btn-success">✅ Terminar producción</button>
                 </div>
             </form>
         </div>
@@ -839,37 +879,19 @@
         // ============================================
         // MODAL ORDENAR PRODUCCIÓN
         // ============================================
-        function abrirModalOrdenar(recetaId, recetaNombre) {
-            document.getElementById('modalTitulo').textContent = '🚀 Ordenar Producción: ' + recetaNombre;
-            document.getElementById('recetaId').value = recetaId;
-            document.getElementById('modalOrdenar').classList.add('active');
+        function abrirModalOrdenar(recetaId) {
+            document.getElementById('recetaId').value = recetaId || '';
             document.getElementById('cantidadProducir').value = 1;
-            calcularIngredientes(recetaId, 1);
+            document.getElementById('modalOrdenar').classList.add('active');
+            mostrarIngredientes();
         }
 
         function abrirModalOrdenarGlobal() {
-            const cards = document.querySelectorAll('.stock-card-simple');
-            if (cards.length > 0) {
-                let recetaId = null;
-                let recetaNombre = null;
-                for (const card of cards) {
-                    if (card.classList.contains('critico')) {
-                        recetaId = card.dataset.recetaId;
-                        recetaNombre = card.querySelector('.stock-nombre').textContent.replace('🍞 ', '');
-                        break;
-                    }
-                }
-                if (!recetaId) {
-                    const firstCard = cards[0];
-                    recetaId = firstCard.dataset.recetaId;
-                    recetaNombre = firstCard.querySelector('.stock-nombre').textContent.replace('🍞 ', '');
-                }
-                if (recetaId) {
-                    abrirModalOrdenar(recetaId, recetaNombre);
-                }
-            } else {
+            if (!document.querySelector('.stock-card-simple')) {
                 alert('❌ No hay recetas disponibles para producir');
+                return;
             }
+            abrirModalOrdenar('');
         }
 
         function cerrarModal() {
@@ -883,12 +905,20 @@
         // ============================================
         // CALCULAR INGREDIENTES
         // ============================================
-        document.getElementById('cantidadProducir').addEventListener('input', function() {
+        document.getElementById('cantidadProducir').addEventListener('input', mostrarIngredientes);
+        document.getElementById('recetaId').addEventListener('change', mostrarIngredientes);
+
+        function mostrarIngredientes() {
             const recetaId = document.getElementById('recetaId').value;
             if (recetaId) {
-                calcularIngredientes(recetaId, this.value);
+                calcularIngredientes(recetaId, document.getElementById('cantidadProducir').value);
+                return;
             }
-        });
+            document.getElementById('resumenIngredientes').innerHTML =
+                '<div style="text-align: center; color: #888; padding: 10px;">Elige una receta para ver los ingredientes</div>';
+            document.getElementById('contadorSuficientes').textContent = 0;
+            document.getElementById('contadorInsuficientes').textContent = 0;
+        }
 
         function calcularIngredientes(recetaId, cantidad) {
             if (!cantidad || cantidad < 1) return;
@@ -896,6 +926,9 @@
             fetch(`/api/calcular_ingredientes/${recetaId}?cantidad=${cantidad}`)
                 .then(response => response.json())
                 .then(data => {
+                    // Si ya cambió la receta o la cantidad, esta respuesta es vieja
+                    if (document.getElementById('recetaId').value !== String(recetaId) ||
+                        document.getElementById('cantidadProducir').value !== String(cantidad)) return;
                     const resumen = document.getElementById('resumenIngredientes');
                     resumen.innerHTML = '';
                     
@@ -1019,12 +1052,62 @@
                 });
         }
 
-        function confirmarProduccion(ordenId) {
-            if (!confirm('¿Confirmas que la producción ha sido completada? Se actualizará el stock y descontarán los ingredientes.')) {
+        let ordenPorConfirmar = null;
+
+        function abrirModalConfirmar(boton) {
+            ordenPorConfirmar = { id: boton.dataset.ordenId, ordenadas: Number(boton.dataset.ordenadas) };
+            document.getElementById('confirmarNombre').textContent = boton.dataset.nombre;
+            document.getElementById('confirmarOrdenadas').textContent = ordenPorConfirmar.ordenadas;
+            document.getElementById('cantidadReal').value = ordenPorConfirmar.ordenadas;
+            document.getElementById('modalConfirmar').classList.add('active');
+            avisarDiferencia();
+            document.getElementById('cantidadReal').select();
+        }
+
+        function cerrarModalConfirmar() {
+            document.getElementById('modalConfirmar').classList.remove('active');
+        }
+
+        document.getElementById('modalConfirmar').addEventListener('click', function(e) {
+            if (e.target === this) cerrarModalConfirmar();
+        });
+
+        document.getElementById('cantidadReal').addEventListener('input', avisarDiferencia);
+
+        function avisarDiferencia() {
+            const campo = document.getElementById('cantidadReal');
+            const aviso = document.getElementById('confirmarAviso');
+            const diferencia = Number(campo.value) - ordenPorConfirmar.ordenadas;
+            if (campo.value === '') {
+                aviso.textContent = '';
+            } else if (diferencia === 0) {
+                aviso.style.color = '#1e7e34';
+                aviso.textContent = '✅ Salieron todas';
+            } else if (diferencia < 0) {
+                aviso.style.color = '#b45309';
+                aviso.textContent = `⚠️ Salieron ${-diferencia} menos de las que ordenaste`;
+            } else {
+                aviso.style.color = '#1d4ed8';
+                aviso.textContent = `ℹ️ Salieron ${diferencia} más de las que ordenaste`;
+            }
+        }
+
+        document.getElementById('formConfirmar').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const salieron = Number(document.getElementById('cantidadReal').value);
+            if (salieron > ordenPorConfirmar.ordenadas * 2 &&
+                !confirm(`Ordenaste ${ordenPorConfirmar.ordenadas} y escribiste ${salieron}. ¿Es correcto?`)) {
                 return;
             }
-            
-            fetch(`/produccion/confirmar_produccion/${ordenId}`)
+
+            // Evita que un doble clic confirme dos veces
+            const boton = document.getElementById('btnConfirmarReal');
+            boton.disabled = true;
+
+            fetch(`/produccion/confirmar_produccion/${ordenPorConfirmar.id}`, {
+                method: 'POST',
+                body: new FormData(this)
+            })
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
@@ -1032,13 +1115,15 @@
                         location.reload();
                     } else {
                         alert('❌ ' + data.error);
+                        boton.disabled = false;
                     }
                 })
                 .catch(error => {
                     alert('❌ Error de conexión');
                     console.error('Error:', error);
+                    boton.disabled = false;
                 });
-        }
+        });
 
         function cancelarOrden(ordenId) {
             if (!confirm('¿Estás seguro de cancelar esta orden de producción?')) {
