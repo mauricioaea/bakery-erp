@@ -500,7 +500,58 @@ class Producto(db.Model):
     panaderia_id = db.Column(db.Integer, db.ForeignKey('panaderias.id'), nullable=False)
     panaderia = db.relationship('Panaderia', backref=db.backref('productos_list', lazy=True))
     
+    # PORCIONES: el producto "Porción de X" sale de partir la torta X. No lleva receta_id
+    # (la receta es de la torta entera); su costo por porción se guarda en costo_compra
+    torta_id = db.Column(db.Integer, db.ForeignKey('productos.id'), nullable=True)
+    porciones_habituales = db.Column(db.Integer, nullable=True)
+    torta = db.relationship('Producto', foreign_keys=[torta_id], remote_side=[id],
+                            backref=db.backref('porcion', uselist=False))
+    
     # ✅ NUEVAS PROPIEDADES CALCULADAS
+    @property
+    def costo_real(self):
+        """Costo por unidad: el de su receta; sin receta, el guardado. 0 si no se conoce"""
+        return (self.receta.costo_unitario if self.receta else 0) or self.costo_compra or 0
+
+    def partir(self, tortas, porciones, precio, usuario_id):
+        """Parte tortas enteras en porciones: resta las tortas, suma las porciones y lo anota.
+
+        porciones: las que salen de CADA torta. El precio es el que escribió el panadero.
+        Si quedaban porciones, su costo se promedia con el de las nuevas.
+        """
+        porcion, nuevas = self.porcion, tortas * porciones
+        if not porcion:
+            porcion = Producto(categoria_id=self.categoria_id, stock_actual=0, stock_minimo=0, costo_compra=0,
+                               tipo_producto='produccion', vida_util_dias=self.vida_util_dias,
+                               panaderia_id=self.panaderia_id, torta=self)
+            db.session.add(porcion)
+        self.sincronizar_porcion()
+        porcion.precio_venta = precio
+        porcion.porciones_habituales = porciones
+        porcion.activo = True
+
+        antes_torta, antes_porcion = self.stock_actual, max(porcion.stock_actual or 0, 0)
+        porcion.costo_compra = (antes_porcion * (porcion.costo_compra or 0) + tortas * self.costo_real) / (antes_porcion + nuevas)
+        self.stock_actual = antes_torta - tortas
+        porcion.stock_actual = antes_porcion + nuevas
+        db.session.flush()
+
+        nota = f'Se partieron {tortas} de {self.nombre} en {porciones} porciones cada una'
+        for producto, antes, cantidad in ((self, antes_torta, tortas), (porcion, antes_porcion, nuevas)):
+            db.session.add(HistorialInventario(
+                panaderia_id=self.panaderia_id, producto_id=producto.id, cantidad_anterior=antes,
+                cantidad_nueva=producto.stock_actual, cantidad_utilizada=cantidad,
+                tipo_movimiento='particion_torta', usuario_id=usuario_id, observaciones=nota
+            ))
+        return porcion
+
+    def sincronizar_porcion(self):
+        """La porción siempre lleva el nombre y la categoría de su torta"""
+        if self.porcion:
+            self.porcion.nombre = f'Porción de {self.nombre}'[:100]
+            self.porcion.categoria_id = self.categoria_id
+            self.porcion.es_pan = self.es_pan
+
     @property
     def es_produccion_interna(self):
         return self.tipo_producto == 'produccion'
@@ -2027,6 +2078,7 @@ def generar_alertas_inteligentes(panaderia_id=None):
         productos_bajo_stock = Producto.query.filter(
             Producto.panaderia_id == panaderia_id,
             Producto.activo == True,
+            Producto.torta_id.is_(None),  # Las porciones no se producen: salen de partir la torta
             Producto.stock_actual <= Producto.stock_minimo
         ).all()
         
@@ -2153,7 +2205,9 @@ def obtener_productos_sin_ventas_recientes(panaderia_id=None, dias=7):
             productos_sin_ventas += modelo.query.filter(
                 modelo.panaderia_id == panaderia_id,  # ✅ FILTRO POR TENANT
                 modelo.activo == True,
-                ~modelo.id.in_(con_ventas)
+                ~modelo.id.in_(con_ventas),
+                # Porciones agotadas: no hay nada quieto en vitrina
+                *([db.or_(Producto.torta_id.is_(None), Producto.stock_actual > 0)] if modelo is Producto else [])
             ).order_by(modelo.nombre).all()
         
         return productos_sin_ventas
@@ -3014,6 +3068,7 @@ def generar_recomendaciones_personalizadas(panaderia_id, dias_historial=30):
         productos_criticos = Producto.query.filter(
             Producto.panaderia_id == panaderia_id,
             Producto.stock_actual <= Producto.stock_minimo,
+            Producto.torta_id.is_(None),
             Producto.activo == True
         ).all()
         

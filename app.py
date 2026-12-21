@@ -193,6 +193,8 @@ def crear_tablas_en_orden(schema_name):
             costo_compra FLOAT DEFAULT 0,
             proveedor_externo VARCHAR(100),
             receta_id INTEGER,
+            torta_id INTEGER REFERENCES {schema_name}.productos(id),
+            porciones_habituales INTEGER,
             panaderia_id INTEGER NOT NULL REFERENCES {schema_name}.panaderias(id)
         )
     '''))
@@ -5734,6 +5736,7 @@ def editar_receta(id):
                 receta.producto.es_pan = receta.es_pan
                 if receta.categoria != categoria_anterior:
                     receta.producto.categoria_id = obtener_categoria_id(receta.categoria, current_user.panaderia_id)
+                receta.producto.sincronizar_porcion()
             
             db.session.commit()
             
@@ -6027,7 +6030,9 @@ def produccion_diaria():
             'ventas_hoy': ventas_hoy,
             'proyeccion_horas': proyeccion_horas,
             'rotacion_esperada': config.rotacion_diaria_esperada,
-            'config': config
+            'config': config,
+            # Solo lo que se hace en moldes se parte en porciones
+            'torta': receta.producto if receta.producto and (receta.molde or receta.producto.porcion) else None
         })
     
     
@@ -6590,6 +6595,51 @@ def confirmar_produccion(orden_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+
+@app.route('/produccion/partir_torta/<int:producto_id>', methods=['POST'])
+@login_required
+@modulo_requerido('produccion')
+@tenant_required
+def partir_torta(producto_id):
+    """Parte tortas enteras del stock en porciones para vender"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    try:
+        # Bloquea la torta mientras se parte: dos personas no pueden partir la misma
+        torta = Producto.query.filter_by(
+            id=producto_id, panaderia_id=session.get('panaderia_id')
+        ).with_for_update().populate_existing().first()
+        
+        if not torta or not torta.receta or not (torta.receta.molde or torta.porcion):
+            return jsonify({'error': 'Este producto no se parte en porciones'}), 404
+        
+        tortas = request.form.get('tortas', type=int)
+        porciones = request.form.get('porciones', type=int)
+        precio = request.form.get('precio', type=float)
+        
+        if not tortas or tortas < 1:
+            return jsonify({'error': 'Escribe cuántas tortas vas a partir'}), 400
+        if tortas > (torta.stock_actual or 0):
+            return jsonify({'error': f'Solo hay {max(torta.stock_actual or 0, 0)} de {torta.nombre} para partir'}), 400
+        if not porciones or not 2 <= porciones <= 1000:
+            return jsonify({'error': 'Escribe en cuántas porciones partes cada torta (2 o más)'}), 400
+        if not precio or not 0 < precio <= 100000000:
+            return jsonify({'error': 'Escribe a cómo vendes la porción'}), 400
+        
+        porcion = torta.partir(tortas, porciones, precio, session['user_id'])
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'mensaje': f'Listo: {tortas * porciones} porciones nuevas. Ahora hay {porcion.stock_actual} porciones '
+                       f'y {torta.stock_actual} enteras de {torta.nombre}.'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        logger.exception(f'Error al partir la torta {producto_id}: {e}')
+        return jsonify({'error': 'No se pudo partir la torta. No se cambió nada.'}), 500
+
 
 @app.route('/produccion/cancelar_orden/<int:orden_id>')
 @login_required
@@ -8435,7 +8485,7 @@ def reporte_analisis_predictivo():
             modelo.activo == True,
             modelo.stock_actual <= modelo.stock_minimo
         ).order_by(modelo.stock_actual, modelo.nombre).all()
-        if modelo is ProductoExterno or p.id not in productos_con_receta
+        if modelo is ProductoExterno or (p.id not in productos_con_receta and not p.torta_id)
     ]
     
     # ✅ UNIDADES DONADAS RECIENTES (CON FILTRO POR TENANT)

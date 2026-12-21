@@ -2364,10 +2364,9 @@ class GeneradorReportes:
             ).all()
             
             for producto in productos_produccion:
-                if producto.receta:
-                    costo_unitario = producto.receta.costo_unitario if producto.receta.costo_unitario > 0 else producto.precio_venta * 0.3
-                else:
-                    costo_unitario = producto.precio_venta * 0.3
+                if producto.torta_id and not producto.stock_actual:
+                    continue  # Porciones agotadas: no es un faltante, salen de partir la torta
+                costo_unitario = producto.costo_real or producto.precio_venta * 0.3
                 
                 valor_inventario = producto.stock_actual * costo_unitario
                 demanda_promedio = self._calcular_demanda_producto(producto.id)
@@ -2932,10 +2931,7 @@ class GeneradorReportes:
                 for detalle in venta_don.detalles:
                     if detalle.producto:
                         nombre_prod = detalle.producto.nombre
-                        if detalle.producto.receta and detalle.producto.receta.costo_unitario:
-                            costo_unit = detalle.producto.receta.costo_unitario
-                        else:
-                            costo_unit = (detalle.producto.precio_venta or 0) * 0.3
+                        costo_unit = detalle.producto.costo_real or (detalle.producto.precio_venta or 0) * 0.3
                     elif detalle.producto_externo:
                         nombre_prod = detalle.producto_externo.nombre
                         costo_unit = detalle.producto_externo.precio_compra or 0

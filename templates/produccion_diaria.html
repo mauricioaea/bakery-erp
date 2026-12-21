@@ -262,6 +262,12 @@
             flex-wrap: wrap;
         }
         .stock-acciones-simple .btn { font-size: 0.8em; padding: 5px 12px; }
+        .stock-porciones { margin-top: 8px; font-size: 0.9em; color: #6b3a86; }
+        .btn-partir { background: #9b59b6; color: white; }
+        .btn-partir:hover { background: #8e44ad; }
+        .btn-partir:disabled { background: #6c757d; opacity: 0.6; cursor: not-allowed; }
+        .partir-ganancia { background: #f0fdf4; border-left: 4px solid #28a745; border-radius: 8px; padding: 12px 15px; }
+        .partir-ganancia.perdida { background: #fef2f2; border-left-color: #dc3545; }
 
         /* ========================================
            SECCIÓN VACÍA
@@ -610,9 +616,22 @@
                         <div class="stock-barra-fill barra-{{ estado }}" style="width: {{ porcentaje }}%;"></div>
                     </div>
                     
+                    {% if receta.torta and receta.torta.porcion %}
+                    <div class="stock-porciones">🍰 <strong>{{ receta.torta.porcion.stock_actual }}</strong> porciones a {{ receta.torta.porcion.precio_venta|currency }}</div>
+                    {% endif %}
+                    
                     <div class="stock-acciones-simple">
                         <button onclick="abrirModalOrdenar({{ receta.id }})" 
                                 class="btn btn-success btn-sm">📦 Ordenar</button>
+                        {% if receta.torta %}
+                        <button type="button" onclick="abrirModalPartir(this)" class="btn btn-partir btn-sm"
+                                {% if receta.torta.stock_actual < 1 %}disabled title="No hay tortas enteras para partir"{% endif %}
+                                data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}" data-hay="{{ receta.torta.stock_actual }}"
+                                data-costo="{{ receta.torta.costo_real }}" data-precio-entera="{{ receta.torta.precio_venta }}"
+                                data-porciones="{{ receta.torta.porcion.porciones_habituales or '' if receta.torta.porcion else '' }}"
+                                data-precio="{{ receta.torta.porcion.precio_venta if receta.torta.porcion else '' }}"
+                                data-quedan="{{ receta.torta.porcion.stock_actual if receta.torta.porcion else 0 }}">🔪 Partir</button>
+                        {% endif %}
                         <a href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}" 
                            class="btn btn-warning btn-sm">⚙️ Configurar</a>
                         <a href="{{ url_for('detalle_receta', id=receta.id) }}" 
@@ -750,6 +769,40 @@
                 <div class="modal-footer">
                     <button type="button" onclick="cerrarModal()" class="btn btn-outline">❌ Cancelar</button>
                     <button type="submit" class="btn btn-success">✅ Crear orden</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================
+    MODAL: PARTIR TORTA
+    ======================================== -->
+    <div class="modal-overlay" id="modalPartir">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>🔪 Partir <span id="partirNombre"></span></h3>
+                <button type="button" class="modal-close" aria-label="Cerrar" onclick="cerrarModalPartir()">&times;</button>
+            </div>
+            <form id="formPartir" method="POST">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="partirTortas">🎂 ¿Cuántas tortas vas a partir? (hay <span id="partirHay"></span>)</label>
+                        <input type="number" id="partirTortas" name="tortas" min="1" step="1" inputmode="numeric" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="partirPorciones">🍰 ¿En cuántas porciones partes cada una?</label>
+                        <input type="number" id="partirPorciones" name="porciones" min="2" max="1000" step="1" inputmode="numeric" placeholder="Ej: 10" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="partirPrecio">💰 ¿A cómo vendes la porción?</label>
+                        <input type="number" id="partirPrecio" name="precio" min="1" step="any" inputmode="decimal" placeholder="Ej: 4000" required>
+                    </div>
+                    <div id="partirGanancia" class="partir-ganancia" role="status"></div>
+                    <p id="partirAviso" style="margin-top: 10px; color: #b45309; font-weight: 600;"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" onclick="cerrarModalPartir()" class="btn btn-outline">❌ Cancelar</button>
+                    <button type="submit" id="btnPartir" class="btn btn-success">🔪 Partir</button>
                 </div>
             </form>
         </div>
@@ -1105,6 +1158,86 @@
             boton.disabled = true;
 
             fetch(`/produccion/confirmar_produccion/${ordenPorConfirmar.id}`, {
+                method: 'POST',
+                body: new FormData(this)
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('✅ ' + data.mensaje);
+                        location.reload();
+                    } else {
+                        alert('❌ ' + data.error);
+                        boton.disabled = false;
+                    }
+                })
+                .catch(error => {
+                    alert('❌ Error de conexión');
+                    console.error('Error:', error);
+                    boton.disabled = false;
+                });
+        });
+
+        // ============================================
+        // PARTIR TORTA EN PORCIONES
+        // ============================================
+        let tortaPorPartir = null;
+        const pesos = v => (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('es-CO');
+
+        function abrirModalPartir(boton) {
+            const d = boton.dataset;
+            tortaPorPartir = {
+                id: d.id, costo: Number(d.costo), precioEntera: Number(d.precioEntera),
+                precioAntes: Number(d.precio), quedan: Number(d.quedan)
+            };
+            document.getElementById('partirNombre').textContent = d.nombre;
+            document.getElementById('partirHay').textContent = d.hay;
+            document.getElementById('partirTortas').max = d.hay;
+            document.getElementById('partirTortas').value = 1;
+            document.getElementById('partirPorciones').value = d.porciones;
+            document.getElementById('partirPrecio').value = d.precio ? Number(d.precio) : '';
+            document.getElementById('modalPartir').classList.add('active');
+            calcularPartir();
+            document.getElementById('partirPorciones').select();
+        }
+
+        function cerrarModalPartir() {
+            document.getElementById('modalPartir').classList.remove('active');
+        }
+
+        document.getElementById('modalPartir').addEventListener('click', function(e) {
+            if (e.target === this) cerrarModalPartir();
+        });
+
+        document.getElementById('formPartir').addEventListener('input', calcularPartir);
+
+        function calcularPartir() {
+            const t = tortaPorPartir;
+            const porciones = Number(document.getElementById('partirPorciones').value);
+            const precio = Number(document.getElementById('partirPrecio').value);
+            const caja = document.getElementById('partirGanancia');
+            const listo = porciones >= 2 && precio > 0;
+            const gana = porciones * precio - t.costo;
+            const resultado = v => v < 0 ? 'pierdes ' + pesos(-v) : 'ganas ' + pesos(v);
+
+            caja.classList.toggle('perdida', listo && gana < 0);
+            caja.innerHTML = listo
+                ? `<strong>Cada torta por porciones: ${resultado(gana)}</strong><br>` +
+                  `${porciones} porciones × ${pesos(precio)} = ${pesos(porciones * precio)}. La torta cuesta ${pesos(t.costo)}.<br>` +
+                  `Vendida entera a ${pesos(t.precioEntera)}: ${resultado(t.precioEntera - t.costo)}.`
+                : 'Escribe las porciones y el precio para ver cuánto ganas.';
+
+            document.getElementById('partirAviso').textContent = t.quedan > 0 && precio > 0 && precio !== t.precioAntes
+                ? `⚠️ Quedan ${t.quedan} porciones de antes a ${pesos(t.precioAntes)}: también se venderán a ${pesos(precio)}.` : '';
+        }
+
+        document.getElementById('formPartir').addEventListener('submit', function(e) {
+            e.preventDefault();
+            // Evita que un doble clic parta dos veces
+            const boton = document.getElementById('btnPartir');
+            boton.disabled = true;
+
+            fetch(`/produccion/partir_torta/${tortaPorPartir.id}`, {
                 method: 'POST',
                 body: new FormData(this)
             })
