@@ -393,6 +393,9 @@ def crear_tablas_en_orden(schema_name):
             costo_materias_primas FLOAT DEFAULT 0,
             costo_indirecto FLOAT DEFAULT 0,
             margen_ganancia FLOAT DEFAULT 0,
+            moldes_por_mezcla INTEGER,
+            molde_libras FLOAT,
+            molde_nombre VARCHAR(50),
             producto_id INTEGER,
             panaderia_id INTEGER NOT NULL REFERENCES {schema_name}.panaderias(id)
         )
@@ -1367,7 +1370,7 @@ from models import db, MODULOS_SISTEMA, ROLES_PERMISOS
 # 🆕 AHORA IMPORTAR TODOS LOS MODELOS GLOBALMENTE (ORDEN CORREGIDO)
 # 🔴 CRÍTICO: ConfiguracionPanaderia y Tenant DEBEN estar PRIMERO
 from models import ConfiguracionPanaderia, Tenant
-from models import Usuario, Producto, Venta, DetalleVenta, MateriaPrima, Receta, RecetaIngrediente, RecetaTopping, Panaderia, HistorialPrecioReceta
+from models import Usuario, Producto, Venta, DetalleVenta, MateriaPrima, Receta, MOLDES_USUALES, RecetaIngrediente, RecetaTopping, Panaderia, HistorialPrecioReceta
 from models import OrdenProduccion, Categoria, Proveedor, HistorialCompra, HistorialInventario, BajaInventario
 from models import ConfiguracionProduccion, HistorialRotacionProducto, ControlVidaUtil, Factura
 from models import ProductoExterno, CompraExterna, RegistroDiario, SaldoBanco, PagoIndividual, DepositoBancario
@@ -5366,6 +5369,27 @@ def numero_formulario(campo, defecto):
     return float(valor) if valor else float(defecto)
 
 
+def aplicar_division(receta):
+    """Guarda cómo se divide la mezcla: en moldes (tortas) o por peso de cada unidad (panes)."""
+    if request.form.get('forma_division') != 'moldes':
+        receta.moldes_por_mezcla = receta.molde_libras = receta.molde_nombre = None
+        receta.peso_unidad_gramos = numero_formulario('peso_unidad_gramos', 0)
+        if not receta.peso_unidad_gramos > 0:
+            raise ValueError('escribe el peso de cada unidad en gramos')
+        return
+
+    molde = request.form.get('molde', '')
+    cantidad = request.form.get('moldes_por_mezcla', type=int)
+    if molde != 'otro' and molde not in [str(libras) for libras, _, _ in MOLDES_USUALES]:
+        raise ValueError('elige qué molde usas')
+    if not cantidad or not 1 <= cantidad <= 10000:
+        raise ValueError('escribe cuántos moldes llenas con esta mezcla')
+
+    receta.moldes_por_mezcla = cantidad
+    receta.molde_libras = None if molde == 'otro' else float(molde)
+    receta.molde_nombre = (request.form.get('molde_nombre', '').strip()[:50] or None) if molde == 'otro' else None
+
+
 def indices_formulario(grupo):
     """Posiciones enviadas en un grupo tipo grupo[0][materia_prima_id], aunque falte alguna del medio."""
     patron = re.compile(re.escape(grupo) + r'\[(\d+)\]\[materia_prima_id\]')
@@ -5400,7 +5424,7 @@ def crear_receta():
                 nombre=request.form['nombre'],
                 descripcion=request.form.get('descripcion', ''),
                 categoria=request.form['categoria'],
-                peso_unidad_gramos=float(request.form['peso_unidad_gramos']),
+                peso_unidad_gramos=0,
                 porcentaje_perdida=numero_formulario('porcentaje_perdida', 10.0),
                 porcentaje_merma_manejo=numero_formulario('porcentaje_merma_manejo', 0.0),
                 porcentaje_cif=numero_formulario('porcentaje_cif', 45.0),
@@ -5409,6 +5433,8 @@ def crear_receta():
                 precio_venta_real=precio_venta_real,
                 panaderia_id=panaderia_actual
             )
+            
+            aplicar_division(nueva_receta)
             
             db.session.add(nueva_receta)
             db.session.flush()  # Para obtener el ID
@@ -5481,7 +5507,7 @@ def crear_receta():
                         # ✅ CORREGIDO (Opción A): cantidad_por_unidad = GRAMOS POR LOTE.
                         # El costo del lote se calcula directo: gramos_lote × costo_por_gramo.
                         # El costo unitario se obtiene dividiendo el total entre las unidades producidas.
-                        unidades_para_costo = int(peso_total_masa / nueva_receta.peso_unidad_gramos) if nueva_receta.peso_unidad_gramos > 0 else 0
+                        unidades_para_costo = nueva_receta.unidades_teoricas(peso_total_masa)
                         
                         costo_topping_total = cantidad_por_unidad * topping_mp.costo_promedio
                         costo_topping_unitario = (costo_topping_total / unidades_para_costo) if unidades_para_costo > 0 else 0
@@ -5554,7 +5580,7 @@ def crear_receta():
             flash(f'❌ No se pudo crear la receta: {str(e)}', 'error')
             return redirect(url_for('crear_receta'))
     
-    return render_template('crear_receta.html', materias_primas=materias_primas)
+    return render_template('crear_receta.html', materias_primas=materias_primas, moldes=MOLDES_USUALES)
 
 # ✅ FUNCIÓN HELPER CORREGIDA - AGREGAR panaderia_id
 def obtener_categoria_id(nombre_categoria, panaderia_id):
@@ -5601,7 +5627,7 @@ def editar_receta(id):
             receta.nombre = request.form['nombre']
             receta.descripcion = request.form.get('descripcion', '')
             receta.categoria = request.form['categoria']
-            receta.peso_unidad_gramos = float(request.form['peso_unidad_gramos'])
+            aplicar_division(receta)
             receta.porcentaje_perdida = numero_formulario('porcentaje_perdida', 10.0)
             receta.porcentaje_merma_manejo = numero_formulario('porcentaje_merma_manejo', 0.0)
             receta.porcentaje_cif = numero_formulario('porcentaje_cif', 45.0)
@@ -5677,7 +5703,7 @@ def editar_receta(id):
                     
                     if topping_mp:
                         # ✅ CORREGIDO (Opción A): gramos por lote.
-                        unidades_para_costo = int(peso_total_masa / receta.peso_unidad_gramos) if receta.peso_unidad_gramos > 0 else 0
+                        unidades_para_costo = receta.unidades_teoricas(peso_total_masa)
                         
                         costo_topping_total = cantidad_por_unidad * topping_mp.costo_promedio
                         costo_topping_unitario = (costo_topping_total / unidades_para_costo) if unidades_para_costo > 0 else 0
@@ -5726,6 +5752,7 @@ def editar_receta(id):
     return render_template('crear_receta.html', 
                          receta=receta, 
                          materias_primas=materias_primas, 
+                         moldes=MOLDES_USUALES,
                          editar=True)
     
     

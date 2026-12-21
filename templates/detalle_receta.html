@@ -548,7 +548,8 @@
                 <h5>📊 Información General</h5>
                 <table>
                     <tr><td>Categoría</td><td>{{ receta.categoria|capitalize }}</td></tr>
-                    <tr><td>Peso por unidad</td><td>{{ receta.peso_unidad_gramos|round(1) }}g</td></tr>
+                    {% if receta.molde %}<tr><td>Molde</td><td>{{ receta.molde }} · llena {{ receta.moldes_por_mezcla }}</td></tr>
+                    {% endif %}<tr><td>Peso por unidad</td><td>{{ receta.peso_unidad_gramos|round(1) }}g</td></tr>
                     <tr><td>Peso total masa</td><td>{{ receta.peso_total_masa|round(1) }}g</td></tr>
                     <tr><td>Unidades obtenidas</td><td><strong>{{ receta.unidades_obtenidas }}</strong></td></tr>
                 </table>

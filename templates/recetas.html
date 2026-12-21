@@ -615,6 +615,12 @@
                             <span class="info-label">Categoría:</span>
                             <span class="info-value">{{ receta.categoria or 'Sin categoría' }}</span>
                         </div>
+                        {% if receta.molde %}
+                        <div class="info-item">
+                            <span class="info-label">Molde:</span>
+                            <span class="info-value">{{ receta.molde }}</span>
+                        </div>
+                        {% endif %}
                         <div class="info-item">
                             <span class="info-label">Peso unidad:</span>
                             <span class="info-value">{{ receta.peso_unidad_gramos|round(1) }}g</span>

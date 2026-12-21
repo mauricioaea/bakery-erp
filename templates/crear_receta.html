@@ -99,6 +99,19 @@
             outline: none;
             box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
         }
+        .wrapper-crear_receta fieldset { border: 0; padding: 0; margin-left: 0; margin-right: 0; min-width: 0; }
+        .wrapper-crear_receta legend { font-weight: bold; font-size: 1em; color: #333; margin-bottom: 8px; padding: 0; float: none; }
+        .wrapper-crear_receta .bloque-moldes:not([hidden]) { background: #fff8f0; border-left: 4px solid #ff9800; border-radius: 5px; padding: 15px; }
+        .wrapper-crear_receta .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+        .wrapper-crear_receta .opciones-forma { grid-template-columns: 1fr 1fr; }
+        .wrapper-crear_receta .opcion { position: relative; margin: 0; cursor: pointer; font-weight: normal; }
+        .wrapper-crear_receta .opcion input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; bottom: 0; left: 50%; }
+        .wrapper-crear_receta .opcion span { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 100%; min-height: 60px; padding: 8px; border: 2px solid #ddd; border-radius: 8px; background: white; }
+        .wrapper-crear_receta .opcion:hover span { border-color: #667eea; }
+        .wrapper-crear_receta .opcion input:checked + span { border-color: #28a745; background: #eaf7ed; box-shadow: 0 0 0 1px #28a745; }
+        .wrapper-crear_receta .opcion input:focus-visible + span { outline: 3px solid rgba(102, 126, 234, 0.6); outline-offset: 2px; }
+        .wrapper-crear_receta #bloque-molde-otro { margin-top: 12px; }
+        .wrapper-crear_receta .pregunta-moldes { margin-top: 18px; }
         .wrapper-crear_receta .ingredientes-section { 
             margin-top: 30px; 
             padding-top: 20px;
@@ -282,12 +295,56 @@
                 </select>
             </div>
 
-            <div class="form-group">
+            {% set con_moldes = receta and receta.moldes_por_mezcla %}
+            <fieldset class="form-group">
+                <legend>¿Cómo divides la mezcla? *</legend>
+                <div class="opciones opciones-forma">
+                    <label class="opcion">
+                        <input type="radio" name="forma_division" value="peso" {% if not con_moldes %}checked{% endif %}>
+                        <span><strong>⚖️ Por peso</strong><small>Panes, galletas: todas pesan lo mismo</small></span>
+                    </label>
+                    <label class="opcion">
+                        <input type="radio" name="forma_division" value="moldes" {% if con_moldes %}checked{% endif %}>
+                        <span><strong>🎂 En moldes</strong><small>Tortas, ponqués, pan de molde</small></span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset class="form-group" id="bloque-peso" {% if con_moldes %}disabled hidden{% endif %}>
                 <label for="peso_unidad_gramos">Peso por Unidad (gramos) *</label>
                 <input type="number" inputmode="decimal" id="peso_unidad_gramos" name="peso_unidad_gramos" step="any" required placeholder="350" min="1"
-                       value="{{ receta.peso_unidad_gramos if receta else '' }}">
+                       value="{{ (receta.peso_unidad_gramos|round(2) if con_moldes else receta.peso_unidad_gramos) if receta else '' }}">
                 <small>Peso de cada unidad individual antes del horneado</small>
-            </div>
+            </fieldset>
+
+            <fieldset class="form-group bloque-moldes" id="bloque-moldes" {% if not con_moldes %}disabled hidden{% endif %}>
+                <fieldset>
+                    <legend>1. ¿Qué molde usas? *</legend>
+                    <div class="opciones">
+                        {% for libras, nombre, diametro in moldes %}
+                        <label class="opcion">
+                            <input type="radio" name="molde" value="{{ libras }}" required {% if con_moldes and receta.molde_libras == libras %}checked{% endif %}>
+                            <span><strong>{{ nombre }}</strong>{% if diametro %}<small>{{ diametro }}</small>{% endif %}</span>
+                        </label>
+                        {% endfor %}
+                        <label class="opcion">
+                            <input type="radio" name="molde" value="otro" required {% if con_moldes and receta.molde_libras is none %}checked{% endif %}>
+                            <span><strong>Otro</strong><small>Escribe cuál</small></span>
+                        </label>
+                    </div>
+                    <div id="bloque-molde-otro" hidden>
+                        <label for="molde_nombre">¿Cómo se llama tu molde?</label>
+                        <input type="text" id="molde_nombre" name="molde_nombre" maxlength="50" placeholder="Ej: Corazón mediano" value="{{ receta.molde_nombre or '' if receta else '' }}">
+                    </div>
+                </fieldset>
+                <div class="pregunta-moldes">
+                    <label for="moldes_por_mezcla">2. ¿Cuántos moldes llenas con esta mezcla? *</label>
+                    <input type="number" inputmode="numeric" id="moldes_por_mezcla" name="moldes_por_mezcla" step="1" min="1" max="10000" required placeholder="Ej: 4"
+                           value="{{ receta.moldes_por_mezcla or '' if receta else '' }}">
+                    <small>Cuenta todos los moldes que salen de la receta completa. No tienes que pesar nada.</small>
+                </div>
+                <div class="resumen-box" id="resumen-moldes" role="status"></div>
+            </fieldset>
 
             <div class="form-group">
                 <label for="porcentaje_perdida">% Pérdida por Horneado</label>
@@ -491,16 +548,42 @@
         });
     }
 
+    // Muestra solo las preguntas de la forma elegida; las ocultas no se envían ni se exigen
+    let formaElegida = {{ 'true' if editar else 'false' }};
+    function revisarDivision() {
+        const moldes = form.elements.forma_division.value === 'moldes';
+        $('bloque-peso').hidden = $('bloque-peso').disabled = moldes;
+        $('bloque-moldes').hidden = $('bloque-moldes').disabled = !moldes;
+        $('bloque-molde-otro').hidden = form.elements.molde.value !== 'otro';
+        return moldes;
+    }
+
+    function resumirMoldes(moldes, gramos, costo) {
+        const elegido = form.elements.molde.value, n = Math.round(gramos).toLocaleString('es-CO');
+        let texto = '👆 Elige el molde y escribe cuántos llenas.';
+        if (moldes > 0 && elegido) {
+            const nombre = form.querySelector('input[name="molde"]:checked + span strong').textContent;
+            const otro = $('molde_nombre').value.trim();
+            const cual = elegido !== 'otro' ? 'molde de ' + nombre : 'molde' + (otro ? ` (${otro})` : '');
+            texto = gramos > 0
+                ? `🎂 Cada ${cual} lleva ${n} g de mezcla y cuesta ${pesos(costo)}.`
+                : '👇 Ahora agrega los ingredientes para ver cuánto pesa y cuánto cuesta cada una.';
+        }
+        poner('resumen-moldes', texto);
+    }
+
     function calcular() {
         revisarToppings();
+        const enMoldes = revisarDivision();
         const ing = sumar('ingredientes');
         const top = sumar('toppings');
-        const pesoUnidad = numero('peso_unidad_gramos', 0);
+        const moldes = Math.floor(numero('moldes_por_mezcla', 0));
+        const pesoUnidad = enMoldes ? (moldes > 0 ? ing.gramos / moldes : 0) : numero('peso_unidad_gramos', 0);
         const merma = numero('porcentaje_merma_manejo', 0) / 100;
         const cifPct = numero('porcentaje_cif', 45);
         const margenPct = numero('margen_deseado', 30);
 
-        const teoricas = pesoUnidad > 0 ? Math.floor(ing.gramos / pesoUnidad + 1e-9) : 0;
+        const teoricas = pesoUnidad > 0 ? (enMoldes ? moldes : Math.floor(ing.gramos / pesoUnidad + 1e-9)) : 0;
         const exactas = teoricas * (1 - merma);           // 2 panes con 2% de merma = 1,96
         const unidades = Math.floor(exactas + 0.5);       // las que se muestran
         // Misma fórmula que Receta.aplicar_calculos (models.py)
@@ -525,6 +608,7 @@
         poner('precio-unidad', pesos(precio));
         $('aviso-unidades').hidden = !(ing.gramos > 0 && pesoUnidad > 0 && unidades === 0);
 
+        if (enMoldes) resumirMoldes(moldes, pesoUnidad, costoUnidad);
         comparar(numero('precio_venta_real', 0), precio, costoUnidad);
     }
 
@@ -561,7 +645,14 @@
     $('btn-agregar-ingrediente').addEventListener('click', () => agregarFila('ingredientes'));
     $('btn-agregar-topping').addEventListener('click', () => agregarFila('toppings'));
     form.addEventListener('input', calcular);
-    form.addEventListener('change', calcular);
+    form.addEventListener('change', e => {
+        // En una receta nueva, "Torta" propone los moldes; si el panadero ya eligió, se respeta
+        if (e.target.name === 'forma_division') formaElegida = true;
+        if (e.target.id === 'categoria' && !formaElegida) {
+            form.elements.forma_division.value = e.target.value === 'torta' ? 'moldes' : 'peso';
+        }
+        calcular();
+    });
     form.addEventListener('click', e => {
         const boton = e.target.closest('.btn-remove');
         if (!boton) return;

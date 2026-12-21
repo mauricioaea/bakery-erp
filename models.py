@@ -656,6 +656,18 @@ class MateriaPrima(db.Model):
     def __repr__(self):
         return f'<MateriaPrima {self.nombre} (Panadería {self.panaderia_id})>'
     
+# Moldes usuales en panadería: (libras, nombre, diámetro aproximado).
+# Las libras son el nombre comercial del molde, NO el peso de la mezcla que lleva.
+MOLDES_USUALES = (
+    (0.25, '¼ de libra', '15–18 cm'),
+    (0.5, '½ libra', '20–22 cm'),
+    (0.75, '¾ de libra', ''),
+    (1.0, '1 libra', '25–26 cm'),
+    (1.5, '1½ libras', '29 cm'),
+    (2.0, '2 libras (1 kilo)', '33 cm'),
+)
+
+
 class Receta(db.Model):
     __tablename__ = 'recetas'
     id = db.Column(db.Integer, primary_key=True)
@@ -684,6 +696,11 @@ class Receta(db.Model):
     costo_materias_primas = db.Column(db.Float, default=0)  # Costo solo de materias primas
     costo_indirecto = db.Column(db.Float, default=0)  # Costos indirectos (CIF)
     margen_ganancia = db.Column(db.Float, default=0)  # Margen de ganancia teórico
+    
+    # MOLDES (tortas, ponqués, pan de molde). Sin moldes_por_mezcla, la masa se divide por peso
+    moldes_por_mezcla = db.Column(db.Integer, nullable=True)  # Cuántos moldes llena la mezcla
+    molde_libras = db.Column(db.Float, nullable=True)  # Tamaño comercial; vacío = "Otro"
+    molde_nombre = db.Column(db.String(50), nullable=True)  # Nombre del molde cuando es "Otro"
     
     
      # =============================================
@@ -714,15 +731,30 @@ class Receta(db.Model):
         return (self.categoria or '').strip().lower() in ('pan', 'panaderia', 'panadería')
 
     @property
+    def molde(self):
+        """Nombre del molde que usa la receta, o None si se divide por peso"""
+        if not self.moldes_por_mezcla:
+            return None
+        for libras, nombre, _ in MOLDES_USUALES:
+            if self.molde_libras == libras:
+                return nombre
+        return self.molde_nombre or 'Otro'
+
+    def unidades_teoricas(self, peso_total_masa):
+        """Unidades del lote antes de la merma: los moldes que llena, o masa ÷ peso por unidad"""
+        if self.moldes_por_mezcla:
+            return self.moldes_por_mezcla
+        if not self.peso_unidad_gramos or self.peso_unidad_gramos <= 0:
+            return 0
+        return math.floor((peso_total_masa or 0) / self.peso_unidad_gramos + 1e-9)
+
+    @property
     def unidades_exactas(self):
         """Unidades para vender del lote, con decimales: 2 panes con 2% de merma = 1,96.
 
         Es el promedio a lo largo de muchos lotes y es entre lo que se reparte el costo.
         """
-        if not self.peso_unidad_gramos or self.peso_unidad_gramos <= 0:
-            return 0
-        teoricas = math.floor((self.peso_total_masa or 0) / self.peso_unidad_gramos + 1e-9)
-        return teoricas * (1 - (self.porcentaje_merma_manejo or 0) / 100)
+        return self.unidades_teoricas(self.peso_total_masa) * (1 - (self.porcentaje_merma_manejo or 0) / 100)
 
     @property
     def costo_unitario(self):
@@ -745,6 +777,10 @@ class Receta(db.Model):
         self.costo_materias_primas = costo_materias_primas
         self.costo_indirecto = costo_materias_primas * self.porcentaje_cif / 100
         self.costo_total = self.costo_materias_primas + self.costo_indirecto
+
+        # Con moldes, el peso de cada unidad sale de repartir la mezcla
+        if self.moldes_por_mezcla:
+            self.peso_unidad_gramos = peso_total_masa / self.moldes_por_mezcla
 
         # La pérdida de horneado solo cambia el peso final; la merma de manejo reduce las unidades
         self.peso_horneado_unidad = self.peso_unidad_gramos * (1 - self.porcentaje_perdida / 100)
@@ -774,7 +810,7 @@ class Receta(db.Model):
             peso += ingrediente.cantidad_gramos
             costo += ingrediente.costo_ingrediente
 
-        teoricas = math.floor(peso / self.peso_unidad_gramos + 1e-9) if self.peso_unidad_gramos else 0
+        teoricas = self.unidades_teoricas(peso)
         for topping in self.toppings:
             if topping.activo and topping.materia_prima:
                 # cantidad_por_unidad son los gramos del lote completo
