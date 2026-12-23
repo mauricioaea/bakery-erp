@@ -177,6 +177,24 @@
         /* ========================================
            STOCK EN VITRINA (TARJETAS SIMPLIFICADAS)
         ======================================== */
+        .resumen-vitrina { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 25px; padding: 12px 15px; background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+        .resumen-titulo { font-weight: 700; color: #1a1a2e; margin-right: 6px; }
+        .chip { min-height: 40px; padding: 6px 14px; border: 2px solid #dee2e6; border-radius: 20px; background: white; color: #333; font-size: 0.95em; cursor: pointer; }
+        .chip:hover { border-color: #667eea; }
+        .chip:focus-visible { outline: 3px solid rgba(102,126,234,0.6); outline-offset: 2px; }
+        .chip[aria-pressed="true"] { border-color: #667eea; background: #667eea; color: white; }
+        .chip-critico { border-color: #f5c2c7; }
+        .chip-bajo { border-color: #ffe08a; }
+        .filtros-vitrina { margin-bottom: 15px; }
+        .filtros-vitrina input[type="search"] { width: 100%; max-width: 420px; min-height: 44px; padding: 8px 14px; border: 2px solid #e9ecef; border-radius: 10px; font-size: 1em; margin-bottom: 10px; }
+        .filtros-vitrina input[type="search"]:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 3px rgba(102,126,234,0.15); }
+        .chips-categorias { display: flex; flex-wrap: wrap; gap: 8px; }
+        .filtro-activo { margin-top: 10px; color: #555; }
+        .filtro-activo button { background: none; border: none; padding: 6px; color: #0b5ed7; text-decoration: underline; cursor: pointer; font-size: 1em; }
+        .grupo-titulo { font-size: 1.05em; color: #444; margin: 10px 0; padding-bottom: 6px; border-bottom: 1px dashed #ddd; }
+        .stock-card-simple[hidden], .grupo-vitrina[hidden] { display: none; }
+        .chip.activo { border-color: #667eea; background: #667eea; color: white; }
+        .sin-resultados { text-align: center; color: #888; padding: 25px; }
         .stock-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -512,30 +530,14 @@
         <!-- ========================================
         SECCIÓN 1: ALERTAS PRIORITARIAS
         ======================================== -->
-        {% if alertas %}
-        <div class="alertas-prioritarias">
-            {% for alerta in alertas %}
-                {% if alerta.nivel == 'critico' %}
-                <div class="alerta-item alerta-critica">
-                    <span class="alerta-mensaje">🔴 <strong>¡STOCK CRÍTICO!</strong> {{ alerta.mensaje }}</span>
-                    <span class="alerta-accion">
-                        <button onclick="abrirModalOrdenar({{ alerta.receta_id }})" 
-                                class="btn btn-danger btn-sm">▶ Ordenar Ahora</button>
-                    </span>
-                </div>
-                {% elif alerta.nivel == 'advertencia' %}
-                <div class="alerta-item alerta-advertencia">
-                    <span class="alerta-mensaje">🟡 <strong>Stock Bajo:</strong> {{ alerta.mensaje }}</span>
-                    <span class="alerta-accion">
-                        <button onclick="abrirModalOrdenar({{ alerta.receta_id }})" 
-                                class="btn btn-warning btn-sm">▶ Ordenar</button>
-                    </span>
-                </div>
-                {% else %}
-                <div class="alerta-item alerta-info">
-                    <span class="alerta-mensaje">🔵 <strong>Información:</strong> {{ alerta.mensaje }}</span>
-                </div>
-                {% endif %}
+        {# Resumen de la vitrina: cada número muestra solo esas tarjetas #}
+        {% if grupos %}
+        <div class="resumen-vitrina" role="group" aria-label="Filtrar la vitrina por estado">
+            <span class="resumen-titulo">¿Cómo está la vitrina?</span>
+            {% for clave, texto in [('critico', '🔴 Crítico'), ('bajo', '🟡 Bajo'), ('medio', '🟠 Medio'), ('optimo', '🟢 Óptimo'), ('alto', '🔵 Sobra')] %}
+            {% if resumen[clave] %}
+            <button type="button" class="chip chip-{{ clave }}" data-estado="{{ clave }}" aria-pressed="false">{{ texto }} <strong>{{ resumen[clave] }}</strong></button>
+            {% endif %}
             {% endfor %}
         </div>
         {% endif %}
@@ -611,15 +613,31 @@
                 </small>
             </div>
 
-            <div class="stock-grid">
-                {% for familia in familias %}
+            <div class="filtros-vitrina">
+                <input type="search" id="buscarVitrina" placeholder="🔎 Buscar un producto..." aria-label="Buscar un producto en la vitrina" autocomplete="off">
+                {% if grupos|length > 1 %}
+                <div class="chips-categorias" role="group" aria-label="Filtrar por categoría">
+                    <button type="button" class="chip activo" data-categoria="" aria-pressed="true">Todo</button>
+                    {% for grupo in grupos %}
+                    <button type="button" class="chip" data-categoria="{{ grupo.clave }}" aria-pressed="false">{{ grupo.nombre }} <strong>{{ grupo.familias|length }}</strong></button>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <p class="filtro-activo" id="filtroActivo" hidden></p>
+            </div>
+
+            {% for grupo in grupos %}
+            <section class="grupo-vitrina" data-categoria="{{ grupo.clave }}">
+                {% if grupos|length > 1 %}<h3 class="grupo-titulo">{{ grupo.nombre }}</h3>{% endif %}
+                <div class="stock-grid">
+                {% for familia in grupo.familias %}
                 {% if familia.tamanos|length == 1 %}
                 {% set receta = familia.tamanos[0] %}
                     {% set estado = 'critico' if receta.stock_actual <= receta.stock_minimo else 'bajo' if receta.stock_actual <= receta.stock_minimo * 2 else 'medio' if receta.stock_actual <= receta.stock_minimo * 3 else 'optimo' %}
                     {% set porcentaje = ((receta.stock_actual / receta.stock_maximo) * 100)|round(0) if receta.stock_maximo and receta.stock_maximo > 0 else 0 %}
                     {% set porcentaje = 100 if porcentaje > 100 else porcentaje %}
                     
-                    <div class="stock-card-simple {{ estado }}" data-receta-id="{{ receta.id }}">
+                    <div class="stock-card-simple {{ estado }}" data-receta-id="{{ receta.id }}" data-estado="{{ familia.estado }}" data-alto="{{ 'si' if familia.alto else '' }}" data-buscar="{{ familia.buscar }}">
                         <div class="stock-header-simple">
                             <span class="stock-nombre">🍞 {{ receta.nombre }}</span>
                             <span class="stock-badge-simple badge-{{ estado }}">
@@ -679,7 +697,7 @@
                     {% if n < ns.peor %}{% set ns.peor = n %}{% endif %}
                 {% endfor %}
                 {% set estado = ['', 'critico', 'bajo', 'medio', 'optimo'][ns.peor] %}
-                <div class="stock-card-simple {{ estado }}" data-receta-id="{{ familia.id }}">
+                <div class="stock-card-simple {{ estado }}" data-receta-id="{{ familia.id }}" data-estado="{{ familia.estado }}" data-alto="{{ 'si' if familia.alto else '' }}" data-buscar="{{ familia.buscar }}">
                     <div class="stock-header-simple">
                         <span class="stock-nombre">🎂 {{ familia.nombre }}</span>
                         <span class="stock-badge-simple badge-{{ estado }}">
@@ -722,7 +740,10 @@
                 </div>
                 {% endif %}
                 {% endfor %}
-            </div>
+                </div>
+            </section>
+            {% endfor %}
+            <p class="sin-resultados" id="sinResultados" hidden>No hay productos con ese filtro.</p>
         </div>
 
         <!-- ========================================
@@ -1510,6 +1531,69 @@
                     boton.disabled = false;
                 });
         }
+
+        // ============================================
+        // VITRINA: filtrar por estado, categoría y nombre
+        // ============================================
+        const filtro = { estado: '', categoria: '', texto: '' };
+        const sinTildes = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const nombresEstado = { critico: 'Crítico', bajo: 'Bajo', medio: 'Medio', optimo: 'Óptimo', alto: 'Sobra' };
+
+        function filtrarVitrina() {
+            let visibles = 0;
+            document.querySelectorAll('.grupo-vitrina').forEach(grupo => {
+                const enGrupo = !filtro.categoria || grupo.dataset.categoria === filtro.categoria;
+                let enEsteGrupo = 0;
+                grupo.querySelectorAll('.stock-card-simple').forEach(tarjeta => {
+                    const d = tarjeta.dataset;
+                    const ver = enGrupo
+                        && (!filtro.estado || (filtro.estado === 'alto' ? d.alto === 'si' : d.estado === filtro.estado))
+                        && (!filtro.texto || d.buscar.includes(filtro.texto));
+                    tarjeta.hidden = !ver;
+                    if (ver) enEsteGrupo++;
+                });
+                grupo.hidden = !enEsteGrupo;
+                visibles += enEsteGrupo;
+            });
+            document.getElementById('sinResultados').hidden = visibles > 0;
+            const aviso = document.getElementById('filtroActivo');
+            aviso.hidden = !filtro.estado;
+            if (filtro.estado) {
+                aviso.textContent = `Mostrando solo: ${nombresEstado[filtro.estado]}. `;
+                const todo = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Ver todo' });
+                todo.addEventListener('click', () => elegirEstado(''));
+                aviso.append(todo);
+            }
+        }
+
+        function marcar(selector, atributo, valor) {
+            document.querySelectorAll(selector).forEach(chip => {
+                const activo = chip.dataset[atributo] === valor;
+                chip.setAttribute('aria-pressed', activo);
+                chip.classList.toggle('activo', activo);
+            });
+        }
+
+        function elegirEstado(estado) {
+            filtro.estado = filtro.estado === estado ? '' : estado;
+            marcar('.resumen-vitrina .chip', 'estado', filtro.estado);
+            filtrarVitrina();
+        }
+
+        document.querySelectorAll('.resumen-vitrina .chip').forEach(chip => chip.addEventListener('click', () => {
+            elegirEstado(chip.dataset.estado);
+            if (filtro.estado) document.getElementById('stockVitrina').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }));
+        document.querySelectorAll('.chips-categorias .chip').forEach(chip => chip.addEventListener('click', () => {
+            filtro.categoria = chip.dataset.categoria;
+            marcar('.chips-categorias .chip', 'categoria', filtro.categoria);
+            filtrarVitrina();
+        }));
+        const buscador = document.getElementById('buscarVitrina');
+        if (buscador) buscador.addEventListener('input', () => {
+            filtro.texto = sinTildes(buscador.value);
+            filtrarVitrina();
+        });
 
         function cancelarOrden(ordenId) {
             if (!confirm('¿Estás seguro de cancelar esta orden de producción?')) {

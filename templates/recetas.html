@@ -573,7 +573,7 @@
                     {% set categorias = recetas|map(attribute='categoria')|unique|list %}
                     {% for cat in categorias %}
                         {% if cat %}
-                        <option value="{{ cat }}">{{ cat }}</option>
+                        <option value="{{ cat }}">{{ cat|categoria_receta }}</option>
                         {% endif %}
                     {% endfor %}
                 </select>
@@ -613,7 +613,7 @@
                     <div class="info-grid">
                         <div class="info-item">
                             <span class="info-label">Categoría:</span>
-                            <span class="info-value">{{ receta.categoria or 'Sin categoría' }}</span>
+                            <span class="info-value">{{ receta.categoria|categoria_receta }}</span>
                         </div>
                         {% if receta.tamano_de_id %}
                         <div class="info-item">

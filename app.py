@@ -1,6 +1,7 @@
 import os
 import re
 import math
+import unicodedata
 import uuid
 import json
 import logging
@@ -5636,12 +5637,32 @@ def crear_receta():
     return render_template('crear_receta.html', materias_primas=materias_primas, moldes=MOLDES_USUALES)
 
 # ✅ FUNCIÓN HELPER CORREGIDA - AGREGAR panaderia_id
+def sin_tildes(texto):
+    """Texto en minúscula y sin tildes, para comparar y buscar"""
+    return ''.join(c for c in unicodedata.normalize('NFD', texto or '')
+                   if unicodedata.category(c) != 'Mn').lower().strip()
+
+
+# Categorías de receta: la clave que guarda el formulario y el nombre que se muestra
+CATEGORIAS_RECETA = {'pan': 'Panadería', 'torta': 'Tortas', 'galleta': 'Galletas',
+                     'pasteleria': 'Pastelería', 'bolleria': 'Bollería', 'otro': 'Otros'}
+_CATEGORIA_IGUAL = {'panaderia': 'pan', 'panes': 'pan', 'tortas': 'torta', 'galletas': 'galleta'}
+
+
+def clave_categoria_receta(categoria):
+    """La misma categoría escrita distinto ("Panadería", "pan") da la misma clave"""
+    clave = sin_tildes(categoria) or 'otro'
+    return _CATEGORIA_IGUAL.get(clave, clave)
+
+
 def obtener_categoria_id(nombre_categoria, panaderia_id):
     """Obtiene el ID de categoría basado en el nombre - crea si no existe"""
     # Normalizar nombre de categoría
     nombre_categoria = nombre_categoria.strip().title()
     # El formulario envía estas dos sin tilde: usar la categoría ya existente
-    nombre_categoria = {'Pasteleria': 'Pastelería', 'Bolleria': 'Bollería'}.get(nombre_categoria, nombre_categoria)
+    # "Pan" del formulario es la misma "Panadería" que ya existe: no se crea otra
+    nombre_categoria = {'Pasteleria': 'Pastelería', 'Bolleria': 'Bollería',
+                        'Pan': 'Panadería', 'Panaderia': 'Panadería'}.get(nombre_categoria, nombre_categoria)
     
     # ✅ CORREGIDO: Filtrar categoría por tenant
     categoria = Categoria.query.filter_by(nombre=nombre_categoria, panaderia_id=panaderia_id).first()
@@ -6108,6 +6129,9 @@ def diagnostico_productos():
 
 
 
+ORDEN_ESTADO = ['critico', 'bajo', 'medio', 'optimo']
+
+
 @app.route('/produccion_diaria')
 @permisos_requeridos('produccion', 'ver')
 @permisos_requeridos('produccion', 'ver')
@@ -6207,6 +6231,9 @@ def produccion_diaria():
             })
         
         recetas_con_stock.append({
+            'estado': ('critico' if stock_actual <= stock_minimo_personalizado
+                       else 'bajo' if stock_actual <= stock_minimo_personalizado * 2
+                       else 'medio' if stock_actual <= stock_minimo_personalizado * 3 else 'optimo'),
             'id': receta.id,
             'nombre': receta.nombre,
             'stock_actual': stock_actual,
@@ -6227,7 +6254,8 @@ def produccion_diaria():
     for receta, datos in zip(recetas_activas, recetas_con_stock):
         principal = receta.principal or receta
         familia = familias.setdefault(principal.id, {
-            'id': principal.id, 'nombre': principal.nombre, 'en_moldes': bool(principal.molde), 'tamanos': []})
+            'id': principal.id, 'nombre': principal.nombre, 'en_moldes': bool(principal.molde),
+            'categoria': principal.categoria, 'tamanos': []})
         familia['tamanos'].append(datos)
     for familia in familias.values():
         familia['tamanos'].sort(key=lambda t: t['libras'])
@@ -6237,6 +6265,24 @@ def produccion_diaria():
         familia['para_partir'] = [{
             'id': t.id, 'molde': t.receta.molde, 'hay': t.stock_actual or 0, 'costo': t.costo_real,
             'precio': t.precio_venta, 'porciones': t.porciones_sugeridas} for t in tortas]
+        # La tarjeta muestra el peor estado de sus tamaños
+        familia['estado'] = min((t['estado'] for t in familia['tamanos']), key=ORDEN_ESTADO.index)
+        familia['alto'] = any(t['stock_actual'] >= t['stock_maximo'] for t in familia['tamanos'])
+        familia['buscar'] = sin_tildes(' '.join([familia['nombre']] + [t['nombre'] for t in familia['tamanos']]))
+    
+    # La vitrina se agrupa por categoría; en cada grupo, primero lo que falta producir
+    grupos = {}
+    for familia in familias.values():
+        clave = clave_categoria_receta(familia['categoria'])
+        grupo = grupos.setdefault(clave, {
+            'clave': clave, 'familias': [],
+            'nombre': CATEGORIAS_RECETA.get(clave, (familia['categoria'] or '').strip().capitalize())})
+        grupo['familias'].append(familia)
+    for grupo in grupos.values():
+        grupo['familias'].sort(key=lambda f: (ORDEN_ESTADO.index(f['estado']), sin_tildes(f['nombre'])))
+    grupos = sorted(grupos.values(), key=lambda g: (g['clave'] == 'otro', sin_tildes(g['nombre'])))
+    resumen = {estado: sum(f['estado'] == estado for f in familias.values()) for estado in ORDEN_ESTADO}
+    resumen['alto'] = sum(f['alto'] for f in familias.values())
     
     
     
@@ -6244,7 +6290,7 @@ def produccion_diaria():
     ordenes_activas = OrdenProduccion.query.filter(
         OrdenProduccion.estado.in_(['PENDIENTE', 'EN_PRODUCCION']),
         OrdenProduccion.panaderia_id == panaderia_actual  # ← FILTRO MULTICLIENTE
-    ).order_by(OrdenProduccion.fecha_produccion.desc()).limit(10).all()
+    ).order_by(OrdenProduccion.fecha_produccion.desc()).all()  # Todas: una orden que no se ve no se puede iniciar ni confirmar
     
     # ✅ Obtener órdenes completadas del día SOLO de esta panadería
     hoy = datetime.now().date()
@@ -6261,6 +6307,8 @@ def produccion_diaria():
     return render_template('produccion_diaria.html',
                          recetas_con_stock=recetas_con_stock,
                          familias=list(familias.values()),
+                         grupos=grupos,
+                         resumen=resumen,
                          ordenes_activas=ordenes_activas,
                          todas_las_ordenes_completadas=ordenes_completadas_hoy_db,
                          alertas=alertas)
@@ -7665,6 +7713,14 @@ def dashboard_externos():
 # =============================================
 # 🆕 FILTRO DE MONEDA MULTI-PAÍS
 # =============================================
+@app.template_filter('categoria_receta')
+def nombre_categoria_receta(categoria):
+    """Nombre para mostrar: "pan" y "Panadería" se ven igual (Panadería)"""
+    if not categoria:
+        return 'Sin categoría'
+    return CATEGORIAS_RECETA.get(clave_categoria_receta(categoria), categoria.strip().capitalize())
+
+
 @app.template_filter('currency')
 def format_currency(value, config_moneda=None):
     """
