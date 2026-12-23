@@ -6267,6 +6267,7 @@ def produccion_diaria():
         familia['tamanos'].sort(key=lambda t: t['libras'])
         tortas = [t['torta'] for t in familia['tamanos'] if t['torta']]
         familia['porcion'] = tortas[0].porcion_venta if tortas else None
+        familia['porcion_vendidas'] = calcular_ventas_hoy(familia['porcion'].nombre, datetime.now().date()) if familia['porcion'] else 0
         familia['corte'] = next(((t, t.ultimo_corte) for t in tortas if t.ultimo_corte), None)
         familia['para_partir'] = [{
             'id': t.id, 'molde': t.receta.molde, 'hay': t.stock_actual or 0, 'costo': t.costo_real,

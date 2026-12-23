@@ -871,11 +871,11 @@
                             {% endfor %}
                             {% if familia.porcion %}
                             <tr class="fila-porciones">
-                                <td class="izq">🍰 {{ familia.porcion.nombre }}</td>
+                                <td class="izq">🍰 {{ familia.porcion.nombre }} · {{ familia.porcion.precio_venta|currency }}</td>
                                 <td><strong>{{ familia.porcion.stock_actual }}</strong></td>
                                 <td>—</td>
-                                <td>—</td>
-                                <td>a {{ familia.porcion.precio_venta|currency }}</td>
+                                <td>{{ familia.porcion_vendidas }}</td>
+                                <td>{% if familia.porcion.stock_actual <= 0 %}<span class="stock-badge-simple badge-critico">AGOTADA</span>{% else %}—{% endif %}</td>
                                 <td class="no-imprimir"></td>
                             </tr>
                             {% endif %}
