@@ -513,21 +513,41 @@ class Producto(db.Model):
         """Costo por unidad: el de su receta; sin receta, el guardado. 0 si no se conoce"""
         return (self.receta.costo_unitario if self.receta else 0) or self.costo_compra or 0
 
+    @property
+    def torta_principal(self):
+        """La torta de la receta principal: todos sus tamaños comparten una sola porción"""
+        principal = self.receta.principal if self.receta else None
+        return principal.producto if principal and principal.producto else self
+
+    @property
+    def porcion_venta(self):
+        """La porción en que se parte esta torta (la misma para todos sus tamaños)"""
+        return self.torta_principal.porcion
+
+    @property
+    def porciones_sugeridas(self):
+        """En cuántas porciones se suele partir este tamaño"""
+        return self.porciones_habituales or (self.porcion.porciones_habituales if self.porcion else None)
+
     def partir(self, tortas, porciones, precio, usuario_id):
         """Parte tortas enteras en porciones: resta las tortas, suma las porciones y lo anota.
 
         porciones: las que salen de CADA torta. El precio es el que escribió el panadero.
         Si quedaban porciones, su costo se promedia con el de las nuevas.
         """
-        porcion, nuevas = self.porcion, tortas * porciones
+        principal = self.torta_principal
+        porcion, nuevas = principal.porcion, tortas * porciones
         if not porcion:
-            porcion = Producto(categoria_id=self.categoria_id, stock_actual=0, stock_minimo=0, costo_compra=0,
-                               tipo_producto='produccion', vida_util_dias=self.vida_util_dias,
-                               panaderia_id=self.panaderia_id, torta=self)
+            porcion = Producto(categoria_id=principal.categoria_id, stock_actual=0, stock_minimo=0, costo_compra=0,
+                               tipo_producto='produccion', vida_util_dias=principal.vida_util_dias,
+                               panaderia_id=self.panaderia_id, torta=principal)
             db.session.add(porcion)
-        self.sincronizar_porcion()
+        principal.sincronizar_porcion()
         porcion.precio_venta = precio
-        porcion.porciones_habituales = porciones
+        # Cada tamaño recuerda sus porciones; las de la principal también sirven para la proyección
+        self.porciones_habituales = porciones
+        if principal is self:
+            porcion.porciones_habituales = porciones
         porcion.activo = True
 
         antes_torta, antes_porcion = self.stock_actual, max(porcion.stock_actual or 0, 0)
@@ -551,18 +571,22 @@ class Producto(db.Model):
 
         Se puede mientras todas sus porciones sigan en el stock y no se haya deshecho ya.
         """
-        if not self.porcion:
+        porcion = self.porcion_venta
+        if not porcion:
             return None
         corte, entera = (
             HistorialInventario.query.filter(
                 HistorialInventario.producto_id == producto.id,
                 HistorialInventario.tipo_movimiento.in_(('particion_torta', 'deshacer_corte'))
             ).order_by(HistorialInventario.id.desc()).first()
-            for producto in (self.porcion, self)
+            for producto in (porcion, self)
         )
         if not corte or not entera or corte.tipo_movimiento != 'particion_torta':
             return None
-        if (self.porcion.stock_actual or 0) < corte.cantidad_nueva:
+        # La porción es de todos los tamaños: el último corte tiene que ser de este
+        if entera.tipo_movimiento != 'particion_torta' or entera.observaciones != corte.observaciones:
+            return None
+        if (porcion.stock_actual or 0) < corte.cantidad_nueva:
             return None
         return {'tortas': int(entera.cantidad_utilizada), 'porciones': int(corte.cantidad_utilizada)}
 
@@ -571,7 +595,7 @@ class Producto(db.Model):
 
         El precio de la porción no se toca: solo cambia cuando el panadero lo escribe.
         """
-        corte, porcion = self.ultimo_corte, self.porcion
+        corte, porcion = self.ultimo_corte, self.porcion_venta
         if not corte:
             return None
 
@@ -595,9 +619,9 @@ class Producto(db.Model):
         return corte
 
     def sincronizar_porcion(self):
-        """La porción siempre lleva el nombre y la categoría de su torta"""
+        """La porción siempre lleva el nombre (sin el tamaño) y la categoría de su torta"""
         if self.porcion:
-            self.porcion.nombre = f'Porción de {self.nombre}'[:100]
+            self.porcion.nombre = f'Porción de {self.receta.nombre if self.receta else self.nombre}'[:100]
             self.porcion.categoria_id = self.categoria_id
             self.porcion.es_pan = self.es_pan
 
@@ -802,6 +826,13 @@ class Receta(db.Model):
     molde_libras = db.Column(db.Float, nullable=True)  # Tamaño comercial; vacío = "Otro"
     molde_nombre = db.Column(db.String(50), nullable=True)  # Nombre del molde cuando es "Otro"
     
+    # TAMAÑOS: la misma torta en otro molde es una receta ligada a la principal, con su propio
+    # producto, precio y stock. Sus ingredientes salen de la principal: nunca se editan aparte
+    tamano_de_id = db.Column(db.Integer, db.ForeignKey('recetas.id'), nullable=True)
+    tamano_parte = db.Column(db.Float, nullable=True)  # Mezcla que lleva frente a UNA torta de la principal
+    principal = db.relationship('Receta', foreign_keys=[tamano_de_id], remote_side=[id],
+                                backref=db.backref('tamanos', order_by='Receta.molde_libras'))
+    
     
      # =============================================
     # ✅ NUEVO: RELACIÓN CON PRODUCTO (PASO 1.1)
@@ -839,6 +870,50 @@ class Receta(db.Model):
             if self.molde_libras == libras:
                 return nombre
         return self.molde_nombre or 'Otro'
+
+    @property
+    def nombre_en_venta(self):
+        """Nombre en el Punto de Venta: si la torta tiene varios tamaños, cada una dice el suyo"""
+        principal = self.principal or self
+        if principal is self and not self.tamanos:
+            return self.nombre[:100]
+        # El producto admite 100 letras: se recorta la torta, nunca el tamaño
+        fin = f' {self.molde}'
+        return principal.nombre[:100 - len(fin)] + fin
+
+    def sincronizar_con_principal(self):
+        """Pone al día un tamaño con su receta principal: nombre, ingredientes, toppings y costo.
+
+        Nunca toca el precio real ni el del Punto de Venta.
+        """
+        principal = self.principal
+        self.nombre = f'{principal.nombre} {self.molde}'
+        for campo in ('descripcion', 'categoria', 'porcentaje_perdida', 'porcentaje_merma_manejo',
+                      'porcentaje_cif', 'margen_deseado'):
+            setattr(self, campo, getattr(principal, campo))
+
+        # La receta del tamaño es para UN molde
+        self.moldes_por_mezcla = 1
+        factor = self.tamano_parte / principal.moldes_por_mezcla
+        with db.session.no_autoflush:
+            self.ingredientes = [RecetaIngrediente(
+                materia_prima=i.materia_prima, cantidad=i.cantidad_gramos * factor,
+                cantidad_gramos=i.cantidad_gramos * factor, porcentaje_aplicado=i.porcentaje_aplicado,
+                unidad_medida=i.unidad_medida, panaderia_id=self.panaderia_id
+            ) for i in principal.ingredientes]
+            self.toppings = [RecetaTopping(
+                materia_prima=t.materia_prima, sub_receta_id=t.sub_receta_id,
+                cantidad_por_unidad=t.cantidad_por_unidad * factor, unidad_medida=t.unidad_medida,
+                panaderia_id=self.panaderia_id, activo=True
+            ) for t in principal.toppings if t.activo]
+            self.actualizar_costos()
+
+            if self.producto:
+                self.producto.nombre = self.nombre_en_venta
+                self.producto.es_pan = self.es_pan
+                if principal.producto:
+                    self.producto.categoria_id = principal.producto.categoria_id
+                self.producto.sincronizar_porcion()
 
     def unidades_teoricas(self, peso_total_masa):
         """Unidades del lote antes de la merma: los moldes que llena, o masa ÷ peso por unidad"""

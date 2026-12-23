@@ -112,6 +112,9 @@
         .wrapper-crear_receta .opcion input:focus-visible + span { outline: 3px solid rgba(102, 126, 234, 0.6); outline-offset: 2px; }
         .wrapper-crear_receta #bloque-molde-otro { margin-top: 12px; }
         .wrapper-crear_receta .pregunta-moldes { margin-top: 18px; }
+        .wrapper-crear_receta .aviso-tamano { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: #e8f4fd; color: #0c4a6e; font-size: 0.95em; }
+        .wrapper-crear_receta .aviso-tamano.cambia { background: #fef3c7; color: #78350f; }
+        .wrapper-crear_receta .aviso-tamano a { color: inherit; font-weight: bold; text-decoration: underline; }
         .wrapper-crear_receta .ingredientes-section { 
             margin-top: 30px; 
             padding-top: 20px;
@@ -336,6 +339,12 @@
                         <label for="molde_nombre">¿Cómo se llama tu molde?</label>
                         <input type="text" id="molde_nombre" name="molde_nombre" maxlength="50" placeholder="Ej: Corazón mediano" value="{{ receta.molde_nombre or '' if receta else '' }}">
                     </div>
+                    {% if editar and con_moldes %}
+                    <div class="aviso-tamano" id="aviso-tamano" role="status">
+                        <span id="aviso-cambia" hidden>⚠️ Vas a <strong>cambiar</strong> el molde: esta torta ya no será la de {{ receta.molde }}.<br></span>
+                        💡 ¿También la haces en otro tamaño? No cambies este molde: <a href="{{ url_for('agregar_tamano', id=receta.id) }}">agrégalo aparte aquí</a>.
+                    </div>
+                    {% endif %}
                 </fieldset>
                 <div class="pregunta-moldes">
                     <label for="moldes_por_mezcla">2. ¿Cuántos moldes llenas con esta mezcla? *</label>
@@ -555,6 +564,11 @@
         $('bloque-peso').hidden = $('bloque-peso').disabled = moldes;
         $('bloque-moldes').hidden = $('bloque-moldes').disabled = !moldes;
         $('bloque-molde-otro').hidden = form.elements.molde.value !== 'otro';
+        if ($('aviso-tamano')) {
+            const cambia = [...form.elements.molde].some(m => m.checked !== m.defaultChecked);
+            $('aviso-cambia').hidden = !cambia;
+            $('aviso-tamano').classList.toggle('cambia', cambia);
+        }
         return moldes;
     }
 

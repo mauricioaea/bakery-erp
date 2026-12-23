@@ -398,6 +398,8 @@ def crear_tablas_en_orden(schema_name):
             moldes_por_mezcla INTEGER,
             molde_libras FLOAT,
             molde_nombre VARCHAR(50),
+            tamano_de_id INTEGER REFERENCES {schema_name}.recetas(id),
+            tamano_parte FLOAT,
             producto_id INTEGER,
             panaderia_id INTEGER NOT NULL REFERENCES {schema_name}.panaderias(id)
         )
@@ -5161,6 +5163,55 @@ def calcular_ingredientes(id):
     
     return jsonify(ingredientes_calculados)
 
+def leer_pedido_produccion(datos):
+    """Pares (receta, cantidad) de un pedido; una torta puede pedir varios tamaños a la vez."""
+    ids = datos.getlist('receta_id', type=int)
+    cantidades = datos.getlist('cantidad', type=int)
+    if not ids or len(ids) != len(cantidades) or not all(0 < c <= 1000000 for c in cantidades):
+        raise ValueError('Datos inválidos')
+    
+    recetas = {r.id: r for r in Receta.query.filter(
+        Receta.id.in_(ids), Receta.panaderia_id == session.get('panaderia_id'))}
+    if not all(i in recetas for i in ids):
+        raise LookupError('Receta no encontrada')
+    return [(recetas[i], c) for i, c in zip(ids, cantidades)]
+
+
+@app.route('/api/calcular_ingredientes_tamanos')
+@login_required
+@modulo_requerido('produccion')
+@tenant_required
+def calcular_ingredientes_tamanos():
+    """Ingredientes de varios tamaños sumados, para saber si alcanzan todos juntos"""
+    try:
+        pedido = leer_pedido_produccion(request.args)
+    except (ValueError, LookupError) as e:
+        return jsonify({'error': str(e)}), 400
+    
+    lineas, necesarios = {}, {}
+    for receta, cantidad in pedido:
+        if not receta.unidades_obtenidas:
+            continue
+        factor = cantidad / receta.unidades_obtenidas
+        usos = [('ingrediente', i.materia_prima, i.cantidad_gramos) for i in receta.ingredientes]
+        usos += [('topping', t.materia_prima, t.cantidad_por_unidad) for t in receta.toppings if t.activo]
+        for tipo, materia, gramos in usos:
+            if materia:
+                lineas[tipo, materia] = lineas.get((tipo, materia), 0) + gramos * factor
+                necesarios[materia] = necesarios.get(materia, 0) + gramos * factor
+    
+    # El stock siempre está en gramos. "falta" se mira por materia prima, sumando ingrediente y topping
+    falta = {m: max(0, g - (m.stock_actual or 0)) for m, g in necesarios.items()}
+    return jsonify([{
+        'nombre': materia.nombre,
+        'cantidad_calculada': round(gramos, 2),
+        'unidad': 'g',
+        'suficiente': falta[materia] <= 0.001,
+        'falta': round(falta[materia], 2),
+        'tipo': tipo
+    } for (tipo, materia), gramos in lineas.items()])
+
+
 def aplicar_precio_real(receta, nuevo_precio, origen):
     """Guarda el precio real de la receta y lo aplica al producto del Punto de Venta.
 
@@ -5616,6 +5667,10 @@ def editar_receta(id):
     # ✅ CORREGIDO: Asegurar que la receta pertenezca al tenant actual
     receta = Receta.query.filter_by(id=id, panaderia_id=current_user.panaderia_id).first_or_404()
     
+    # Un tamaño saca sus ingredientes de la receta principal: tiene su propia pantalla
+    if receta.tamano_de_id:
+        return redirect(url_for('editar_tamano', id=receta.id))
+    
     # ✅ CORREGIDO: Filtrar materias primas por tenant
     materias_primas = MateriaPrima.query.filter_by(activo=True, panaderia_id=current_user.panaderia_id).all()
     
@@ -5626,6 +5681,7 @@ def editar_receta(id):
             nuevo_precio_real = numero_formulario('precio_venta_real', 0)
             
             categoria_anterior = receta.categoria
+            libras_antes = receta.molde_libras
             receta.nombre = request.form['nombre']
             receta.descripcion = request.form.get('descripcion', '')
             receta.categoria = request.form['categoria']
@@ -5732,11 +5788,29 @@ def editar_receta(id):
 
             # El Punto de Venta muestra el mismo nombre y categoría que la receta
             if receta.producto:
-                receta.producto.nombre = receta.nombre
+                receta.producto.nombre = receta.nombre_en_venta
                 receta.producto.es_pan = receta.es_pan
                 if receta.categoria != categoria_anterior:
                     receta.producto.categoria_id = obtener_categoria_id(receta.categoria, current_user.panaderia_id)
                 receta.producto.sincronizar_porcion()
+            
+            # Los otros tamaños de esta torta siguen a la receta principal (sus precios no cambian)
+            if receta.tamanos:
+                if not receta.moldes_por_mezcla:
+                    raise ValueError('esta torta tiene otros tamaños, por eso debe seguir "En moldes"')
+                if any(t.molde_libras and t.molde_libras == receta.molde_libras for t in receta.tamanos):
+                    raise ValueError(f'ya tienes un tamaño de {receta.molde}; elige otro molde')
+                db.session.flush()
+                db.session.expire(receta, ['ingredientes', 'toppings'])
+                for tamano in receta.tamanos:
+                    if libras_antes != receta.molde_libras:
+                        # La principal cambió de molde: se mantiene la proporción de libras y,
+                        # donde no hay libras ("Otro"), los gramos que ya llevaba
+                        if libras_antes and receta.molde_libras and tamano.molde_libras:
+                            tamano.tamano_parte *= libras_antes / receta.molde_libras
+                        else:
+                            tamano.tamano_parte = tamano.peso_unidad_gramos / receta.peso_unidad_gramos
+                    tamano.sincronizar_con_principal()
             
             db.session.commit()
             
@@ -5759,6 +5833,110 @@ def editar_receta(id):
                          editar=True)
     
     
+@app.route('/receta/<int:id>/agregar_tamano', methods=['GET', 'POST'])
+@login_required
+@permisos_requeridos('recetas', 'gestionar')
+@tenant_required
+def agregar_tamano(id):
+    """La misma torta en otro molde"""
+    principal = Receta.query.filter_by(id=id, panaderia_id=current_user.panaderia_id).first_or_404()
+    if principal.tamano_de_id:
+        return redirect(url_for('agregar_tamano', id=principal.tamano_de_id))
+    if not principal.molde:
+        flash('Para tener varios tamaños, la receta debe hacerse "En moldes". Puedes cambiarlo en Editar.', 'warning')
+        return redirect(url_for('detalle_receta', id=principal.id))
+    return guardar_tamano(principal, None)
+
+
+@app.route('/receta/<int:id>/editar_tamano', methods=['GET', 'POST'])
+@login_required
+@permisos_requeridos('recetas', 'gestionar')
+@tenant_required
+def editar_tamano(id):
+    """Molde, gramos y precio de un tamaño. Los ingredientes se editan en la receta principal"""
+    tamano = Receta.query.filter_by(id=id, panaderia_id=current_user.panaderia_id).first_or_404()
+    if not tamano.tamano_de_id:
+        return redirect(url_for('editar_receta', id=tamano.id))
+    return guardar_tamano(tamano.principal, tamano)
+
+
+def guardar_tamano(principal, tamano):
+    """Muestra y guarda el formulario de un tamaño; tamano=None cuando es nuevo."""
+    otros = [r for r in [principal] + principal.tamanos if r is not tamano]
+    usados = [r.molde_libras for r in otros if r.molde_libras]
+    
+    # Quien viene de Producción Diaria vuelve allá, a la torta que estaba ordenando
+    de_produccion = request.args.get('desde') == 'produccion'
+    volver = (url_for('produccion_diaria', ordenar=principal.id) if de_produccion
+              else url_for('detalle_receta', id=principal.id))
+    
+    if request.method == 'POST':
+        try:
+            molde = request.form.get('molde', '')
+            nombre = request.form.get('molde_nombre', '').strip()[:50]
+            gramos = request.form.get('gramos', type=float)
+            precio = request.form.get('precio', type=float)
+            
+            if molde != 'otro' and molde not in [str(libras) for libras, _, _ in MOLDES_USUALES]:
+                raise ValueError('elige en qué molde la haces')
+            if molde == 'otro' and not nombre:
+                raise ValueError('escribe cómo se llama tu molde')
+            if not gramos or not 0 < gramos <= 1000000:
+                raise ValueError('escribe cuántos gramos de mezcla le echas')
+            if not precio or not 0 < precio <= 100000000:
+                raise ValueError('escribe a cómo la vendes')
+            
+            libras = None if molde == 'otro' else float(molde)
+            if libras in usados or (not libras and nombre.lower() in [(r.molde_nombre or '').lower() for r in otros]):
+                raise ValueError('ese tamaño ya existe para esta torta')
+            
+            nuevo = tamano is None
+            if nuevo:
+                tamano = Receta(nombre=principal.nombre, peso_unidad_gramos=0, activo=True,
+                                precio_venta_real=precio, panaderia_id=principal.panaderia_id)
+                tamano.principal = principal
+                db.session.add(tamano)
+            tamano.molde_libras = libras
+            tamano.molde_nombre = None if libras else nombre
+            tamano.tamano_parte = gramos / principal.peso_unidad_gramos
+            tamano.sincronizar_con_principal()
+            
+            if nuevo:
+                db.session.flush()
+                tamano.producto = Producto(
+                    nombre=tamano.nombre[:100],
+                    descripcion=tamano.descripcion,
+                    categoria_id=principal.producto.categoria_id if principal.producto
+                    else obtener_categoria_id(principal.categoria, principal.panaderia_id),
+                    precio_venta=precio, stock_actual=0, stock_minimo=10,
+                    codigo_barras=f"PROD{tamano.id:06d}", tipo_producto='produccion',
+                    es_pan=tamano.es_pan, receta_id=tamano.id, activo=True,
+                    panaderia_id=principal.panaderia_id
+                )
+                db.session.flush()
+                tamano.sincronizar_con_principal()
+                # Desde ahora la principal también dice su tamaño en el Punto de Venta
+                if principal.producto:
+                    principal.producto.nombre = principal.nombre_en_venta
+            else:
+                aplicar_precio_real(tamano, precio, 'Editar tamaño')
+            
+            db.session.commit()
+            flash(f'✅ {tamano.nombre}: se vende a ${precio:,.0f}. '
+                  + ('Ya puedes ordenarla en Producción Diaria.' if nuevo else 'Cambios guardados.'), 'success')
+            return redirect(volver)
+            
+        except Exception as e:
+            db.session.rollback()
+            if not isinstance(e, ValueError):
+                logger.exception(f'Error al guardar un tamaño de la receta {principal.id}: {e}')
+            flash(f'❌ No se guardó el tamaño: {e if isinstance(e, ValueError) else "intenta de nuevo"}', 'error')
+            return redirect(request.url)
+    
+    return render_template('tamano_receta.html', principal=principal, tamano=tamano,
+                           moldes=MOLDES_USUALES, usados=usados, volver=volver)
+
+
 @app.route('/eliminar_receta/<int:id>', methods=['POST'])
 @login_required
 @permisos_requeridos('recetas', 'gestionar')
@@ -5775,6 +5953,10 @@ def eliminar_receta(id):
         
         # Guardar nombre para el mensaje
         nombre_receta = receta.nombre
+        
+        if receta.tamanos:
+            flash(f'⚠️ No se puede eliminar "{nombre_receta}" porque tiene otros tamaños. Desactívala en lugar de eliminarla.', 'warning')
+            return redirect(url_for('detalle_receta', id=id))
         
         # Verificar si la receta está siendo usada por algún producto
         producto_asociado = Producto.query.filter_by(receta_id=id, panaderia_id=current_user.panaderia_id).first()
@@ -5814,6 +5996,9 @@ def toggle_receta(id):
         
         # Cambiar estado
         receta.activo = not receta.activo
+        if request.form.get('con_tamanos'):
+            for tamano in receta.tamanos:
+                tamano.activo = receta.activo
         db.session.commit()
         
         estado = "activada" if receta.activo else "desactivada"
@@ -5990,7 +6175,7 @@ def produccion_diaria():
         # Calcular ventas del día actual
         try:
             hoy = datetime.now().date()
-            ventas_hoy = calcular_ventas_hoy(receta.nombre, hoy)
+            ventas_hoy = calcular_ventas_hoy(receta.producto.nombre if receta.producto else receta.nombre, hoy)
         except:
             ventas_hoy = 0
         
@@ -6032,8 +6217,26 @@ def produccion_diaria():
             'rotacion_esperada': config.rotacion_diaria_esperada,
             'config': config,
             # Solo lo que se hace en moldes se parte en porciones
-            'torta': receta.producto if receta.producto and (receta.molde or receta.producto.porcion) else None
+            'torta': receta.producto if receta.producto and (receta.molde or receta.producto.porcion) else None,
+            'molde': receta.molde,
+            'libras': receta.molde_libras or math.inf
         })
+    
+    # Cada torta sale una sola vez, con todos sus tamaños adentro (para ordenar y en la vitrina)
+    familias = {}
+    for receta, datos in zip(recetas_activas, recetas_con_stock):
+        principal = receta.principal or receta
+        familia = familias.setdefault(principal.id, {
+            'id': principal.id, 'nombre': principal.nombre, 'en_moldes': bool(principal.molde), 'tamanos': []})
+        familia['tamanos'].append(datos)
+    for familia in familias.values():
+        familia['tamanos'].sort(key=lambda t: t['libras'])
+        tortas = [t['torta'] for t in familia['tamanos'] if t['torta']]
+        familia['porcion'] = tortas[0].porcion_venta if tortas else None
+        familia['corte'] = next(((t, t.ultimo_corte) for t in tortas if t.ultimo_corte), None)
+        familia['para_partir'] = [{
+            'id': t.id, 'molde': t.receta.molde, 'hay': t.stock_actual or 0, 'costo': t.costo_real,
+            'precio': t.precio_venta, 'porciones': t.porciones_sugeridas} for t in tortas]
     
     
     
@@ -6057,6 +6260,7 @@ def produccion_diaria():
     
     return render_template('produccion_diaria.html',
                          recetas_con_stock=recetas_con_stock,
+                         familias=list(familias.values()),
                          ordenes_activas=ordenes_activas,
                          todas_las_ordenes_completadas=ordenes_completadas_hoy_db,
                          alertas=alertas)
@@ -6105,7 +6309,7 @@ def configurar_stock_producto(receta_id):
     
     # Obtener estadísticas reales para sugerencias
     stock_actual = calcular_stock_vitrina(receta_id)
-    ventas_ultima_semana = calcular_ventas_ultima_semana(receta.nombre)
+    ventas_ultima_semana = calcular_ventas_ultima_semana(receta.producto.nombre if receta.producto else receta.nombre)
     
     return render_template('configurar_stock_producto.html', 
                          receta=receta, 
@@ -6267,35 +6471,34 @@ def ordenar_produccion():
         return jsonify({'error': 'No autorizado'}), 401
     
     try:
-        receta_id = request.form.get('receta_id', type=int)
-        cantidad = request.form.get('cantidad', type=int)
+        try:
+            pedido = leer_pedido_produccion(request.form)
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 400
+        except LookupError as e:
+            return jsonify({'error': str(e)}), 404
         
-        if not receta_id or not cantidad or cantidad <= 0:
-            return jsonify({'error': 'Datos inválidos'}), 400
-        
-        # ✅ AGREGADO: Filtro multicliente
-        panaderia_actual = session.get('panaderia_id')
-        receta = Receta.query.filter_by(id=receta_id, panaderia_id=panaderia_actual).first()
-        
-        if not receta:
-            return jsonify({'error': 'Receta no encontrada'}), 404
-        
-        # Crear orden de producción
-        nueva_orden = OrdenProduccion(
-            receta_id=receta_id,
+        # Una orden por receta: cada tamaño se inicia y se confirma por su lado
+        ordenes = [OrdenProduccion(
+            receta_id=receta.id,
             cantidad_producir=cantidad,
             estado='PENDIENTE',
             usuario_id=session['user_id'],
-            panaderia_id=panaderia_actual  # ✅ AGREGADO: Filtro multicliente
-        )
+            panaderia_id=receta.panaderia_id
+        ) for receta, cantidad in pedido]
         
-        db.session.add(nueva_orden)
+        if len(pedido) == 1:
+            mensaje = f'Orden de producción creada para {pedido[0][1]} unidades'
+        else:
+            mensaje = 'Órdenes creadas:\n' + '\n'.join(f'• {c} de {r.nombre}' for r, c in pedido)
+        
+        db.session.add_all(ordenes)
         db.session.commit()
         
         return jsonify({
             'success': True,
-            'orden_id': nueva_orden.id,
-            'mensaje': f'Orden de producción creada para {cantidad} unidades'
+            'orden_id': ordenes[0].id,
+            'mensaje': mensaje
         })
         
     except Exception as e:
@@ -6611,7 +6814,7 @@ def partir_torta(producto_id):
             id=producto_id, panaderia_id=session.get('panaderia_id')
         ).with_for_update().populate_existing().first()
         
-        if not torta or not torta.receta or not (torta.receta.molde or torta.porcion):
+        if not torta or not torta.receta or not (torta.receta.molde or torta.porcion_venta):
             return jsonify({'error': 'Este producto no se parte en porciones'}), 404
         
         tortas = request.form.get('tortas', type=int)
@@ -6655,9 +6858,9 @@ def deshacer_corte(producto_id):
         torta = Producto.query.filter_by(
             id=producto_id, panaderia_id=session.get('panaderia_id')
         ).with_for_update().populate_existing().first()
-        if not torta or not torta.porcion:
+        if not torta or not torta.porcion_venta:
             return jsonify({'error': 'Este producto no tiene cortes'}), 404
-        db.session.refresh(torta.porcion, with_for_update=True)
+        db.session.refresh(torta.porcion_venta, with_for_update=True)
         
         corte = torta.deshacer_corte(session['user_id'])
         if not corte:
@@ -6667,7 +6870,7 @@ def deshacer_corte(producto_id):
         return jsonify({
             'success': True,
             'mensaje': f"Corte deshecho. Ahora hay {torta.stock_actual} enteras de {torta.nombre} "
-                       f"y {torta.porcion.stock_actual} porciones."
+                       f"y {torta.porcion_venta.stock_actual} porciones."
         })
         
     except Exception as e:

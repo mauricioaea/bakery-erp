@@ -449,6 +449,18 @@
         }
     }
 
+    .wrapper-detalle_receta .tamanos-card { margin-bottom: 24px; }
+    .wrapper-detalle_receta .tamanos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .wrapper-detalle_receta .tamano { border: 1px solid #e0e0e0; border-radius: 10px; padding: 12px; background: #fff; }
+    .wrapper-detalle_receta .tamano > span { display: block; font-size: 0.9rem; }
+    .wrapper-detalle_receta .tamano.inactivo { opacity: 0.65; }
+    .wrapper-detalle_receta .tamano .gana { color: #1e7e34; font-weight: 600; }
+    .wrapper-detalle_receta .tamano .pierde { color: #c82333; font-weight: 600; }
+    .wrapper-detalle_receta .tamano-enlaces a { display: inline-block; padding: 10px 12px 4px 0; }
+    .wrapper-detalle_receta .btn-tamano { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; background: #28a745; color: #fff; border-radius: 50px; text-decoration: none; font-weight: 600; }
+    .wrapper-detalle_receta .btn-tamano:hover { background: #218838; color: #fff; }
+    .wrapper-detalle_receta .con-tamanos { font-size: 0.85rem; margin-right: 6px; cursor: pointer; }
+
     @media (max-width: 480px) {
         .wrapper-detalle_receta .metrics-grid {
             grid-template-columns: 1fr;
@@ -489,6 +501,9 @@
                 <!-- ✅ BOTÓN ACTIVAR/DESACTIVAR -->
                 <form method="POST" action="{{ url_for('toggle_receta', id=receta.id) }}" 
                     style="display: inline-block;">
+                    {% if receta.tamanos|selectattr('activo', 'equalto', receta.activo)|list %}
+                    <label class="con-tamanos"><input type="checkbox" name="con_tamanos" value="1" checked> También sus otros tamaños</label>
+                    {% endif %}
                     <button type="submit" 
                             class="btn-toggle {% if receta.activo %}btn-desactivar{% else %}btn-activar{% endif %}">
                         {% if receta.activo %}
@@ -541,6 +556,39 @@
                 <div class="sub">Unidades para recuperar el costo del lote</div>
             </div>
         </div>
+
+        <!-- TAMAÑOS: la misma torta en otros moldes -->
+        {% if receta.tamano_de_id %}
+        <div class="info-card tamanos-card">
+            <p class="mb-0">🎂 Es un tamaño de <a href="{{ url_for('detalle_receta', id=receta.tamano_de_id) }}"><strong>{{ receta.principal.nombre }}</strong></a>. Los ingredientes se cambian allá y aquí se ajustan solos.</p>
+        </div>
+        {% elif receta.molde %}
+        <div class="info-card tamanos-card">
+            <h5>🎂 Tamaños</h5>
+            {% if receta.tamanos %}
+            <div class="tamanos-lista">
+                {% for t in [receta] + receta.tamanos %}
+                <div class="tamano {% if not t.activo %}inactivo{% endif %}">
+                    <strong>{{ t.molde }}</strong>{% if not t.activo %} <small>(inactivo)</small>{% endif %}
+                    <span>{{ t.peso_unidad_gramos|round|int }} g de mezcla · cuesta {{ t.costo_unitario|currency }}</span>
+                    <span>Se vende a <strong>{{ t.precio_venta_efectivo|currency }}</strong></span>
+                    {% if t.precio_venta_efectivo >= t.costo_unitario %}
+                    <span class="gana">Ganas {{ (t.precio_venta_efectivo - t.costo_unitario)|currency }}</span>
+                    {% else %}
+                    <span class="pierde">Pierdes {{ (t.costo_unitario - t.precio_venta_efectivo)|currency }}</span>
+                    {% endif %}
+                    {% if t.id != receta.id %}
+                    <span class="tamano-enlaces"><a href="{{ url_for('editar_tamano', id=t.id) }}">✏️ Cambiar</a> <a href="{{ url_for('detalle_receta', id=t.id) }}">📋 Ver</a></span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p>¿También la haces en otro molde? Agrégalo y el sistema calcula los ingredientes y el costo.</p>
+            {% endif %}
+            <a href="{{ url_for('agregar_tamano', id=receta.id) }}" class="btn-tamano">➕ Agregar otro tamaño</a>
+        </div>
+        {% endif %}
 
         <!-- INFORMACIÓN GENERAL -->
         <div class="info-grid">

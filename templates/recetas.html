@@ -615,6 +615,12 @@
                             <span class="info-label">Categoría:</span>
                             <span class="info-value">{{ receta.categoria or 'Sin categoría' }}</span>
                         </div>
+                        {% if receta.tamano_de_id %}
+                        <div class="info-item">
+                            <span class="info-label">Tamaño de:</span>
+                            <span class="info-value">{{ receta.principal.nombre }}</span>
+                        </div>
+                        {% endif %}
                         {% if receta.molde %}
                         <div class="info-item">
                             <span class="info-label">Molde:</span>
@@ -736,6 +742,13 @@
                        style="background: #ffc107; color: #1d1d1f; padding: 6px 14px; border-radius: 6px; text-decoration: none; font-size: 0.85rem;">
                        ✏️ Editar
                     </a>
+                    {% if receta.molde and not receta.tamano_de_id %}
+                    <a href="{{ url_for('agregar_tamano', id=receta.id) }}" 
+                       class="action-btn" 
+                       style="background: #28a745; color: white; padding: 6px 14px; border-radius: 6px; text-decoration: none; font-size: 0.85rem;">
+                       ➕ Otro tamaño
+                    </a>
+                    {% endif %}
                     
                     <!-- ✅ BOTÓN ELIMINAR CON CONFIRMACIÓN -->
                     <form method="POST" action="{{ url_for('eliminar_receta', id=receta.id) }}" 

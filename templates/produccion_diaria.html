@@ -263,6 +263,20 @@
         }
         .stock-acciones-simple .btn { font-size: 0.8em; padding: 5px 12px; }
         .stock-porciones { margin-top: 8px; font-size: 0.9em; color: #6b3a86; }
+        .vitrina-tamanos { list-style: none; margin: 10px 0 0; padding: 0; }
+        .vitrina-tamanos li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0 6px 10px; border-left: 4px solid #28a745; border-bottom: 1px solid #f0f0f0; }
+        .vitrina-tamanos li.tam-critico { border-left-color: #dc3545; }
+        .vitrina-tamanos li.tam-bajo { border-left-color: #fd7e14; }
+        .vitrina-tamanos li.tam-medio { border-left-color: #ffc107; }
+        .vitrina-tamanos small { color: #666; }
+        .tam-config { display: inline-block; padding: 6px; text-decoration: none; }
+        .partir-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+        .partir-opcion { position: relative; margin: 0; cursor: pointer; }
+        .partir-opcion input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+        .partir-opcion span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px; padding: 8px; border: 2px solid #ddd; border-radius: 8px; text-align: center; }
+        .partir-opcion input:checked + span { border-color: #28a745; background: #eaf7ed; }
+        .partir-opcion input:focus-visible + span { outline: 3px solid rgba(102,126,234,0.6); }
+        .partir-opcion input:disabled + span { background: #f1f1f1; color: #767676; cursor: not-allowed; }
         .btn-deshacer { background: none; border: none; padding: 8px 4px; color: #0b5ed7; text-decoration: underline; cursor: pointer; font-size: 0.95em; }
         .btn-deshacer:disabled { color: #888; cursor: wait; }
         .btn-partir { background: #9b59b6; color: white; }
@@ -343,6 +357,15 @@
             transition: border-color 0.3s ease;
         }
         .form-group select { background: #fff; }
+        .tamanos { border: 0; min-width: 0; margin-bottom: 15px; }
+        .tamanos legend { font-weight: 600; margin-bottom: 8px; color: #333; }
+        .tamano-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; margin-bottom: 8px; border: 2px solid #e9ecef; border-radius: 8px; cursor: pointer; }
+        .tamano-fila.pedida { border-color: #28a745; background: #f0fdf4; }
+        .tamano-fila small { display: block; color: #666; }
+        .tamano-fila input { width: 90px; min-height: 44px; padding: 8px; border: 2px solid #ced4da; border-radius: 8px; font-size: 1.1em; text-align: center; }
+        .tamano-fila input:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 3px rgba(102,126,234,0.25); }
+        .otro-tamano { display: inline-block; padding: 10px 0; color: #1d4ed8; font-weight: 600; }
+        .aviso-falta { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #991b1b; font-weight: 600; }
         .form-group input:focus,
         .form-group select:focus {
             border-color: #667eea;
@@ -589,14 +612,76 @@
             </div>
 
             <div class="stock-grid">
-                {% for receta in recetas_con_stock %}
-                {% set estado = 'critico' if receta.stock_actual <= receta.stock_minimo else 'bajo' if receta.stock_actual <= receta.stock_minimo * 2 else 'medio' if receta.stock_actual <= receta.stock_minimo * 3 else 'optimo' %}
-                {% set porcentaje = ((receta.stock_actual / receta.stock_maximo) * 100)|round(0) if receta.stock_maximo and receta.stock_maximo > 0 else 0 %}
-                {% set porcentaje = 100 if porcentaje > 100 else porcentaje %}
-                
-                <div class="stock-card-simple {{ estado }}" data-receta-id="{{ receta.id }}">
+                {% for familia in familias %}
+                {% if familia.tamanos|length == 1 %}
+                {% set receta = familia.tamanos[0] %}
+                    {% set estado = 'critico' if receta.stock_actual <= receta.stock_minimo else 'bajo' if receta.stock_actual <= receta.stock_minimo * 2 else 'medio' if receta.stock_actual <= receta.stock_minimo * 3 else 'optimo' %}
+                    {% set porcentaje = ((receta.stock_actual / receta.stock_maximo) * 100)|round(0) if receta.stock_maximo and receta.stock_maximo > 0 else 0 %}
+                    {% set porcentaje = 100 if porcentaje > 100 else porcentaje %}
+                    
+                    <div class="stock-card-simple {{ estado }}" data-receta-id="{{ receta.id }}">
+                        <div class="stock-header-simple">
+                            <span class="stock-nombre">🍞 {{ receta.nombre }}</span>
+                            <span class="stock-badge-simple badge-{{ estado }}">
+                                {% if estado == 'critico' %}🔴 CRÍTICO
+                                {% elif estado == 'bajo' %}🟡 BAJO
+                                {% elif estado == 'medio' %}🟠 MEDIO
+                                {% else %}🟢 ÓPTIMO{% endif %}
+                            </span>
+                        </div>
+                        
+                        <div class="stock-detalle-simple">
+                            <span class="stock-cantidad">
+                                {{ receta.stock_actual }} <small>unidades en vitrina</small>
+                            </span>
+                            <span class="stock-minimo">
+                                Mínimo: <strong>{{ receta.stock_minimo }}</strong>
+                            </span>
+                        </div>
+                        
+                        <div class="stock-barra">
+                            <div class="stock-barra-fill barra-{{ estado }}" style="width: {{ porcentaje }}%;"></div>
+                        </div>
+                        
+                        {% if receta.torta and receta.torta.porcion_venta %}
+                        <div class="stock-porciones">🍰 <strong>{{ receta.torta.porcion_venta.stock_actual }}</strong> porciones a {{ receta.torta.porcion_venta.precio_venta|currency }}
+                            {% set corte = receta.torta.ultimo_corte %}
+                            {% if corte %}
+                            <button type="button" class="btn-deshacer" onclick="deshacerCorte(this)" data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}"
+                                    data-tortas="{{ corte.tortas }}" data-porciones="{{ corte.porciones }}">↩️ Deshacer corte</button>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                        
+                        <div class="stock-acciones-simple">
+                            <button onclick="abrirModalOrdenar({{ receta.id }})" 
+                                    class="btn btn-success btn-sm">📦 Ordenar</button>
+                            {% if receta.torta %}
+                            <button type="button" onclick="abrirModalPartir(this)" class="btn btn-partir btn-sm"
+                                    {% if receta.torta.stock_actual < 1 %}disabled title="No hay tortas enteras para partir"{% endif %}
+                                    data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}" data-hay="{{ receta.torta.stock_actual }}"
+                                    data-costo="{{ receta.torta.costo_real }}" data-precio-entera="{{ receta.torta.precio_venta }}"
+                                    data-porciones="{{ receta.torta.porcion_ventaes_sugeridas or '' }}"
+                                    data-precio="{{ receta.torta.porcion_venta.precio_venta if receta.torta.porcion_venta else '' }}"
+                                    data-quedan="{{ receta.torta.porcion_venta.stock_actual if receta.torta.porcion_venta else 0 }}">🔪 Partir</button>
+                            {% endif %}
+                            <a href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}" 
+                               class="btn btn-warning btn-sm">⚙️ Configurar</a>
+                            <a href="{{ url_for('detalle_receta', id=receta.id) }}" 
+                               class="btn btn-outline btn-sm">📊 Ver</a>
+                        </div>
+                    </div>
+                {% else %}
+                {# Una torta con varios tamaños: una sola tarjeta con cada tamaño y su porción #}
+                {% set ns = namespace(peor=4) %}
+                {% for t in familia.tamanos %}
+                    {% set n = 1 if t.stock_actual <= t.stock_minimo else 2 if t.stock_actual <= t.stock_minimo * 2 else 3 if t.stock_actual <= t.stock_minimo * 3 else 4 %}
+                    {% if n < ns.peor %}{% set ns.peor = n %}{% endif %}
+                {% endfor %}
+                {% set estado = ['', 'critico', 'bajo', 'medio', 'optimo'][ns.peor] %}
+                <div class="stock-card-simple {{ estado }}" data-receta-id="{{ familia.id }}">
                     <div class="stock-header-simple">
-                        <span class="stock-nombre">🍞 {{ receta.nombre }}</span>
+                        <span class="stock-nombre">🎂 {{ familia.nombre }}</span>
                         <span class="stock-badge-simple badge-{{ estado }}">
                             {% if estado == 'critico' %}🔴 CRÍTICO
                             {% elif estado == 'bajo' %}🟡 BAJO
@@ -604,48 +689,38 @@
                             {% else %}🟢 ÓPTIMO{% endif %}
                         </span>
                     </div>
-                    
-                    <div class="stock-detalle-simple">
-                        <span class="stock-cantidad">
-                            {{ receta.stock_actual }} <small>unidades en vitrina</small>
-                        </span>
-                        <span class="stock-minimo">
-                            Mínimo: <strong>{{ receta.stock_minimo }}</strong>
-                        </span>
-                    </div>
-                    
-                    <div class="stock-barra">
-                        <div class="stock-barra-fill barra-{{ estado }}" style="width: {{ porcentaje }}%;"></div>
-                    </div>
-                    
-                    {% if receta.torta and receta.torta.porcion %}
-                    <div class="stock-porciones">🍰 <strong>{{ receta.torta.porcion.stock_actual }}</strong> porciones a {{ receta.torta.porcion.precio_venta|currency }}
-                        {% set corte = receta.torta.ultimo_corte %}
-                        {% if corte %}
-                        <button type="button" class="btn-deshacer" onclick="deshacerCorte(this)" data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}"
+                    <ul class="vitrina-tamanos">
+                        {% for t in familia.tamanos %}
+                        {% set e = 'critico' if t.stock_actual <= t.stock_minimo else 'bajo' if t.stock_actual <= t.stock_minimo * 2 else 'medio' if t.stock_actual <= t.stock_minimo * 3 else 'optimo' %}
+                        <li class="tam-{{ e }}">
+                            <span>{{ t.molde }}</span>
+                            <span><strong>{{ t.stock_actual }}</strong> enteras <small>· mínimo {{ t.stock_minimo }}</small>
+                                <a href="{{ url_for('configurar_stock_producto', receta_id=t.id) }}" class="tam-config" title="Configurar {{ t.molde }}" aria-label="Configurar el stock de {{ t.molde }}">⚙️</a></span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% if familia.porcion %}
+                    <div class="stock-porciones">🍰 <strong>{{ familia.porcion.stock_actual }}</strong> porciones a {{ familia.porcion.precio_venta|currency }}
+                        {% if familia.corte %}
+                        {% set torta, corte = familia.corte %}
+                        <button type="button" class="btn-deshacer" onclick="deshacerCorte(this)" data-id="{{ torta.id }}" data-nombre="{{ torta.nombre }}"
                                 data-tortas="{{ corte.tortas }}" data-porciones="{{ corte.porciones }}">↩️ Deshacer corte</button>
                         {% endif %}
                     </div>
                     {% endif %}
-                    
                     <div class="stock-acciones-simple">
-                        <button onclick="abrirModalOrdenar({{ receta.id }})" 
-                                class="btn btn-success btn-sm">📦 Ordenar</button>
-                        {% if receta.torta %}
+                        <button onclick="abrirOrdenarTorta({{ familia.id }})" class="btn btn-success btn-sm">📦 Ordenar</button>
+                        {% if familia.para_partir %}
                         <button type="button" onclick="abrirModalPartir(this)" class="btn btn-partir btn-sm"
-                                {% if receta.torta.stock_actual < 1 %}disabled title="No hay tortas enteras para partir"{% endif %}
-                                data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}" data-hay="{{ receta.torta.stock_actual }}"
-                                data-costo="{{ receta.torta.costo_real }}" data-precio-entera="{{ receta.torta.precio_venta }}"
-                                data-porciones="{{ receta.torta.porcion.porciones_habituales or '' if receta.torta.porcion else '' }}"
-                                data-precio="{{ receta.torta.porcion.precio_venta if receta.torta.porcion else '' }}"
-                                data-quedan="{{ receta.torta.porcion.stock_actual if receta.torta.porcion else 0 }}">🔪 Partir</button>
+                                {% if not familia.para_partir|selectattr('hay', 'gt', 0)|list %}disabled title="No hay tortas enteras para partir"{% endif %}
+                                data-nombre="{{ familia.nombre }}" data-tamanos="{{ familia.para_partir|tojson|forceescape }}"
+                                data-precio="{{ familia.porcion.precio_venta if familia.porcion else '' }}"
+                                data-quedan="{{ familia.porcion.stock_actual if familia.porcion else 0 }}">🔪 Partir</button>
                         {% endif %}
-                        <a href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}" 
-                           class="btn btn-warning btn-sm">⚙️ Configurar</a>
-                        <a href="{{ url_for('detalle_receta', id=receta.id) }}" 
-                           class="btn btn-outline btn-sm">📊 Ver</a>
+                        <a href="{{ url_for('detalle_receta', id=familia.id) }}" class="btn btn-outline btn-sm">📊 Ver</a>
                     </div>
                 </div>
+                {% endif %}
                 {% endfor %}
             </div>
         </div>
@@ -751,12 +826,26 @@
                         <label for="recetaId">🍞 ¿Qué vas a producir?</label>
                         <select id="recetaId" name="receta_id" required>
                             <option value="">Elige una receta...</option>
-                            {% for receta in recetas_con_stock|sort(attribute='nombre') %}
-                            <option value="{{ receta.id }}">{{ receta.nombre }} (hay {{ receta.stock_actual }})</option>
+                            {% for familia in familias|sort(attribute='nombre') %}
+                            <option value="{{ familia.id }}">{{ familia.nombre }} ({% if familia.tamanos|length > 1 %}{{ familia.tamanos|length }} tamaños{% else %}hay {{ familia.tamanos[0].stock_actual }}{% endif %})</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="form-group">
+                    {% for familia in familias if familia.en_moldes %}
+                    <fieldset class="tamanos" data-familia="{{ familia.id }}" hidden>
+                        <legend>🎂 ¿De qué tamaño y cuántas?</legend>
+                        {% for tamano in familia.tamanos %}
+                        <label class="tamano-fila">
+                            <span><strong>{{ tamano.molde }}</strong><small>Hay {{ tamano.stock_actual }} en vitrina</small></span>
+                            <input type="number" data-receta="{{ tamano.id }}" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" aria-label="Cuántas de {{ tamano.molde }}">
+                        </label>
+                        {% endfor %}
+                        {% if usuario_puede('recetas', 'gestionar') %}
+                        <a class="otro-tamano" href="{{ url_for('agregar_tamano', id=familia.id, desde='produccion') }}">➕ Otro tamaño</a>
+                        {% endif %}
+                    </fieldset>
+                    {% endfor %}
+                    <div class="form-group" id="grupoCantidad">
                         <label for="cantidadProducir">📦 Cantidad a Producir:</label>
                         <input type="number" id="cantidadProducir" name="cantidad" min="1" value="1" required>
                     </div>
@@ -772,11 +861,12 @@
                             <span style="color: #28a745;">✅ Suficientes: <span id="contadorSuficientes">0</span></span>
                             <span style="color: #dc3545;">❌ Insuficientes: <span id="contadorInsuficientes">0</span></span>
                         </div>
+                        <div class="aviso-falta" id="avisoFalta" role="status" hidden></div>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" onclick="cerrarModal()" class="btn btn-outline">❌ Cancelar</button>
-                    <button type="submit" class="btn btn-success">✅ Crear orden</button>
+                    <button type="submit" id="btnCrearOrden" class="btn btn-success">✅ Crear orden</button>
                 </div>
             </form>
         </div>
@@ -793,8 +883,13 @@
             </div>
             <form id="formPartir" method="POST">
                 <div class="modal-body">
+                    <fieldset class="tamanos" id="partirTamanos" hidden>
+                        <legend>🎂 ¿Cuál torta vas a partir?</legend>
+                        <div class="partir-opciones" id="partirOpciones"></div>
+                    </fieldset>
+                    <div id="partirResto">
                     <div class="form-group">
-                        <label for="partirTortas">🎂 ¿Cuántas tortas vas a partir? (hay <span id="partirHay"></span>)</label>
+                        <label for="partirTortas">🎂 ¿Cuántas tortas<span id="partirCual"></span> vas a partir? (hay <span id="partirHay"></span>)</label>
                         <input type="number" id="partirTortas" name="tortas" min="1" step="1" inputmode="numeric" required>
                     </div>
                     <div class="form-group">
@@ -807,6 +902,7 @@
                     </div>
                     <div id="partirGanancia" class="partir-ganancia" role="status"></div>
                     <p id="partirAviso" style="margin-top: 10px; color: #b45309; font-weight: 600;"></p>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" onclick="cerrarModalPartir()" class="btn btn-outline">❌ Cancelar</button>
@@ -940,11 +1036,55 @@
         // ============================================
         // MODAL ORDENAR PRODUCCIÓN
         // ============================================
+        const camposTamano = [...document.querySelectorAll('.tamano-fila input')];
+
+        // Los tamaños de la torta elegida, o null si es un pan (que se ordena con una sola cantidad)
+        function tortaElegida() {
+            return document.querySelector(`.tamanos[data-familia="${document.getElementById('recetaId').value}"]`);
+        }
+
         function abrirModalOrdenar(recetaId) {
-            document.getElementById('recetaId').value = recetaId || '';
+            const tamano = camposTamano.find(c => c.dataset.receta === String(recetaId));
+            camposTamano.forEach(c => c.value = '');
+            document.getElementById('recetaId').value = tamano ? tamano.closest('.tamanos').dataset.familia : recetaId || '';
             document.getElementById('cantidadProducir').value = 1;
+            if (tamano) tamano.value = 1;
             document.getElementById('modalOrdenar').classList.add('active');
+            mostrarTamanos();
+        }
+
+        // Una torta pregunta cuántas de cada tamaño; un pan, solo la cantidad
+        function mostrarTamanos() {
+            const torta = tortaElegida();
+            document.querySelectorAll('.tamanos').forEach(t => t.hidden = t !== torta);
+            document.getElementById('grupoCantidad').hidden = !!torta;
+            document.getElementById('cantidadProducir').disabled = !!torta;
+            if (torta) {
+                const campos = torta.querySelectorAll('input');
+                if (campos.length === 1 && !campos[0].value) campos[0].value = 1;
+            }
             mostrarIngredientes();
+        }
+
+        // Lo que se va a pedir: una pareja receta_id y cantidad por cada tamaño con número
+        function tamanosPedidos(torta) {
+            const pedido = new URLSearchParams();
+            torta.querySelectorAll('input').forEach(campo => {
+                const pide = Number(campo.value) > 0;
+                campo.closest('.tamano-fila').classList.toggle('pedida', pide);
+                if (pide) {
+                    pedido.append('receta_id', campo.dataset.receta);
+                    pedido.append('cantidad', campo.value);
+                }
+            });
+            return pedido;
+        }
+
+        // Desde la tarjeta de una torta: se abre con sus tamaños, sin ninguno escrito
+        function abrirOrdenarTorta(familiaId) {
+            abrirModalOrdenar('');
+            document.getElementById('recetaId').value = familiaId;
+            mostrarTamanos();
         }
 
         function abrirModalOrdenarGlobal() {
@@ -967,29 +1107,47 @@
         // CALCULAR INGREDIENTES
         // ============================================
         document.getElementById('cantidadProducir').addEventListener('input', mostrarIngredientes);
-        document.getElementById('recetaId').addEventListener('change', mostrarIngredientes);
+        document.getElementById('recetaId').addEventListener('change', mostrarTamanos);
+        camposTamano.forEach(campo => campo.addEventListener('input', mostrarIngredientes));
+
+        let ultimaConsulta = '';
 
         function mostrarIngredientes() {
             const recetaId = document.getElementById('recetaId').value;
-            if (recetaId) {
-                calcularIngredientes(recetaId, document.getElementById('cantidadProducir').value);
+            const torta = tortaElegida();
+            document.getElementById('avisoFalta').hidden = true;
+            ultimaConsulta = '';
+
+            if (torta) {
+                const pedido = tamanosPedidos(torta).toString();
+                if (pedido) {
+                    calcularIngredientes('/api/calcular_ingredientes_tamanos?' + pedido);
+                    return;
+                }
+            } else if (recetaId) {
+                const cantidad = document.getElementById('cantidadProducir').value;
+                if (cantidad >= 1) calcularIngredientes(`/api/calcular_ingredientes/${recetaId}?cantidad=${cantidad}`);
                 return;
             }
             document.getElementById('resumenIngredientes').innerHTML =
-                '<div style="text-align: center; color: #888; padding: 10px;">Elige una receta para ver los ingredientes</div>';
+                `<div style="text-align: center; color: #888; padding: 10px;">${torta ? 'Escribe cuántas vas a hacer de cada tamaño' : 'Elige una receta para ver los ingredientes'}</div>`;
             document.getElementById('contadorSuficientes').textContent = 0;
             document.getElementById('contadorInsuficientes').textContent = 0;
         }
 
-        function calcularIngredientes(recetaId, cantidad) {
-            if (!cantidad || cantidad < 1) return;
+        function calcularIngredientes(consulta) {
+            ultimaConsulta = consulta;
             
-            fetch(`/api/calcular_ingredientes/${recetaId}?cantidad=${cantidad}`)
+            fetch(consulta)
                 .then(response => response.json())
                 .then(data => {
                     // Si ya cambió la receta o la cantidad, esta respuesta es vieja
-                    if (document.getElementById('recetaId').value !== String(recetaId) ||
-                        document.getElementById('cantidadProducir').value !== String(cantidad)) return;
+                    if (consulta !== ultimaConsulta) return;
+                    const falta = new Map(data.filter(i => i.falta > 0).map(i => [i.nombre, i.falta]));
+                    const aviso = document.getElementById('avisoFalta');
+                    aviso.hidden = !falta.size;
+                    aviso.textContent = '⚠️ No alcanza para todo. Falta: ' +
+                        [...falta].map(([nombre, g]) => `${nombre} (${Math.ceil(g).toLocaleString('es-CO')} g)`).join(', ');
                     const resumen = document.getElementById('resumenIngredientes');
                     resumen.innerHTML = '';
                     
@@ -1059,7 +1217,18 @@
         // ============================================
         document.getElementById('formProduccion').addEventListener('submit', function(e) {
             e.preventDefault();
-            const formData = new FormData(this);
+            const torta = tortaElegida();
+            const formData = torta ? tamanosPedidos(torta) : new FormData(this);
+            if (torta && !formData.toString()) {
+                alert('Escribe cuántas vas a hacer, al menos de un tamaño');
+                return;
+            }
+            const aviso = document.getElementById('avisoFalta');
+            if (torta && !aviso.hidden && !confirm(aviso.textContent + '\n\n¿Crear la orden de todos modos?')) return;
+
+            // Evita que un doble clic cree la orden dos veces
+            const boton = document.getElementById('btnCrearOrden');
+            boton.disabled = true;
             
             fetch('/produccion/ordenar_produccion', {
                 method: 'POST',
@@ -1078,8 +1247,26 @@
             .catch(error => {
                 alert('❌ Error de conexión');
                 console.error('Error:', error);
-            });
+            })
+            .finally(() => { boton.disabled = false; });
         });
+
+        // Al ir a crear un tamaño se guarda lo ya escrito, para encontrarlo igual al volver
+        document.querySelectorAll('.otro-tamano').forEach(enlace => enlace.addEventListener('click', () => {
+            const escrito = camposTamano.filter(c => c.value).map(c => [c.dataset.receta, c.value]);
+            sessionStorage.setItem('tamanosEscritos', JSON.stringify(escrito));
+        }));
+
+        const tortaPorOrdenar = new URLSearchParams(location.search).get('ordenar');
+        if (tortaPorOrdenar) {
+            history.replaceState(null, '', location.pathname);
+            abrirModalOrdenar('');
+            const escrito = new Map(JSON.parse(sessionStorage.getItem('tamanosEscritos') || '[]'));
+            camposTamano.forEach(c => c.value = escrito.get(c.dataset.receta) || '');
+            document.getElementById('recetaId').value = tortaPorOrdenar;
+            mostrarTamanos();
+        }
+        sessionStorage.removeItem('tamanosEscritos');
 
         // ============================================
         // GESTIÓN DE ÓRDENES
@@ -1194,17 +1381,49 @@
 
         function abrirModalPartir(boton) {
             const d = boton.dataset;
+            const tamanos = d.tamanos ? JSON.parse(d.tamanos) : null;
+            document.getElementById('partirNombre').textContent = d.nombre;
+            document.getElementById('partirPrecio').value = d.precio ? Number(d.precio) : '';
+            document.getElementById('partirTamanos').hidden = !tamanos;
+            document.getElementById('modalPartir').classList.add('active');
+
+            if (!tamanos) {
+                elegirTortaPartir({ id: d.id, molde: '', hay: Number(d.hay), costo: Number(d.costo),
+                                    precio: Number(d.precioEntera), porciones: d.porciones }, d);
+                return;
+            }
+
+            // Varios tamaños: primero se elige cuál torta se parte
+            const opciones = document.getElementById('partirOpciones');
+            opciones.innerHTML = '';
+            tamanos.forEach(t => {
+                const opcion = document.createElement('label');
+                opcion.className = 'partir-opcion';
+                const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'cual', required: true, disabled: t.hay < 1 });
+                const texto = document.createElement('span');
+                texto.append(Object.assign(document.createElement('strong'), { textContent: t.molde }),
+                             Object.assign(document.createElement('small'), { textContent: t.hay < 1 ? 'No hay' : `Hay ${t.hay}` }));
+                radio.addEventListener('change', () => elegirTortaPartir(t, d));
+                opcion.append(radio, texto);
+                opciones.append(opcion);
+            });
+            const conTortas = tamanos.filter(t => t.hay > 0);
+            tortaPorPartir = null;
+            document.getElementById('partirResto').hidden = true;
+            if (conTortas.length === 1) opciones.querySelectorAll('input')[tamanos.indexOf(conTortas[0])].click();
+        }
+
+        function elegirTortaPartir(t, d) {
             tortaPorPartir = {
-                id: d.id, costo: Number(d.costo), precioEntera: Number(d.precioEntera),
+                id: t.id, costo: Number(t.costo), precioEntera: Number(t.precio),
                 precioAntes: Number(d.precio), quedan: Number(d.quedan)
             };
-            document.getElementById('partirNombre').textContent = d.nombre;
-            document.getElementById('partirHay').textContent = d.hay;
-            document.getElementById('partirTortas').max = d.hay;
+            document.getElementById('partirResto').hidden = false;
+            document.getElementById('partirCual').textContent = t.molde ? ` de ${t.molde}` : '';
+            document.getElementById('partirHay').textContent = t.hay;
+            document.getElementById('partirTortas').max = t.hay;
             document.getElementById('partirTortas').value = 1;
-            document.getElementById('partirPorciones').value = d.porciones;
-            document.getElementById('partirPrecio').value = d.precio ? Number(d.precio) : '';
-            document.getElementById('modalPartir').classList.add('active');
+            document.getElementById('partirPorciones').value = t.porciones || '';
             calcularPartir();
             document.getElementById('partirPorciones').select();
         }
@@ -1221,6 +1440,7 @@
 
         function calcularPartir() {
             const t = tortaPorPartir;
+            if (!t) return;
             const porciones = Number(document.getElementById('partirPorciones').value);
             const precio = Number(document.getElementById('partirPrecio').value);
             const caja = document.getElementById('partirGanancia');
@@ -1241,6 +1461,10 @@
 
         document.getElementById('formPartir').addEventListener('submit', function(e) {
             e.preventDefault();
+            if (!tortaPorPartir) {
+                alert('Elige cuál torta vas a partir');
+                return;
+            }
             // Evita que un doble clic parta dos veces
             const boton = document.getElementById('btnPartir');
             boton.disabled = true;

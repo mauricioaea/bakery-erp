@@ -1,0 +1,148 @@
+{% extends "layout_erp.html" %}
+
+{% block title %}{% if tamano %}Cambiar{% else %}Agregar{% endif %} tamaño - {{ principal.nombre }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .wrapper-tamano_receta * { box-sizing: border-box; }
+    .wrapper-tamano_receta .hoja { max-width: 720px; margin: 20px auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    .wrapper-tamano_receta h1 { font-size: 1.6em; font-weight: bold; color: #333; }
+    .wrapper-tamano_receta .intro { color: #555; margin-bottom: 24px; }
+    .wrapper-tamano_receta .pregunta { border: 0; padding: 0; margin: 0 0 24px; min-width: 0; }
+    .wrapper-tamano_receta .pregunta legend,
+    .wrapper-tamano_receta .pregunta > label { display: block; float: none; font-size: 1.05em; font-weight: bold; color: #333; margin-bottom: 8px; }
+    .wrapper-tamano_receta .campo { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #bbb; border-radius: 8px; font-size: 16px; }
+    .wrapper-tamano_receta .campo:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 3px rgba(102,126,234,0.25); }
+    .wrapper-tamano_receta small { display: block; margin-top: 6px; color: #666; }
+    .wrapper-tamano_receta .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+    .wrapper-tamano_receta .opcion { position: relative; margin: 0; cursor: pointer; }
+    .wrapper-tamano_receta .opcion input { position: absolute; width: 1px; height: 1px; opacity: 0; bottom: 0; left: 50%; }
+    .wrapper-tamano_receta .opcion span { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 100%; min-height: 60px; padding: 8px; border: 2px solid #ddd; border-radius: 8px; background: white; }
+    .wrapper-tamano_receta .opcion:hover span { border-color: #667eea; }
+    .wrapper-tamano_receta .opcion input:checked + span { border-color: #28a745; background: #eaf7ed; box-shadow: 0 0 0 1px #28a745; }
+    .wrapper-tamano_receta .opcion input:focus-visible + span { outline: 3px solid rgba(102,126,234,0.6); outline-offset: 2px; }
+    .wrapper-tamano_receta .opcion input:disabled + span { background: #f1f1f1; border-color: #ddd; color: #767676; cursor: not-allowed; }
+    .wrapper-tamano_receta #bloque-otro { margin-top: 12px; }
+    .wrapper-tamano_receta .resultado { padding: 14px 16px; border-radius: 8px; background: #f8f9fa; border-left: 4px solid #667eea; margin-bottom: 24px; }
+    .wrapper-tamano_receta .resultado.gana { background: #f0fdf4; border-left-color: #28a745; }
+    .wrapper-tamano_receta .resultado.pierde { background: #fef2f2; border-left-color: #dc3545; }
+    .wrapper-tamano_receta .acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+    .wrapper-tamano_receta .acciones .btn { min-height: 48px; padding: 10px 24px; display: inline-flex; align-items: center; justify-content: center; }
+    @media (max-width: 576px) {
+        .wrapper-tamano_receta .hoja { padding: 16px; margin: 10px auto; }
+        .wrapper-tamano_receta .acciones .btn { width: 100%; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wrapper-tamano_receta">
+    <div class="hoja">
+        <h1>🎂 {% if tamano %}Cambiar el tamaño {{ tamano.molde }}{% else %}Agregar otro tamaño{% endif %}</h1>
+        <p class="intro">
+            <strong>{{ principal.nombre }}</strong> · la de {{ principal.molde }} lleva {{ principal.peso_unidad_gramos|round|int }} g de mezcla y cuesta {{ principal.costo_unitario|currency }}.
+        </p>
+
+        <form method="POST" id="form-tamano" data-gramos="{{ principal.peso_unidad_gramos }}" data-libras="{{ principal.molde_libras or '' }}"
+              data-costo="{{ principal.costo_unitario }}" data-teorico="{{ principal.precio_venta_unitario }}">
+            <fieldset class="pregunta">
+                <legend>1. ¿En qué {% if not tamano %}otro {% endif %}molde la haces?</legend>
+                <div class="opciones">
+                    {% for libras, nombre, diametro in moldes %}
+                    <label class="opcion">
+                        <input type="radio" name="molde" value="{{ libras }}" required {% if libras in usados %}disabled{% elif tamano and tamano.molde_libras == libras %}checked{% endif %}>
+                        <span><strong>{{ nombre }}</strong><small>{% if libras in usados %}Ya la tienes{% else %}{{ diametro }}{% endif %}</small></span>
+                    </label>
+                    {% endfor %}
+                    <label class="opcion">
+                        <input type="radio" name="molde" value="otro" required {% if tamano and tamano.molde_libras is none %}checked{% endif %}>
+                        <span><strong>Otro</strong><small>Escribe cuál</small></span>
+                    </label>
+                </div>
+                <div id="bloque-otro" hidden>
+                    <label for="molde_nombre">¿Cómo se llama tu molde?</label>
+                    <input type="text" class="campo" id="molde_nombre" name="molde_nombre" maxlength="50" placeholder="Ej: Corazón mediano" value="{{ tamano.molde_nombre or '' if tamano else '' }}">
+                </div>
+            </fieldset>
+
+            <div class="pregunta">
+                <label for="gramos">2. ¿Cuántos gramos de mezcla le echas?</label>
+                <input type="number" class="campo" id="gramos" name="gramos" min="1" max="1000000" step="any" inputmode="decimal" required
+                       value="{{ tamano.peso_unidad_gramos|round(1) if tamano else '' }}">
+                <small id="ayuda-gramos">{% if tamano %}Si eliges otro molde, el sistema te propone otros gramos.{% else %}Elige el molde y el sistema te propone los gramos.{% endif %}</small>
+            </div>
+
+            <div class="pregunta">
+                <label for="precio">3. ¿A cómo la vendes?</label>
+                <input type="number" class="campo" id="precio" name="precio" min="1" max="100000000" step="any" inputmode="decimal" required placeholder="Ej: 20000"
+                       value="{{ tamano.precio_venta_efectivo|round|int if tamano else '' }}">
+                <small id="ayuda-precio"></small>
+            </div>
+
+            <div class="resultado" id="resultado" role="status"></div>
+
+            <div class="acciones">
+                <button type="submit" class="btn btn-success">💾 Guardar tamaño</button>
+                <a href="{{ volver }}" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </form>
+
+        <p class="mt-4 mb-0"><small>Los ingredientes son los mismos de la receta principal, en su medida. Si allá cambias uno, aquí se ajusta solo. El precio no cambia hasta que tú lo cambies.</small></p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const form = document.getElementById('form-tamano');
+    const $ = id => document.getElementById(id);
+    const base = { gramos: Number(form.dataset.gramos), libras: Number(form.dataset.libras),
+                   costo: Number(form.dataset.costo), teorico: Number(form.dataset.teorico) };
+    const pesos = v => (v < 0 ? '-$' : '$') + Math.abs(Math.round(v)).toLocaleString('es-CO');
+    const miles = v => Math.round(v).toLocaleString('es-CO');
+
+    // Al elegir molde se proponen los gramos en proporción a las libras; el panadero los puede corregir
+    function elegirMolde() {
+        const molde = form.elements.molde.value;
+        const propuesta = molde && molde !== 'otro' && base.libras ? base.gramos * Number(molde) / base.libras : 0;
+        $('gramos').value = propuesta ? Math.round(propuesta * 10) / 10 : '';
+        $('ayuda-gramos').textContent = propuesta
+            ? `💡 ${miles(propuesta)} g es lo que propone el sistema. Si tú le echas otra cantidad, cámbiala.`
+            : '✍️ Pesa la mezcla que le echas a un molde y escríbela aquí.';
+    }
+
+    function mostrarOtro() {
+        const otro = form.elements.molde.value === 'otro';
+        $('bloque-otro').hidden = !otro;
+        $('molde_nombre').required = otro;
+    }
+
+    function calcular() {
+        const gramos = Number($('gramos').value), precio = Number($('precio').value);
+        const parte = gramos / base.gramos, costo = base.costo * parte;
+        const caja = $('resultado');
+        caja.className = 'resultado';
+        $('ayuda-precio').textContent = gramos > 0 ? `💡 Para ganar lo que deseas, el precio sería ${pesos(base.teorico * parte)}.` : '';
+        if (!(gramos > 0)) {
+            caja.textContent = '👆 Responde las preguntas para ver cuánto te cuesta y cuánto ganas.';
+        } else if (!(precio > 0)) {
+            caja.textContent = `Te cuesta ${pesos(costo)} hacerla. Escribe el precio para ver cuánto ganas.`;
+        } else {
+            const gana = precio - costo;
+            caja.classList.add(gana < 0 ? 'pierde' : 'gana');
+            caja.textContent = `Te cuesta ${pesos(costo)} y la vendes a ${pesos(precio)}: ${gana < 0 ? 'pierdes ' + pesos(-gana) : 'ganas ' + pesos(gana)} en cada una.`;
+        }
+    }
+
+    form.addEventListener('change', e => {
+        if (e.target.name === 'molde') elegirMolde();
+        mostrarOtro();
+        calcular();
+    });
+    form.addEventListener('input', calcular);
+    mostrarOtro();
+    calcular();
+})();
+</script>
+{% endblock %}
