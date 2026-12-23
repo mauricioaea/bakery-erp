@@ -7058,25 +7058,52 @@ def reporte_produccion_diaria():
         activo=True
     ).all()
     
-    stock_actual = []
+    # Stock por categoría: cada torta con sus tamaños y, al final, su porción
+    familias = {}
     for receta in recetas_activas:
-        stock = calcular_stock_vitrina(receta.id)
-        stock_actual.append({
-            'nombre': receta.nombre,
-            'stock': stock,
-            'categoria': receta.categoria
-        })
+        principal = receta.principal or receta
+        familia = familias.setdefault(principal.id, {
+            'nombre': principal.nombre, 'categoria': principal.categoria, 'tamanos': []})
+        familia['tamanos'].append(receta)
+    grupos_stock = {}
+    for familia in familias.values():
+        familia['tamanos'].sort(key=lambda r: r.molde_libras or math.inf)
+        filas = [{'nombre': r.nombre_en_venta, 'stock': calcular_stock_vitrina(r.id)} for r in familia['tamanos']]
+        tortas = [r.producto for r in familia['tamanos'] if r.producto and (r.molde or r.producto.porcion)]
+        porcion = tortas[0].porcion_venta if tortas else None
+        if porcion:
+            filas.append({'nombre': porcion.nombre, 'stock': porcion.stock_actual,
+                          'porcion': True, 'precio': porcion.precio_venta})
+        clave = clave_categoria_receta(familia['categoria'])
+        grupo = grupos_stock.setdefault(clave, {
+            'clave': clave, 'nombre': nombre_categoria_receta(familia['categoria']), 'familias': []})
+        grupo['familias'].append((sin_tildes(familia['nombre']), filas))
+    stock_por_categoria = []
+    for grupo in sorted(grupos_stock.values(), key=lambda g: (g['clave'] == 'otro', sin_tildes(g['nombre']))):
+        stock_por_categoria.append({'nombre': grupo['nombre'],
+                                    'filas': [fila for _, filas in sorted(grupo['familias'], key=lambda x: x[0]) for fila in filas]})
+    
+    # Resumen por producto: cuánto se hizo de cada uno en el período
+    resumen = {}
+    for orden in ordenes_rango:
+        item = resumen.setdefault(orden.receta_id, {
+            'nombre': orden.receta.nombre_en_venta if orden.receta else 'Sin receta',
+            'unidades': 0, 'ordenes': 0})
+        item['unidades'] += orden.unidades_producidas or 0
+        item['ordenes'] += 1
+    resumen_productos = sorted(resumen.values(), key=lambda x: (-x['unidades'], sin_tildes(x['nombre'])))
     
     # Métricas del rango
-    total_producido = sum(orden.unidades_producidas for orden in ordenes_rango)
-    total_recetas = len(set(orden.receta_id for orden in ordenes_rango))
+    total_producido = sum(orden.unidades_producidas or 0 for orden in ordenes_rango)
+    total_recetas = len(resumen)
     
     return render_template("reporte_produccion.html",
                          ordenes_hoy=ordenes_rango,
-                         stock_actual=stock_actual,
+                         stock_por_categoria=stock_por_categoria,
+                         resumen_productos=resumen_productos,
                          total_producido=total_producido,
                          total_recetas=total_recetas,
-                         fecha=fecha_fin,
+                         generado=datetime.now(),
                          fecha_inicio=fecha_inicio,
                          fecha_fin=fecha_fin)
     

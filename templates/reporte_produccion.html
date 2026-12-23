@@ -6,206 +6,177 @@
     <title>{{ _('Reporte de Producción') }} - {{ _('Panadería') }}</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: Arial, sans-serif; padding: 20px; background: white; }
-        .container { max-width: 800px; margin: 0 auto; }
-        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 20px; }
-        .header h1 { color: #333; margin-bottom: 10px; }
-        .rango-fechas {
-            display: inline-block;
-            background: #f0f4ff;
-            padding: 8px 20px;
-            border-radius: 20px;
-            color: #667eea;
-            font-weight: 600;
-            font-size: 1.05em;
-            margin-top: 5px;
-        }
-        .section { margin-bottom: 30px; }
-        .section-title {
-            background: #f5f5f5;
-            padding: 10px 15px;
-            border-left: 4px solid #667eea;
-            margin-bottom: 15px;
-            font-weight: bold;
-        }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
-        th { background: #f8f9fa; font-weight: bold; }
-        .metrics {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-        .metric-card {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 5px;
-            text-align: center;
-            border-left: 4px solid #667eea;
-        }
-        .metric-value { font-size: 2em; font-weight: bold; color: #667eea; }
-        .metric-label { color: #666; margin-top: 5px; }
-        .no-data { text-align: center; padding: 40px; color: #666; font-style: italic; }
-        .footer {
-            text-align: center;
-            margin-top: 40px;
-            padding-top: 20px;
-            border-top: 1px solid #ddd;
-            color: #666;
-            font-size: 0.9em;
-        }
-        .btn-acciones {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            flex-wrap: wrap;
-            margin-bottom: 20px;
-        }
-        .btn {
-            padding: 10px 20px;
-            border-radius: 8px;
-            border: none;
-            cursor: pointer;
-            font-size: 0.95em;
-            font-weight: 500;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.3s ease;
-        }
-        .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-        .btn-print { background: #28a745; color: white; }
-        .btn-close { background: #6c757d; color: white; }
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; color: #222; font-size: 15px; line-height: 1.35; }
+        .hoja { max-width: 900px; margin: 0 auto; background: white; padding: 24px 28px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
 
-        /* CONFIGURACIÓN PARA IMPRESIÓN EN PDF */
+        /* Encabezado compacto */
+        .encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 20px; flex-wrap: wrap; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 14px; }
+        .encabezado h1 { font-size: 1.35em; }
+        .encabezado .panaderia { font-weight: bold; color: #555; font-size: 0.95em; }
+        .encabezado .datos { text-align: right; font-size: 0.88em; color: #444; }
+        .encabezado .periodo { font-weight: bold; color: #222; font-size: 1.05em; }
+
+        .acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+        .btn { min-height: 44px; padding: 10px 18px; border-radius: 8px; border: none; cursor: pointer; font-size: 0.95em; font-weight: 600; color: white; }
+        .btn-imprimir { background: #28a745; }
+        .btn-cerrar { background: #6c757d; }
+
+        /* Cifras en una fila */
+        .cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+        .cifra { border: 1px solid #ddd; border-left: 4px solid #667eea; border-radius: 6px; padding: 8px 12px; }
+        .cifra .valor { font-size: 1.45em; font-weight: bold; }
+        .cifra .etiqueta { font-size: 0.82em; color: #555; }
+
+        .seccion { margin-bottom: 18px; }
+        .seccion h2 { font-size: 1em; padding: 6px 10px; background: #f0f2fb; border-left: 4px solid #667eea; margin-bottom: 6px; }
+        .tabla-envoltura { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        th, td { padding: 5px 8px; text-align: left; border-bottom: 1px solid #e3e3e3; vertical-align: top; }
+        th { background: #f8f9fa; font-size: 0.92em; border-bottom: 1px solid #bbb; }
+        .num { text-align: right; white-space: nowrap; }
+        .fecha { white-space: nowrap; }
+        .fila-grupo th { background: #ececec; color: #333; }
+        .fila-porcion td { color: #6b3a86; }
+        .fila-porcion td:first-child { padding-left: 22px; }
+        .agotado { display: inline-block; font-size: 0.78em; font-weight: bold; padding: 1px 6px; border: 1px solid #c0392b; color: #c0392b; border-radius: 4px; white-space: nowrap; }
+        .nota { color: #777; font-size: 0.85em; }
+        .sin-datos { text-align: center; padding: 14px; color: #666; font-style: italic; }
+        .pie { text-align: center; margin-top: 16px; padding-top: 8px; border-top: 1px solid #ddd; color: #777; font-size: 0.8em; }
+
+        /* Celular */
+        @media (max-width: 600px) {
+            body { padding: 0; font-size: 14px; }
+            .hoja { padding: 14px 12px; border-radius: 0; box-shadow: none; }
+            .encabezado { flex-direction: column; align-items: flex-start; }
+            .encabezado .datos { text-align: left; }
+            .acciones .btn { flex: 1 1 100%; }
+            .cifras { gap: 6px; }
+            .cifra { padding: 6px 8px; }
+            .cifra .valor { font-size: 1.2em; }
+            th, td { padding: 5px 6px; }
+        }
+
+        /* Hoja impresa: compacta, sin cortes en blanco */
         @media print {
-            .no-print { display: none !important; }
-            body { padding: 0; background: white; }
-            .container { max-width: 100%; }
-            .section { page-break-inside: avoid; }
-            table { page-break-inside: auto; }
-            tr { page-break-inside: avoid; page-break-after: auto; }
-            .header { border-bottom-color: #000; }
-            .rango-fechas { background: #f0f0f0 !important; color: #000 !important; }
-            .metric-card { border-left-color: #000; }
-            .metric-value { color: #000; }
-            .section-title { background: #e0e0e0 !important; border-left-color: #000; }
+            @page { margin: 12mm; }
+            body { padding: 0; background: white; font-size: 10pt; }
+            .hoja { max-width: none; padding: 0; box-shadow: none; border-radius: 0; }
+            .no-imprimir, .alert { display: none !important; }
+            .cifra { border-left-color: #333; }
+            .seccion h2 { background: #e9e9e9 !important; border-left-color: #333; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .fila-grupo th { background: #e9e9e9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .seccion h2 { break-after: avoid; page-break-after: avoid; }
+            thead { display: table-header-group; }
+            tr { break-inside: avoid; page-break-inside: avoid; }
+            .tabla-envoltura { overflow: visible; }
+            th, td { padding: 3px 6px; }
         }
     </style>
     {% include '_csrf_head.html' %}
-    <link href="{{ url_for('static', filename='css/responsive.css') }}" rel="stylesheet">
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>📊 {{ _('Reporte de Producción') }}</h1>
-            <div class="rango-fechas">
-                {% if fecha_inicio == fecha_fin %}
-                    📅 {{ fecha_inicio.strftime('%d/%m/%Y') }}
-                {% else %}
-                    📅 {{ _('Del') }} {{ fecha_inicio.strftime('%d/%m/%Y') }} {{ _('al') }} {{ fecha_fin.strftime('%d/%m/%Y') }}
-                {% endif %}
+    <div class="hoja">
+        <div class="encabezado">
+            <div>
+                {% if config and config.nombre_panaderia %}<div class="panaderia">{{ config.nombre_panaderia }}</div>{% endif %}
+                <h1>📊 {{ _('Reporte de Producción') }}</h1>
             </div>
-
-            <div class="btn-acciones no-print" style="margin-top: 20px;">
-                <button onclick="window.print()" class="btn btn-print">
-                    🖨️ {{ _('Imprimir / Guardar PDF') }}
-                </button>
-                <button onclick="window.close()" class="btn btn-close">
-                    ❌ {{ _('Cerrar') }}
-                </button>
+            <div class="datos">
+                <div class="periodo">
+                    {% if fecha_inicio == fecha_fin %}
+                        📅 {{ fecha_inicio.strftime('%d/%m/%Y') }}
+                    {% else %}
+                        📅 {{ _('Del') }} {{ fecha_inicio.strftime('%d/%m/%Y') }} {{ _('al') }} {{ fecha_fin.strftime('%d/%m/%Y') }}
+                    {% endif %}
+                </div>
+                <div>{{ _('Generado el') }} {{ generado.strftime('%d/%m/%Y a las %H:%M') }}{% if current_user.is_authenticated %} · {{ _('Imprimió') }}: {{ current_user.nombre_completo }}{% endif %}</div>
             </div>
         </div>
 
-        <!-- Métricas del rango -->
-        <div class="metrics">
-            <div class="metric-card">
-                <div class="metric-value">{{ total_producido }}</div>
-                <div class="metric-label">{{ _('Total Producido') }}</div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-value">{{ total_recetas }}</div>
-                <div class="metric-label">{{ _('Recetas Producidas') }}</div>
-            </div>
+        <div class="acciones no-imprimir">
+            <button type="button" onclick="window.print()" class="btn btn-imprimir">🖨️ {{ _('Imprimir / Guardar PDF') }}</button>
+            <button type="button" onclick="window.close()" class="btn btn-cerrar">❌ {{ _('Cerrar') }}</button>
         </div>
 
-        <!-- Órdenes Completadas en el rango -->
-        <div class="section">
-            <div class="section-title">
-                ✅ {{ _('Órdenes Completadas') }}
-                {% if fecha_inicio == fecha_fin %}
-                    ({{ fecha_inicio.strftime('%d/%m/%Y') }})
-                {% else %}
-                    ({{ ordenes_hoy|length }} {{ _('órdenes') }})
-                {% endif %}
-            </div>
-            {% if ordenes_hoy %}
+        <div class="cifras">
+            <div class="cifra"><div class="valor">{{ '{:,}'.format(total_producido).replace(',', '.') }}</div><div class="etiqueta">{{ _('Unidades producidas') }}</div></div>
+            <div class="cifra"><div class="valor">{{ total_recetas }}</div><div class="etiqueta">{{ _('Productos distintos') }}</div></div>
+            <div class="cifra"><div class="valor">{{ ordenes_hoy|length }}</div><div class="etiqueta">{{ _('Órdenes completadas') }}</div></div>
+        </div>
+
+        <!-- Resumen por producto -->
+        <div class="seccion">
+            <h2>🧾 {{ _('Resumen por producto') }}</h2>
+            {% if resumen_productos %}
+            <div class="tabla-envoltura">
             <table>
                 <thead>
-                    <tr>
-                        <th>{{ _('Fecha') }}</th>
-                        <th>{{ _('Receta') }}</th>
-                        <th>{{ _('Cantidad') }}</th>
-                        <th>{{ _('Hora') }}</th>
-                    </tr>
+                    <tr><th>{{ _('Producto') }}</th><th class="num">{{ _('Unidades') }}</th><th class="num">{{ _('Órdenes') }}</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in resumen_productos %}
+                    <tr><td>{{ item.nombre }}</td><td class="num"><strong>{{ '{:,}'.format(item.unidades).replace(',', '.') }}</strong></td><td class="num">{{ item.ordenes }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+            <div class="sin-datos">{{ _('No hay órdenes completadas en este período') }}</div>
+            {% endif %}
+        </div>
+
+        <!-- Detalle de cada orden -->
+        {% if ordenes_hoy %}
+        <div class="seccion">
+            <h2>✅ {{ _('Detalle de órdenes completadas') }}</h2>
+            <div class="tabla-envoltura">
+            <table>
+                <thead>
+                    <tr><th>{{ _('Fecha') }}</th><th>{{ _('Hora') }}</th><th>{{ _('Producto') }}</th><th class="num">{{ _('Unidades') }}</th></tr>
                 </thead>
                 <tbody>
                     {% for orden in ordenes_hoy %}
                     <tr>
-                        <td>{{ orden.fecha_fin.strftime('%d/%m/%Y') if orden.fecha_fin else _('N/A') }}</td>
-                        <td>{{ orden.receta.nombre if orden.receta else _('Sin receta') }}</td>
-                        <td>{{ orden.unidades_producidas }} {{ _('unidades') }}{% if orden.unidades_producidas != orden.cantidad_producir %} <small>({{ _('ordenadas') }}: {{ orden.cantidad_producir }})</small>{% endif %}</td>
-                        <td>{{ orden.fecha_fin.strftime('%H:%M') if orden.fecha_fin else _('N/A') }}</td>
+                        <td class="fecha">{{ orden.fecha_fin.strftime('%d/%m/%Y') if orden.fecha_fin else _('N/A') }}</td>
+                        <td class="fecha">{{ orden.fecha_fin.strftime('%H:%M') if orden.fecha_fin else _('N/A') }}</td>
+                        <td>{{ orden.receta.nombre_en_venta if orden.receta else _('Sin receta') }}</td>
+                        <td class="num">{{ '{:,}'.format(orden.unidades_producidas or 0).replace(',', '.') }}{% if orden.unidades_producidas != orden.cantidad_producir %} <span class="nota">({{ _('ordenadas') }}: {{ '{:,}'.format(orden.cantidad_producir or 0).replace(',', '.') }})</span>{% endif %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
-            {% else %}
-            <div class="no-data">{{ _('No hay órdenes completadas en este período') }}</div>
-            {% endif %}
+            </div>
         </div>
+        {% endif %}
 
-        <!-- Stock Actual en Vitrina -->
-        <div class="section">
-            <div class="section-title">📦 {{ _('Stock Actual en Vitrina') }}</div>
-            {% if stock_actual %}
+        <!-- Stock actual en vitrina -->
+        <div class="seccion">
+            <h2>📦 {{ _('Stock actual en vitrina') }}</h2>
+            {% if stock_por_categoria %}
+            <div class="tabla-envoltura">
             <table>
                 <thead>
-                    <tr>
-                        <th>{{ _('Producto') }}</th>
-                        <th>{{ _('Stock en Vitrina') }}</th>
-                        <th>{{ _('Categoría') }}</th>
-                    </tr>
+                    <tr><th>{{ _('Producto') }}</th><th class="num">{{ _('Hay') }}</th></tr>
                 </thead>
                 <tbody>
-                    {% for item in stock_actual %}
-                    <tr>
-                        <td>{{ item.nombre }}</td>
-                        <td>{{ item.stock }} {{ _('unidades') }}</td>
-                        <td>{{ item.categoria or _('Sin categoría') }}</td>
+                    {% for grupo in stock_por_categoria %}
+                    <tr class="fila-grupo"><th colspan="2">{{ grupo.nombre }}</th></tr>
+                    {% for fila in grupo.filas %}
+                    <tr{% if fila.porcion %} class="fila-porcion"{% endif %}>
+                        <td>{% if fila.porcion %}🍰 {{ fila.nombre }} · {{ fila.precio|currency }}{% else %}{{ fila.nombre }}{% endif %}</td>
+                        <td class="num">{% if fila.stock <= 0 %}<span class="agotado">{{ _('AGOTADO') }}</span>{% else %}{{ '{:,}'.format(fila.stock).replace(',', '.') }}{% endif %}</td>
                     </tr>
+                    {% endfor %}
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
             {% else %}
-            <div class="no-data">{{ _('No hay información de stock disponible') }}</div>
+            <div class="sin-datos">{{ _('No hay información de stock disponible') }}</div>
             {% endif %}
         </div>
 
-        <div class="footer">
-            <p>{{ _('Generado el') }} {{ fecha.strftime('%d/%m/%Y a las %H:%M') }}</p>
-            <p>{{ _('Sistema de Gestión Panadería') }}</p>
-        </div>
+        <div class="pie">{{ _('Sistema de Gestión Panadería') }}</div>
     </div>
-
-    <script>
-        // Cerrar automáticamente después de imprimir (opcional)
-        // window.afterprint = function() {
-        //     setTimeout(function() {
-        //         window.close();
-        //     }, 500);
-        // };
-    </script>
 </body>
 </html>
