@@ -6320,6 +6320,30 @@ def produccion_diaria():
                          todas_las_ordenes_completadas=ordenes_completadas_hoy_db,
                          alertas=alertas)
     
+def leer_cantidades_vitrina(valores):
+    """Revisa lo que escribió el panadero. Devuelve (datos, None) o (None, mensaje)."""
+    if not all(valores[k] for k in ('stock_minimo', 'stock_objetivo', 'stock_maximo', 'rotacion_diaria_esperada')):
+        return None, 'Llena todas las casillas.'
+    try:
+        minimo = int(valores['stock_minimo'])
+        objetivo = int(valores['stock_objetivo'])
+        maximo = int(valores['stock_maximo'])
+        por_dia = float(valores['rotacion_diaria_esperada'].replace(',', '.'))
+    except ValueError:
+        return None, 'Escribe solo números enteros en las casillas.'
+    if minimo < 1 or objetivo < 1 or maximo < 1:
+        return None, 'Las cantidades deben ser de 1 o más.'
+    if minimo > objetivo:
+        return None, 'El mínimo no puede ser mayor que la cantidad ideal.'
+    if objetivo > maximo:
+        return None, 'La cantidad ideal no puede ser mayor que el máximo.'
+    if por_dia < 0:
+        return None, 'Las ventas por día no pueden ser negativas.'
+    tendencia = valores['tendencia_ventas'] if valores['tendencia_ventas'] in ('0.5', '1.0', '1.5', '2.0') else '1.0'
+    return {'stock_minimo': minimo, 'stock_objetivo': objetivo, 'stock_maximo': maximo,
+            'rotacion_diaria_esperada': por_dia, 'tendencia_ventas': float(tendencia)}, None
+
+
 # ✅ NUEVA RUTA: Configuración personalizada de stock por producto
 @app.route('/configurar_stock_producto/<int:receta_id>', methods=['GET', 'POST'])
 @login_required
@@ -6346,33 +6370,45 @@ def configurar_stock_producto(receta_id):
         db.session.add(config)
         db.session.commit()
     
+    nombre = receta.nombre_en_venta
+    valores = {'stock_minimo': config.stock_minimo, 'stock_objetivo': config.stock_objetivo,
+               'stock_maximo': config.stock_maximo,
+               'rotacion_diaria_esperada': config.rotacion_diaria_esperada,
+               'tendencia_ventas': config.tendencia_ventas}
+    error = None
     if request.method == 'POST':
-        try:
-            # Actualizar configuración
-            config.stock_minimo = int(request.form['stock_minimo'])
-            config.stock_objetivo = int(request.form['stock_objetivo'])
-            config.stock_maximo = int(request.form['stock_maximo'])
-            config.rotacion_diaria_esperada = float(request.form['rotacion_diaria_esperada'])
-            config.tendencia_ventas = float(request.form.get('tendencia_ventas', 1.0))
+        valores = {k: (request.form.get(k) or '').strip() for k in valores}
+        datos, error = leer_cantidades_vitrina(valores)
+        if datos:
+            for campo, valor in datos.items():
+                setattr(config, campo, valor)
             config.fecha_actualizacion = datetime.now()
             config.configurado = True
-            
             db.session.commit()
-            flash(f'✅ Configuración de stock para "{receta.nombre}" actualizada', 'success')
+            flash(f'✅ Listo: guardamos las cantidades de "{nombre}"', 'success')
             return redirect(url_for('produccion_diaria'))
-            
-        except Exception as e:
-            flash(f'❌ Error al actualizar configuración: {str(e)}', 'error')
     
-    # Obtener estadísticas reales para sugerencias
+    # Ventas reales de la semana, para sugerir números
     stock_actual = calcular_stock_vitrina(receta_id)
     ventas_ultima_semana = calcular_ventas_ultima_semana(receta.producto.nombre if receta.producto else receta.nombre)
+    por_dia = ventas_ultima_semana / 7
+    sugerencia = None
+    if por_dia > 0:
+        minimo = max(1, round(por_dia * 1.5))
+        objetivo = max(minimo, round(por_dia * 3))
+        sugerencia = {'stock_minimo': minimo, 'stock_objetivo': objetivo,
+                      'stock_maximo': max(objetivo, round(por_dia * 4)),
+                      'rotacion_diaria_esperada': round(por_dia, 1)}
     
     return render_template('configurar_stock_producto.html', 
                          receta=receta, 
-                         config=config,
+                         nombre=nombre,
+                         valores=valores,
+                         error=error,
                          stock_actual=stock_actual,
-                         ventas_ultima_semana=ventas_ultima_semana)
+                         ventas_ultima_semana=ventas_ultima_semana,
+                         por_dia=por_dia,
+                         sugerencia=sugerencia)
 
 # ✅ NUEVA FUNCIÓN: Calcular ventas de la última semana
 def calcular_ventas_ultima_semana(nombre_receta):
