@@ -194,6 +194,35 @@
         .grupo-titulo { font-size: 1.05em; color: #444; margin: 10px 0; padding-bottom: 6px; border-bottom: 1px dashed #ddd; }
         .stock-card-simple[hidden], .grupo-vitrina[hidden] { display: none; }
         .chip.activo { border-color: #667eea; background: #667eea; color: white; }
+        .solo-impresion { display: none; }
+        .acciones-stock { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+        .tabla-stock-envoltura { overflow-x: auto; }
+        .tabla-stock { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        .tabla-stock th, .tabla-stock td { padding: 10px 12px; text-align: center; border-bottom: 1px solid #f0f0f0; }
+        .tabla-stock thead th { background: #f8f9fa; border-bottom: 2px solid #e9ecef; }
+        .tabla-stock .izq { text-align: left; }
+        .tabla-stock .producto { font-weight: 600; }
+        .tabla-stock .fila-grupo th { background: #eef0fb; color: #333; font-size: 1em; padding: 8px 12px; }
+        .tabla-stock .fila-porciones td { color: #6b3a86; font-size: 0.95em; }
+        .tabla-stock .fila-porciones .izq { padding-left: 28px; }
+        .resumen-impresion { margin-top: 12px; color: #444; }
+
+        /* Hoja impresa del consolidado: solo la tabla, en blanco y negro claro */
+        @media print {
+            body.imprimir-stock { background: white; padding: 0; }
+            body.imprimir-stock .container > *:not(#stockCompletoSeccion) { display: none !important; }
+            body.imprimir-stock #stockCompletoSeccion { display: block !important; }
+            body.imprimir-stock .seccion-ordenes { box-shadow: none; padding: 0; margin: 0; }
+            body.imprimir-stock .no-imprimir { display: none !important; }
+            body.imprimir-stock .solo-impresion { display: block; margin-bottom: 10px; }
+            body.imprimir-stock .solo-impresion h2 { font-size: 1.3em; margin-bottom: 4px; }
+            body.imprimir-stock .tabla-stock { font-size: 10.5pt; }
+            body.imprimir-stock .tabla-stock th, body.imprimir-stock .tabla-stock td { padding: 5px 8px; border-bottom: 1px solid #999; }
+            body.imprimir-stock .tabla-stock thead { display: table-header-group; }
+            body.imprimir-stock .tabla-stock tr { page-break-inside: avoid; }
+            body.imprimir-stock .stock-badge-simple { background: none !important; color: #000 !important; border: 1px solid #000; }
+            body.imprimir-stock .fila-grupo th { background: #e9e9e9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
         .sin-resultados { text-align: center; color: #888; padding: 25px; }
         .stock-grid {
             display: grid;
@@ -237,6 +266,22 @@
         .badge-bajo { background: #fd7e14; color: white; }
         .badge-medio { background: #ffc107; color: #1a1a2e; }
         .badge-optimo { background: #28a745; color: white; }
+        .badge-sin_config { background: #e9ecef; color: #495057; }
+        .stock-card-simple.sin_config { border-left-color: #adb5bd; }
+        .vitrina-tamanos li.tam-sin_config { border-left-color: #adb5bd; }
+        .poner-minimo { color: #0b5ed7; font-weight: 600; padding: 6px 0; }
+        .btn-principal { flex: 1; font-size: 0.95em !important; padding: 8px 14px !important; }
+        .btn-icono { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; border: 2px solid #e9ecef; border-radius: 8px; background: white; text-decoration: none; font-size: 1.05em; }
+        .btn-icono:hover { border-color: #667eea; }
+        .btn-icono:focus-visible { outline: 3px solid rgba(102,126,234,0.6); outline-offset: 2px; }
+        .vacio-linea { color: #777; padding: 4px 2px; margin: 0; }
+        .plegable > summary { cursor: pointer; list-style: none; margin-bottom: 0; border-bottom: none; padding-bottom: 0; }
+        .plegable > summary::-webkit-details-marker { display: none; }
+        .plegable > summary::before { content: '▸'; color: #667eea; }
+        .plegable[open] > summary::before { content: '▾'; }
+        .plegable[open] > summary { margin-bottom: 15px; border-bottom: 2px solid #f0f0f0; padding-bottom: 12px; }
+        .plegable .ver-mas { margin-left: auto; font-weight: 400; color: #888; font-size: 0.8em; }
+        .plegable[open] .ver-mas { display: none; }
 
         .stock-detalle-simple {
             display: flex;
@@ -534,7 +579,7 @@
         {% if grupos %}
         <div class="resumen-vitrina" role="group" aria-label="Filtrar la vitrina por estado">
             <span class="resumen-titulo">¿Cómo está la vitrina?</span>
-            {% for clave, texto in [('critico', '🔴 Crítico'), ('bajo', '🟡 Bajo'), ('medio', '🟠 Medio'), ('optimo', '🟢 Óptimo'), ('alto', '🔵 Sobra')] %}
+            {% for clave, texto in [('critico', '🔴 Crítico'), ('bajo', '🟡 Bajo'), ('medio', '🟠 Medio'), ('sin_config', '⚙️ Sin configurar'), ('optimo', '🟢 Óptimo'), ('alto', '🔵 Sobra')] %}
             {% if resumen[clave] %}
             <button type="button" class="chip chip-{{ clave }}" data-estado="{{ clave }}" aria-pressed="false">{{ texto }} <strong>{{ resumen[clave] }}</strong></button>
             {% endif %}
@@ -593,11 +638,7 @@
                 </div>
                 {% endfor %}
             {% else %}
-                <div class="empty-state">
-                    <span class="icon">📭</span>
-                    <p>No hay órdenes en progreso</p>
-                    <small>Las órdenes aparecerán aquí cuando las crees</small>
-                </div>
+                <p class="vacio-linea">📭 No hay órdenes en progreso. Toca <strong>📦 Ordenar</strong> en un producto para empezar una.</p>
             {% endif %}
         </div>
 
@@ -633,33 +674,34 @@
                 {% for familia in grupo.familias %}
                 {% if familia.tamanos|length == 1 %}
                 {% set receta = familia.tamanos[0] %}
-                    {% set estado = 'critico' if receta.stock_actual <= receta.stock_minimo else 'bajo' if receta.stock_actual <= receta.stock_minimo * 2 else 'medio' if receta.stock_actual <= receta.stock_minimo * 3 else 'optimo' %}
+                    {% set estado = receta.estado %}
                     {% set porcentaje = ((receta.stock_actual / receta.stock_maximo) * 100)|round(0) if receta.stock_maximo and receta.stock_maximo > 0 else 0 %}
                     {% set porcentaje = 100 if porcentaje > 100 else porcentaje %}
                     
                     <div class="stock-card-simple {{ estado }}" data-receta-id="{{ receta.id }}" data-estado="{{ familia.estado }}" data-alto="{{ 'si' if familia.alto else '' }}" data-buscar="{{ familia.buscar }}">
                         <div class="stock-header-simple">
                             <span class="stock-nombre">🍞 {{ receta.nombre }}</span>
-                            <span class="stock-badge-simple badge-{{ estado }}">
-                                {% if estado == 'critico' %}🔴 CRÍTICO
-                                {% elif estado == 'bajo' %}🟡 BAJO
-                                {% elif estado == 'medio' %}🟠 MEDIO
-                                {% else %}🟢 ÓPTIMO{% endif %}
-                            </span>
+                            <span class="stock-badge-simple badge-{{ estado }}">{% if estado == 'critico' %}🔴 CRÍTICO{% elif estado == 'bajo' %}🟡 BAJO{% elif estado == 'medio' %}🟠 MEDIO{% elif estado == 'sin_config' %}⚙️ SIN CONFIGURAR{% else %}🟢 ÓPTIMO{% endif %}</span>
                         </div>
                         
                         <div class="stock-detalle-simple">
                             <span class="stock-cantidad">
                                 {{ receta.stock_actual }} <small>unidades en vitrina</small>
                             </span>
+                            {% if receta.configurado %}
                             <span class="stock-minimo">
                                 Mínimo: <strong>{{ receta.stock_minimo }}</strong>
                             </span>
+                            {% else %}
+                            <a class="poner-minimo" href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}">⚙️ Ponle su mínimo</a>
+                            {% endif %}
                         </div>
                         
+                        {% if receta.configurado %}
                         <div class="stock-barra">
                             <div class="stock-barra-fill barra-{{ estado }}" style="width: {{ porcentaje }}%;"></div>
                         </div>
+                        {% endif %}
                         
                         {% if receta.torta and receta.torta.porcion_venta %}
                         <div class="stock-porciones">🍰 <strong>{{ receta.torta.porcion_venta.stock_actual }}</strong> porciones a {{ receta.torta.porcion_venta.precio_venta|currency }}
@@ -673,47 +715,36 @@
                         
                         <div class="stock-acciones-simple">
                             <button onclick="abrirModalOrdenar({{ receta.id }})" 
-                                    class="btn btn-success btn-sm">📦 Ordenar</button>
+                                    class="btn btn-success btn-sm btn-principal">📦 Ordenar</button>
                             {% if receta.torta %}
                             <button type="button" onclick="abrirModalPartir(this)" class="btn btn-partir btn-sm"
                                     {% if receta.torta.stock_actual < 1 %}disabled title="No hay tortas enteras para partir"{% endif %}
                                     data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}" data-hay="{{ receta.torta.stock_actual }}"
                                     data-costo="{{ receta.torta.costo_real }}" data-precio-entera="{{ receta.torta.precio_venta }}"
-                                    data-porciones="{{ receta.torta.porcion_ventaes_sugeridas or '' }}"
+                                    data-porciones="{{ receta.torta.porciones_sugeridas or '' }}"
                                     data-precio="{{ receta.torta.porcion_venta.precio_venta if receta.torta.porcion_venta else '' }}"
                                     data-quedan="{{ receta.torta.porcion_venta.stock_actual if receta.torta.porcion_venta else 0 }}">🔪 Partir</button>
                             {% endif %}
-                            <a href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}" 
-                               class="btn btn-warning btn-sm">⚙️ Configurar</a>
-                            <a href="{{ url_for('detalle_receta', id=receta.id) }}" 
-                               class="btn btn-outline btn-sm">📊 Ver</a>
+                            <a href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}" class="btn-icono"
+                               title="Configurar el mínimo" aria-label="Configurar el mínimo de {{ receta.nombre }}">⚙️</a>
+                            <a href="{{ url_for('detalle_receta', id=receta.id) }}" class="btn-icono"
+                               title="Ver la receta" aria-label="Ver la receta de {{ receta.nombre }}">📊</a>
                         </div>
                     </div>
                 {% else %}
                 {# Una torta con varios tamaños: una sola tarjeta con cada tamaño y su porción #}
-                {% set ns = namespace(peor=4) %}
-                {% for t in familia.tamanos %}
-                    {% set n = 1 if t.stock_actual <= t.stock_minimo else 2 if t.stock_actual <= t.stock_minimo * 2 else 3 if t.stock_actual <= t.stock_minimo * 3 else 4 %}
-                    {% if n < ns.peor %}{% set ns.peor = n %}{% endif %}
-                {% endfor %}
-                {% set estado = ['', 'critico', 'bajo', 'medio', 'optimo'][ns.peor] %}
+                {% set estado = familia.estado %}
                 <div class="stock-card-simple {{ estado }}" data-receta-id="{{ familia.id }}" data-estado="{{ familia.estado }}" data-alto="{{ 'si' if familia.alto else '' }}" data-buscar="{{ familia.buscar }}">
                     <div class="stock-header-simple">
                         <span class="stock-nombre">🎂 {{ familia.nombre }}</span>
-                        <span class="stock-badge-simple badge-{{ estado }}">
-                            {% if estado == 'critico' %}🔴 CRÍTICO
-                            {% elif estado == 'bajo' %}🟡 BAJO
-                            {% elif estado == 'medio' %}🟠 MEDIO
-                            {% else %}🟢 ÓPTIMO{% endif %}
-                        </span>
+                        <span class="stock-badge-simple badge-{{ estado }}">{% if estado == 'critico' %}🔴 CRÍTICO{% elif estado == 'bajo' %}🟡 BAJO{% elif estado == 'medio' %}🟠 MEDIO{% elif estado == 'sin_config' %}⚙️ SIN CONFIGURAR{% else %}🟢 ÓPTIMO{% endif %}</span>
                     </div>
                     <ul class="vitrina-tamanos">
                         {% for t in familia.tamanos %}
-                        {% set e = 'critico' if t.stock_actual <= t.stock_minimo else 'bajo' if t.stock_actual <= t.stock_minimo * 2 else 'medio' if t.stock_actual <= t.stock_minimo * 3 else 'optimo' %}
-                        <li class="tam-{{ e }}">
+                        <li class="tam-{{ t.estado }}">
                             <span>{{ t.molde }}</span>
-                            <span><strong>{{ t.stock_actual }}</strong> enteras <small>· mínimo {{ t.stock_minimo }}</small>
-                                <a href="{{ url_for('configurar_stock_producto', receta_id=t.id) }}" class="tam-config" title="Configurar {{ t.molde }}" aria-label="Configurar el stock de {{ t.molde }}">⚙️</a></span>
+                            <span><strong>{{ t.stock_actual }}</strong> enteras <small>· {% if t.configurado %}mínimo {{ t.stock_minimo }}{% else %}sin mínimo{% endif %}</small>
+                                <a href="{{ url_for('configurar_stock_producto', receta_id=t.id) }}" class="tam-config" title="Poner el mínimo de {{ t.molde }}" aria-label="Poner el mínimo de {{ t.molde }}">⚙️</a></span>
                         </li>
                         {% endfor %}
                     </ul>
@@ -727,7 +758,7 @@
                     </div>
                     {% endif %}
                     <div class="stock-acciones-simple">
-                        <button onclick="abrirOrdenarTorta({{ familia.id }})" class="btn btn-success btn-sm">📦 Ordenar</button>
+                        <button onclick="abrirOrdenarTorta({{ familia.id }})" class="btn btn-success btn-sm btn-principal">📦 Ordenar</button>
                         {% if familia.para_partir %}
                         <button type="button" onclick="abrirModalPartir(this)" class="btn btn-partir btn-sm"
                                 {% if not familia.para_partir|selectattr('hay', 'gt', 0)|list %}disabled title="No hay tortas enteras para partir"{% endif %}
@@ -735,7 +766,8 @@
                                 data-precio="{{ familia.porcion.precio_venta if familia.porcion else '' }}"
                                 data-quedan="{{ familia.porcion.stock_actual if familia.porcion else 0 }}">🔪 Partir</button>
                         {% endif %}
-                        <a href="{{ url_for('detalle_receta', id=familia.id) }}" class="btn btn-outline btn-sm">📊 Ver</a>
+                        <a href="{{ url_for('detalle_receta', id=familia.id) }}" class="btn-icono"
+                           title="Ver la receta" aria-label="Ver la receta de {{ familia.nombre }}">📊</a>
                     </div>
                 </div>
                 {% endif %}
@@ -749,11 +781,12 @@
         <!-- ========================================
         SECCIÓN 5: ÓRDENES COMPLETADAS HOY
         ======================================== -->
-        <div class="seccion-ordenes">
-            <div class="seccion-titulo">
+ <details class="seccion-ordenes plegable">
+            <summary class="seccion-titulo">
                 ✅ Completadas Hoy
                 <span class="badge-cantidad">{{ todas_las_ordenes_completadas|length if todas_las_ordenes_completadas else 0 }}</span>
-            </div>
+                <small class="ver-mas">Toca para ver</small>
+            </summary>
             
             {% if todas_las_ordenes_completadas %}
                 {% for orden in todas_las_ordenes_completadas[:5] %}
@@ -777,56 +810,88 @@
                 </div>
                 {% endif %}
             {% else %}
-                <div class="empty-state">
-                    <span class="icon">📝</span>
-                    <p>No hay órdenes completadas hoy</p>
-                    <small>Las órdenes aparecerán aquí al finalizar la producción</small>
-                </div>
+                <p class="vacio-linea">📝 Todavía no hay órdenes terminadas hoy.</p>
             {% endif %}
-        </div>
+        </details>
 
         <!-- ========================================
         SECCIÓN 6: STOCK COMPLETO (OCULTO POR DEFECTO)
         ======================================== -->
         <div id="stockCompletoSeccion" style="display: none;">
             <div class="seccion-ordenes">
+                {# Encabezado que solo sale en la hoja impresa #}
+                <div class="solo-impresion">
+                    <h2>{{ config.nombre_panaderia if config else 'PanaderíaPro' }}</h2>
+                    <p>Consolidado de vitrina · <span id="fechaImpresion"></span> · Imprimió: {{ current_user.nombre_completo or current_user.username }}</p>
+                </div>
                 <div class="seccion-titulo">
                     📊 Stock Detallado
-                    <button onclick="ocultarStockCompleto()" class="btn btn-danger btn-sm" style="margin-left: auto;">✕ Cerrar</button>
+                    <span class="acciones-stock no-imprimir">
+                        <button type="button" onclick="imprimirStock()" class="btn btn-info btn-sm">🖨️ Imprimir / Guardar PDF</button>
+                        <button type="button" onclick="ocultarStockCompleto()" class="btn btn-danger btn-sm">✕ Cerrar</button>
+                    </span>
                 </div>
-                <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">
+                {% set cuenta = namespace(total=0, critico=0, bajo=0, medio=0, sin_config=0, optimo=0) %}
+                <div class="tabla-stock-envoltura">
+                    <table class="tabla-stock">
                         <thead>
-                            <tr style="background: #f8f9fa;">
-                                <th style="padding: 10px 12px; text-align: left; border-bottom: 2px solid #e9ecef;">Producto</th>
-                                <th style="padding: 10px 12px; text-align: center; border-bottom: 2px solid #e9ecef;">Stock en Vitrina</th>
-                                <th style="padding: 10px 12px; text-align: center; border-bottom: 2px solid #e9ecef;">Mínimo</th>
-                                <th style="padding: 10px 12px; text-align: center; border-bottom: 2px solid #e9ecef;">Ventas Hoy</th>
-                                <th style="padding: 10px 12px; text-align: center; border-bottom: 2px solid #e9ecef;">Estado</th>
-                                <th style="padding: 10px 12px; text-align: center; border-bottom: 2px solid #e9ecef;">Acciones</th>
+                            <tr>
+                                <th class="izq">Producto</th>
+                                <th>Hay</th>
+                                <th>Mínimo</th>
+                                <th>Vendidas hoy</th>
+                                <th>Estado</th>
+                                <th class="no-imprimir">Acciones</th>
                             </tr>
                         </thead>
+                        {% for grupo in grupos %}
                         <tbody>
-                            {% for receta in recetas_con_stock %}
-                            {% set estado = 'critico' if receta.stock_actual <= receta.stock_minimo else 'bajo' if receta.stock_actual <= receta.stock_minimo * 2 else 'medio' if receta.stock_actual <= receta.stock_minimo * 3 else 'optimo' %}
-                            <tr style="border-bottom: 1px solid #f0f0f0;">
-                                <td style="padding: 10px 12px; font-weight: 600;">🍞 {{ receta.nombre }}</td>
-                                <td style="padding: 10px 12px; text-align: center;">{{ receta.stock_actual }}</td>
-                                <td style="padding: 10px 12px; text-align: center;">{{ receta.stock_minimo }}</td>
-                                <td style="padding: 10px 12px; text-align: center;">{{ receta.ventas_hoy }}</td>
-                                <td style="padding: 10px 12px; text-align: center;">
+                            {% if grupos|length > 1 %}
+                            <tr class="fila-grupo"><th colspan="6" class="izq">{{ grupo.nombre }}</th></tr>
+                            {% endif %}
+                            {% for familia in grupo.familias %}
+                            {% for receta in familia.tamanos %}
+                            {% set estado = receta.estado %}
+                            {% set cuenta.total = cuenta.total + 1 %}
+                            {% if estado == 'critico' %}{% set cuenta.critico = cuenta.critico + 1 %}{% elif estado == 'bajo' %}{% set cuenta.bajo = cuenta.bajo + 1 %}{% elif estado == 'medio' %}{% set cuenta.medio = cuenta.medio + 1 %}{% elif estado == 'sin_config' %}{% set cuenta.sin_config = cuenta.sin_config + 1 %}{% else %}{% set cuenta.optimo = cuenta.optimo + 1 %}{% endif %}
+                            <tr>
+                                <td class="izq producto">{{ receta.nombre_venta }}</td>
+                                <td><strong>{{ receta.stock_actual }}</strong></td>
+                                <td>{{ receta.stock_minimo if receta.configurado else '—' }}</td>
+                                <td>{{ receta.ventas_hoy }}</td>
+                                <td>
                                     <span class="stock-badge-simple badge-{{ estado }}">
-                                        {{ 'CRÍTICO' if estado == 'critico' else 'BAJO' if estado == 'bajo' else 'MEDIO' if estado == 'medio' else 'ÓPTIMO' }}
+                                        {{ 'CRÍTICO' if estado == 'critico' else 'BAJO' if estado == 'bajo' else 'MEDIO' if estado == 'medio' else 'SIN CONFIGURAR' if estado == 'sin_config' else 'ÓPTIMO' }}
                                     </span>
                                 </td>
-                                <td style="padding: 10px 12px; text-align: center;">
+                                <td class="no-imprimir">
                                     <button onclick="abrirModalOrdenar({{ receta.id }})" class="btn btn-success btn-sm">📦 Ordenar</button>
                                 </td>
                             </tr>
                             {% endfor %}
+                            {% if familia.porcion %}
+                            <tr class="fila-porciones">
+                                <td class="izq">🍰 {{ familia.porcion.nombre }}</td>
+                                <td><strong>{{ familia.porcion.stock_actual }}</strong></td>
+                                <td>—</td>
+                                <td>—</td>
+                                <td>a {{ familia.porcion.precio_venta|currency }}</td>
+                                <td class="no-imprimir"></td>
+                            </tr>
+                            {% endif %}
+                            {% endfor %}
                         </tbody>
+                        {% endfor %}
                     </table>
                 </div>
+                <p class="resumen-impresion">
+                    <strong>{{ cuenta.total }}</strong> productos ·
+                    Crítico: <strong>{{ cuenta.critico }}</strong> ·
+                    Bajo: <strong>{{ cuenta.bajo }}</strong> ·
+                    Medio: <strong>{{ cuenta.medio }}</strong> ·
+                    Óptimo: <strong>{{ cuenta.optimo }}</strong> ·
+                    Sin configurar: <strong>{{ cuenta.sin_config }}</strong>
+                </p>
             </div>
         </div>
 
@@ -1537,7 +1602,7 @@
         // ============================================
         const filtro = { estado: '', categoria: '', texto: '' };
         const sinTildes = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-        const nombresEstado = { critico: 'Crítico', bajo: 'Bajo', medio: 'Medio', optimo: 'Óptimo', alto: 'Sobra' };
+        const nombresEstado = { critico: 'Crítico', bajo: 'Bajo', medio: 'Medio', sin_config: 'Sin configurar', optimo: 'Óptimo', alto: 'Sobra' };
 
         function filtrarVitrina() {
             let visibles = 0;
@@ -1628,6 +1693,15 @@
                 ocultarStockCompleto();
             }
         }
+
+        // Imprime solo el consolidado; en la ventana de imprimir se puede elegir "Guardar como PDF"
+        function imprimirStock() {
+            document.getElementById('fechaImpresion').textContent =
+                new Date().toLocaleString('es-CO', { dateStyle: 'long', timeStyle: 'short' });
+            document.body.classList.add('imprimir-stock');
+            window.print();
+        }
+        window.addEventListener('afterprint', () => document.body.classList.remove('imprimir-stock'));
 
         function ocultarStockCompleto() {
             document.getElementById('stockCompletoSeccion').style.display = 'none';

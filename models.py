@@ -1864,6 +1864,8 @@ class ConfiguracionProduccion(db.Model):
     
     activo = db.Column(db.Boolean, default=True)
     fecha_actualizacion = db.Column(db.DateTime, default=datetime.now)
+    # El panadero ya puso el mínimo; si no, los valores son los que puso el sistema
+    configurado = db.Column(db.Boolean, nullable=False, default=False)
     
     receta = db.relationship('Receta', backref=db.backref('config_produccion', lazy=True))
     

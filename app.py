@@ -729,7 +729,8 @@ def crear_tablas_en_orden(schema_name):
             tendencia_ventas FLOAT DEFAULT 1.0,
             rotacion_diaria_esperada FLOAT DEFAULT 10.0,
             activo BOOLEAN DEFAULT TRUE,
-            fecha_actualizacion TIMESTAMP DEFAULT NOW()
+            fecha_actualizacion TIMESTAMP DEFAULT NOW(),
+            configurado BOOLEAN NOT NULL DEFAULT FALSE
         )
     '''))
     
@@ -6129,7 +6130,7 @@ def diagnostico_productos():
 
 
 
-ORDEN_ESTADO = ['critico', 'bajo', 'medio', 'optimo']
+ORDEN_ESTADO = ['critico', 'bajo', 'medio', 'sin_config', 'optimo']
 
 
 @app.route('/produccion_diaria')
@@ -6231,9 +6232,14 @@ def produccion_diaria():
             })
         
         recetas_con_stock.append({
-            'estado': ('critico' if stock_actual <= stock_minimo_personalizado
+            # Sin mínimo puesto por el panadero no hay "crítico" ni "sobra": solo si se acabó
+            'estado': ('critico' if stock_actual <= 0
+                       else 'sin_config' if not config.configurado
+                       else 'critico' if stock_actual <= stock_minimo_personalizado
                        else 'bajo' if stock_actual <= stock_minimo_personalizado * 2
                        else 'medio' if stock_actual <= stock_minimo_personalizado * 3 else 'optimo'),
+            'configurado': config.configurado,
+            'nombre_venta': receta.nombre_en_venta,
             'id': receta.id,
             'nombre': receta.nombre,
             'stock_actual': stock_actual,
@@ -6267,7 +6273,7 @@ def produccion_diaria():
             'precio': t.precio_venta, 'porciones': t.porciones_sugeridas} for t in tortas]
         # La tarjeta muestra el peor estado de sus tamaños
         familia['estado'] = min((t['estado'] for t in familia['tamanos']), key=ORDEN_ESTADO.index)
-        familia['alto'] = any(t['stock_actual'] >= t['stock_maximo'] for t in familia['tamanos'])
+        familia['alto'] = any(t['configurado'] and t['stock_actual'] >= t['stock_maximo'] for t in familia['tamanos'])
         familia['buscar'] = sin_tildes(' '.join([familia['nombre']] + [t['nombre'] for t in familia['tamanos']]))
     
     # La vitrina se agrupa por categoría; en cada grupo, primero lo que falta producir
@@ -6329,6 +6335,7 @@ def configurar_stock_producto(receta_id):
     # Crear configuración si no existe
     if not config:
         config = ConfiguracionProduccion(
+            panaderia_id=current_user.panaderia_id,
             receta_id=receta_id,
             stock_minimo=10,
             stock_objetivo=50,
@@ -6347,6 +6354,7 @@ def configurar_stock_producto(receta_id):
             config.rotacion_diaria_esperada = float(request.form['rotacion_diaria_esperada'])
             config.tendencia_ventas = float(request.form.get('tendencia_ventas', 1.0))
             config.fecha_actualizacion = datetime.now()
+            config.configurado = True
             
             db.session.commit()
             flash(f'✅ Configuración de stock para "{receta.nombre}" actualizada', 'success')
