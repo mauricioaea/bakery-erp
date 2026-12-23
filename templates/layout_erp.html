@@ -267,6 +267,15 @@
                             </a>
                         </li>
                         {% endif %}
+                        <!-- Recetas (misma clave 'produccion', igual que el menú ☰) -->
+                        {% if usuario_tiene_acceso('produccion') %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('recetas') }}">
+                                <i class="fas fa-book me-2"></i>
+                                Recetas
+                            </a>
+                        </li>
+                        {% endif %}
                         <!-- Gestión de Usuarios -->
                         {% if usuario_tiene_acceso('usuarios') and usuario_puede('usuarios', 'gestionar') %}
                         <li class="nav-item">

@@ -1,21 +1,24 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Producción Diaria - Panadería</title>
-    <style>
+{% extends "layout_erp.html" %}
+
+{% block title %}Producción Diaria - Panadería{% endblock %}
+
+{% block extra_css %}
+<style>
         /* ========================================
            ESTILOS BASE
         ======================================== */
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }
-        .container { max-width: 1200px; margin: 0 auto; }
+        .wrapper-produccion_diaria * { margin: 0; padding: 0; box-sizing: border-box; }
+        .wrapper-produccion_diaria { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; color: #000; line-height: normal; }
+        /* El diseño general (Bootstrap) cambia títulos y leyendas: se conservan como antes */
+        .wrapper-produccion_diaria h1, .wrapper-produccion_diaria h2, .wrapper-produccion_diaria h3, .wrapper-produccion_diaria h4 { font-weight: bold; line-height: normal; }
+        .wrapper-produccion_diaria h2 { font-size: 1.5em; }
+        .wrapper-produccion_diaria legend { float: none; width: auto; font-size: 1em; line-height: normal; }
+        .wrapper-produccion_diaria .pd-container { max-width: 1200px; margin: 0 auto; }
 
         /* ========================================
            HEADER
         ======================================== */
-        .header {
+        .wrapper-produccion_diaria .pd-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -25,14 +28,14 @@
             flex-wrap: wrap;
             gap: 15px;
         }
-        .header h1 { font-size: 1.8em; color: #1a1a2e; }
-        .header p { color: #666; margin-top: 5px; }
-        .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .wrapper-produccion_diaria .pd-header h1 { font-size: 1.8em; color: #1a1a2e; }
+        .wrapper-produccion_diaria .pd-header p { color: #666; margin-top: 5px; }
+        .wrapper-produccion_diaria .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
         /* ========================================
            BOTONES
         ======================================== */
-        .btn {
+        .wrapper-produccion_diaria .pd-btn {
             padding: 10px 20px;
             border-radius: 8px;
             text-decoration: none;
@@ -45,31 +48,31 @@
             font-weight: 500;
             transition: all 0.3s ease;
         }
-        .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-        .btn-primary { background: #667eea; color: white; }
-        .btn-primary:hover { background: #5a6fd8; }
-        .btn-success { background: #28a745; color: white; }
-        .btn-success:hover { background: #218838; }
-        .btn-danger { background: #dc3545; color: white; }
-        .btn-danger:hover { background: #c82333; }
-        .btn-warning { background: #ffc107; color: #1a1a2e; }
-        .btn-warning:hover { background: #e0a800; }
-        .btn-info { background: #17a2b8; color: white; }
-        .btn-info:hover { background: #138496; }
-        .btn-outline { background: transparent; color: #667eea; border: 2px solid #667eea; }
-        .btn-outline:hover { background: #667eea; color: white; }
-        .btn-sm { padding: 6px 14px; font-size: 0.85em; }
+        .wrapper-produccion_diaria .pd-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .wrapper-produccion_diaria .pd-btn-primary { background: #667eea; color: white; }
+        .wrapper-produccion_diaria .pd-btn-primary:hover { background: #5a6fd8; }
+        .wrapper-produccion_diaria .pd-btn-success { background: #28a745; color: white; }
+        .wrapper-produccion_diaria .pd-btn-success:hover { background: #218838; }
+        .wrapper-produccion_diaria .pd-btn-danger { background: #dc3545; color: white; }
+        .wrapper-produccion_diaria .pd-btn-danger:hover { background: #c82333; }
+        .wrapper-produccion_diaria .pd-btn-warning { background: #ffc107; color: #1a1a2e; }
+        .wrapper-produccion_diaria .pd-btn-warning:hover { background: #e0a800; }
+        .wrapper-produccion_diaria .pd-btn-info { background: #17a2b8; color: white; }
+        .wrapper-produccion_diaria .pd-btn-info:hover { background: #138496; }
+        .wrapper-produccion_diaria .pd-btn-outline { background: transparent; color: #667eea; border: 2px solid #667eea; }
+        .wrapper-produccion_diaria .pd-btn-outline:hover { background: #667eea; color: white; }
+        .wrapper-produccion_diaria .pd-btn-sm { padding: 6px 14px; font-size: 0.85em; }
 
         /* ========================================
            ALERTAS PRIORITARIAS
         ======================================== */
-        .alertas-prioritarias {
+        .wrapper-produccion_diaria .alertas-prioritarias {
             display: flex;
             flex-direction: column;
             gap: 10px;
             margin-bottom: 25px;
         }
-        .alerta-item {
+        .wrapper-produccion_diaria .alerta-item {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -79,23 +82,23 @@
             flex-wrap: wrap;
             gap: 10px;
         }
-        .alerta-critica { background: #fef2f2; border-color: #dc3545; }
-        .alerta-advertencia { background: #fffbeb; border-color: #f59e0b; }
-        .alerta-info { background: #eff6ff; border-color: #3b82f6; }
-        .alerta-mensaje { font-size: 0.95em; }
-        .alerta-mensaje strong { color: #1a1a2e; }
-        .alerta-accion .btn { font-size: 0.85em; padding: 6px 16px; }
+        .wrapper-produccion_diaria .alerta-critica { background: #fef2f2; border-color: #dc3545; }
+        .wrapper-produccion_diaria .alerta-advertencia { background: #fffbeb; border-color: #f59e0b; }
+        .wrapper-produccion_diaria .alerta-info { background: #eff6ff; border-color: #3b82f6; }
+        .wrapper-produccion_diaria .alerta-mensaje { font-size: 0.95em; }
+        .wrapper-produccion_diaria .alerta-mensaje strong { color: #1a1a2e; }
+        .wrapper-produccion_diaria .alerta-accion .pd-btn { font-size: 0.85em; padding: 6px 16px; }
 
         /* ========================================
            ACCIONES RÁPIDAS (BOTONES GRANDES)
         ======================================== */
-        .acciones-rapidas {
+        .wrapper-produccion_diaria .acciones-rapidas {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
             gap: 15px;
             margin-bottom: 30px;
         }
-        .btn-accion-rapida {
+        .wrapper-produccion_diaria .pd-btn-accion-rapida {
             padding: 20px 25px;
             border-radius: 12px;
             border: none;
@@ -109,23 +112,23 @@
             align-items: center;
             gap: 5px;
         }
-        .btn-accion-rapida:hover { transform: translateY(-4px); box-shadow: 0 8px 25px rgba(0,0,0,0.12); }
-        .btn-accion-rapida small { font-weight: 400; font-size: 0.75em; opacity: 0.8; }
-        .btn-rapida-verde { background: #28a745; color: white; }
-        .btn-rapida-azul { background: #667eea; color: white; }
-        .btn-rapida-naranja { background: #fd7e14; color: white; }
+        .wrapper-produccion_diaria .pd-btn-accion-rapida:hover { transform: translateY(-4px); box-shadow: 0 8px 25px rgba(0,0,0,0.12); }
+        .wrapper-produccion_diaria .pd-btn-accion-rapida small { font-weight: 400; font-size: 0.75em; opacity: 0.8; }
+        .wrapper-produccion_diaria .pd-btn-rapida-verde { background: #28a745; color: white; }
+        .wrapper-produccion_diaria .pd-btn-rapida-azul { background: #667eea; color: white; }
+        .wrapper-produccion_diaria .pd-btn-rapida-naranja { background: #fd7e14; color: white; }
 
         /* ========================================
            ÓRDENES ACTIVAS (SIMPLIFICADO)
         ======================================== */
-        .seccion-ordenes {
+        .wrapper-produccion_diaria .seccion-ordenes {
             background: white;
             border-radius: 12px;
             padding: 20px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.06);
             margin-bottom: 30px;
         }
-        .seccion-titulo {
+        .wrapper-produccion_diaria .seccion-titulo {
             font-size: 1.1em;
             font-weight: 700;
             margin-bottom: 15px;
@@ -136,14 +139,14 @@
             border-bottom: 2px solid #f0f0f0;
             padding-bottom: 12px;
         }
-        .seccion-titulo span.badge-cantidad {
+        .wrapper-produccion_diaria .seccion-titulo span.badge-cantidad {
             background: #667eea;
             color: white;
             padding: 2px 10px;
             border-radius: 20px;
             font-size: 0.7em;
         }
-        .orden-simple {
+        .wrapper-produccion_diaria .orden-simple {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -155,82 +158,68 @@
             flex-wrap: wrap;
             gap: 10px;
         }
-        .orden-simple:last-child { margin-bottom: 0; }
-        .orden-info {
+        .wrapper-produccion_diaria .orden-simple:last-child { margin-bottom: 0; }
+        .wrapper-produccion_diaria .orden-info {
             display: flex;
             align-items: center;
             gap: 15px;
             flex-wrap: wrap;
         }
-        .orden-nombre { font-weight: 600; color: #1a1a2e; }
-        .orden-cantidad { color: #666; font-size: 0.9em; }
-        .orden-estado {
+        .wrapper-produccion_diaria .orden-nombre { font-weight: 600; color: #1a1a2e; }
+        .wrapper-produccion_diaria .orden-cantidad { color: #666; font-size: 0.9em; }
+        .wrapper-produccion_diaria .orden-estado {
             padding: 3px 12px;
             border-radius: 20px;
             font-size: 0.75em;
             font-weight: 600;
         }
-        .estado-pendiente { background: #fff3cd; color: #856404; }
-        .estado-produccion { background: #cce7ff; color: #004085; }
-        .orden-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+        .wrapper-produccion_diaria .estado-pendiente { background: #fff3cd; color: #856404; }
+        .wrapper-produccion_diaria .estado-produccion { background: #cce7ff; color: #004085; }
+        .wrapper-produccion_diaria .orden-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
 
         /* ========================================
            STOCK EN VITRINA (TARJETAS SIMPLIFICADAS)
         ======================================== */
-        .resumen-vitrina { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 25px; padding: 12px 15px; background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
-        .resumen-titulo { font-weight: 700; color: #1a1a2e; margin-right: 6px; }
-        .chip { min-height: 40px; padding: 6px 14px; border: 2px solid #dee2e6; border-radius: 20px; background: white; color: #333; font-size: 0.95em; cursor: pointer; }
-        .chip:hover { border-color: #667eea; }
-        .chip:focus-visible { outline: 3px solid rgba(102,126,234,0.6); outline-offset: 2px; }
-        .chip[aria-pressed="true"] { border-color: #667eea; background: #667eea; color: white; }
-        .chip-critico { border-color: #f5c2c7; }
-        .chip-bajo { border-color: #ffe08a; }
-        .filtros-vitrina { margin-bottom: 15px; }
-        .filtros-vitrina input[type="search"] { width: 100%; max-width: 420px; min-height: 44px; padding: 8px 14px; border: 2px solid #e9ecef; border-radius: 10px; font-size: 1em; margin-bottom: 10px; }
-        .filtros-vitrina input[type="search"]:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 3px rgba(102,126,234,0.15); }
-        .chips-categorias { display: flex; flex-wrap: wrap; gap: 8px; }
-        .filtro-activo { margin-top: 10px; color: #555; }
-        .filtro-activo button { background: none; border: none; padding: 6px; color: #0b5ed7; text-decoration: underline; cursor: pointer; font-size: 1em; }
-        .grupo-titulo { font-size: 1.05em; color: #444; margin: 10px 0; padding-bottom: 6px; border-bottom: 1px dashed #ddd; }
-        .stock-card-simple[hidden], .grupo-vitrina[hidden] { display: none; }
-        .chip.activo { border-color: #667eea; background: #667eea; color: white; }
-        .solo-impresion { display: none; }
-        .acciones-stock { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
-        .tabla-stock-envoltura { overflow-x: auto; }
-        .tabla-stock { width: 100%; border-collapse: collapse; font-size: 0.9em; }
-        .tabla-stock th, .tabla-stock td { padding: 10px 12px; text-align: center; border-bottom: 1px solid #f0f0f0; }
-        .tabla-stock thead th { background: #f8f9fa; border-bottom: 2px solid #e9ecef; }
-        .tabla-stock .izq { text-align: left; }
-        .tabla-stock .producto { font-weight: 600; }
-        .tabla-stock .fila-grupo th { background: #eef0fb; color: #333; font-size: 1em; padding: 8px 12px; }
-        .tabla-stock .fila-porciones td { color: #6b3a86; font-size: 0.95em; }
-        .tabla-stock .fila-porciones .izq { padding-left: 28px; }
-        .resumen-impresion { margin-top: 12px; color: #444; }
+        .wrapper-produccion_diaria .resumen-vitrina { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 25px; padding: 12px 15px; background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+        .wrapper-produccion_diaria .resumen-titulo { font-weight: 700; color: #1a1a2e; margin-right: 6px; }
+        .wrapper-produccion_diaria .chip { min-height: 40px; padding: 6px 14px; border: 2px solid #dee2e6; border-radius: 20px; background: white; color: #333; font-size: 0.95em; cursor: pointer; }
+        .wrapper-produccion_diaria .chip:hover { border-color: #667eea; }
+        .wrapper-produccion_diaria .chip:focus-visible { outline: 3px solid rgba(102,126,234,0.6); outline-offset: 2px; }
+        .wrapper-produccion_diaria .chip[aria-pressed="true"] { border-color: #667eea; background: #667eea; color: white; }
+        .wrapper-produccion_diaria .chip-critico { border-color: #f5c2c7; }
+        .wrapper-produccion_diaria .chip-bajo { border-color: #ffe08a; }
+        .wrapper-produccion_diaria .filtros-vitrina { margin-bottom: 15px; }
+        .wrapper-produccion_diaria .filtros-vitrina input[type="search"] { width: 100%; max-width: 420px; min-height: 44px; padding: 8px 14px; border: 2px solid #e9ecef; border-radius: 10px; font-size: 1em; margin-bottom: 10px; }
+        .wrapper-produccion_diaria .filtros-vitrina input[type="search"]:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 3px rgba(102,126,234,0.15); }
+        .wrapper-produccion_diaria .chips-categorias { display: flex; flex-wrap: wrap; gap: 8px; }
+        .wrapper-produccion_diaria .filtro-activo { margin-top: 10px; color: #555; }
+        .wrapper-produccion_diaria .filtro-activo button { background: none; border: none; padding: 6px; color: #0b5ed7; text-decoration: underline; cursor: pointer; font-size: 1em; }
+        .wrapper-produccion_diaria .grupo-titulo { font-size: 1.05em; color: #444; margin: 10px 0; padding-bottom: 6px; border-bottom: 1px dashed #ddd; }
+        .wrapper-produccion_diaria .stock-card-simple[hidden],
+        .wrapper-produccion_diaria .grupo-vitrina[hidden] { display: none; }
+        .wrapper-produccion_diaria .chip.activo { border-color: #667eea; background: #667eea; color: white; }
+        .wrapper-produccion_diaria .solo-impresion { display: none; }
+        .wrapper-produccion_diaria .acciones-stock { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+        .wrapper-produccion_diaria .tabla-stock-envoltura { overflow-x: auto; }
+        .wrapper-produccion_diaria .tabla-stock { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        .wrapper-produccion_diaria .tabla-stock th,
+        .wrapper-produccion_diaria .tabla-stock td { padding: 10px 12px; text-align: center; border-bottom: 1px solid #f0f0f0; }
+        .wrapper-produccion_diaria .tabla-stock thead th { background: #f8f9fa; border-bottom: 2px solid #e9ecef; }
+        .wrapper-produccion_diaria .tabla-stock .izq { text-align: left; }
+        .wrapper-produccion_diaria .tabla-stock .producto { font-weight: 600; }
+        .wrapper-produccion_diaria .tabla-stock .fila-grupo th { background: #eef0fb; color: #333; font-size: 1em; padding: 8px 12px; }
+        .wrapper-produccion_diaria .tabla-stock .fila-porciones td { color: #6b3a86; font-size: 0.95em; }
+        .wrapper-produccion_diaria .tabla-stock .fila-porciones .izq { padding-left: 28px; }
+        .wrapper-produccion_diaria .resumen-impresion { margin-top: 12px; color: #444; }
 
-        /* Hoja impresa del consolidado: solo la tabla, en blanco y negro claro */
-        @media print {
-            body.imprimir-stock { background: white; padding: 0; }
-            body.imprimir-stock .container > *:not(#stockCompletoSeccion) { display: none !important; }
-            body.imprimir-stock #stockCompletoSeccion { display: block !important; }
-            body.imprimir-stock .seccion-ordenes { box-shadow: none; padding: 0; margin: 0; }
-            body.imprimir-stock .no-imprimir { display: none !important; }
-            body.imprimir-stock .solo-impresion { display: block; margin-bottom: 10px; }
-            body.imprimir-stock .solo-impresion h2 { font-size: 1.3em; margin-bottom: 4px; }
-            body.imprimir-stock .tabla-stock { font-size: 10.5pt; }
-            body.imprimir-stock .tabla-stock th, body.imprimir-stock .tabla-stock td { padding: 5px 8px; border-bottom: 1px solid #999; }
-            body.imprimir-stock .tabla-stock thead { display: table-header-group; }
-            body.imprimir-stock .tabla-stock tr { page-break-inside: avoid; }
-            body.imprimir-stock .stock-badge-simple { background: none !important; color: #000 !important; border: 1px solid #000; }
-            body.imprimir-stock .fila-grupo th { background: #e9e9e9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        }
-        .sin-resultados { text-align: center; color: #888; padding: 25px; }
-        .stock-grid {
+        .wrapper-produccion_diaria .sin-resultados { text-align: center; color: #888; padding: 25px; }
+        .wrapper-produccion_diaria .stock-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
             gap: 15px;
             margin-bottom: 30px;
         }
-        .stock-card-simple {
+        .wrapper-produccion_diaria .stock-card-simple {
             background: white;
             border-radius: 12px;
             padding: 18px 20px;
@@ -238,52 +227,52 @@
             border-left: 5px solid #28a745;
             transition: all 0.3s ease;
         }
-        .stock-card-simple:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.08); }
-        .stock-card-simple.critico { border-left-color: #dc3545; background: #fefaf9; }
-        .stock-card-simple.bajo { border-left-color: #fd7e14; background: #fffaf5; }
-        .stock-card-simple.medio { border-left-color: #ffc107; background: #fffcf0; }
-        .stock-card-simple.optimo { border-left-color: #28a745; }
+        .wrapper-produccion_diaria .stock-card-simple:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.08); }
+        .wrapper-produccion_diaria .stock-card-simple.critico { border-left-color: #dc3545; background: #fefaf9; }
+        .wrapper-produccion_diaria .stock-card-simple.bajo { border-left-color: #fd7e14; background: #fffaf5; }
+        .wrapper-produccion_diaria .stock-card-simple.medio { border-left-color: #ffc107; background: #fffcf0; }
+        .wrapper-produccion_diaria .stock-card-simple.optimo { border-left-color: #28a745; }
 
-        .stock-header-simple {
+        .wrapper-produccion_diaria .stock-header-simple {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 10px;
         }
-        .stock-nombre {
+        .wrapper-produccion_diaria .stock-nombre {
             font-weight: 600;
             font-size: 1.05em;
             color: #1a1a2e;
         }
-        .stock-badge-simple {
+        .wrapper-produccion_diaria .stock-badge-simple {
             padding: 3px 12px;
             border-radius: 20px;
             font-size: 0.7em;
             font-weight: 700;
             text-transform: uppercase;
         }
-        .badge-critico { background: #dc3545; color: white; }
-        .badge-bajo { background: #fd7e14; color: white; }
-        .badge-medio { background: #ffc107; color: #1a1a2e; }
-        .badge-optimo { background: #28a745; color: white; }
-        .badge-sin_config { background: #e9ecef; color: #495057; }
-        .stock-card-simple.sin_config { border-left-color: #adb5bd; }
-        .vitrina-tamanos li.tam-sin_config { border-left-color: #adb5bd; }
-        .poner-minimo { color: #0b5ed7; font-weight: 600; padding: 6px 0; }
-        .btn-principal { flex: 1; font-size: 0.95em !important; padding: 8px 14px !important; }
-        .btn-icono { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; border: 2px solid #e9ecef; border-radius: 8px; background: white; text-decoration: none; font-size: 1.05em; }
-        .btn-icono:hover { border-color: #667eea; }
-        .btn-icono:focus-visible { outline: 3px solid rgba(102,126,234,0.6); outline-offset: 2px; }
-        .vacio-linea { color: #777; padding: 4px 2px; margin: 0; }
-        .plegable > summary { cursor: pointer; list-style: none; margin-bottom: 0; border-bottom: none; padding-bottom: 0; }
-        .plegable > summary::-webkit-details-marker { display: none; }
-        .plegable > summary::before { content: '▸'; color: #667eea; }
-        .plegable[open] > summary::before { content: '▾'; }
-        .plegable[open] > summary { margin-bottom: 15px; border-bottom: 2px solid #f0f0f0; padding-bottom: 12px; }
-        .plegable .ver-mas { margin-left: auto; font-weight: 400; color: #888; font-size: 0.8em; }
-        .plegable[open] .ver-mas { display: none; }
+        .wrapper-produccion_diaria .badge-critico { background: #dc3545; color: white; }
+        .wrapper-produccion_diaria .badge-bajo { background: #fd7e14; color: white; }
+        .wrapper-produccion_diaria .badge-medio { background: #ffc107; color: #1a1a2e; }
+        .wrapper-produccion_diaria .badge-optimo { background: #28a745; color: white; }
+        .wrapper-produccion_diaria .badge-sin_config { background: #e9ecef; color: #495057; }
+        .wrapper-produccion_diaria .stock-card-simple.sin_config { border-left-color: #adb5bd; }
+        .wrapper-produccion_diaria .vitrina-tamanos li.tam-sin_config { border-left-color: #adb5bd; }
+        .wrapper-produccion_diaria .poner-minimo { color: #0b5ed7; font-weight: 600; padding: 6px 0; }
+        .wrapper-produccion_diaria .pd-btn-principal { flex: 1; font-size: 0.95em !important; padding: 8px 14px !important; }
+        .wrapper-produccion_diaria .pd-btn-icono { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; border: 2px solid #e9ecef; border-radius: 8px; background: white; text-decoration: none; font-size: 1.05em; }
+        .wrapper-produccion_diaria .pd-btn-icono:hover { border-color: #667eea; }
+        .wrapper-produccion_diaria .pd-btn-icono:focus-visible { outline: 3px solid rgba(102,126,234,0.6); outline-offset: 2px; }
+        .wrapper-produccion_diaria .vacio-linea { color: #777; padding: 4px 2px; margin: 0; }
+        .wrapper-produccion_diaria .plegable > summary { cursor: pointer; list-style: none; margin-bottom: 0; border-bottom: none; padding-bottom: 0; }
+        .wrapper-produccion_diaria .plegable > summary::-webkit-details-marker { display: none; }
+        .wrapper-produccion_diaria .plegable > summary::before { content: '▸'; color: #667eea; }
+        .wrapper-produccion_diaria .plegable[open] > summary::before { content: '▾'; }
+        .wrapper-produccion_diaria .plegable[open] > summary { margin-bottom: 15px; border-bottom: 2px solid #f0f0f0; padding-bottom: 12px; }
+        .wrapper-produccion_diaria .plegable .ver-mas { margin-left: auto; font-weight: 400; color: #888; font-size: 0.8em; }
+        .wrapper-produccion_diaria .plegable[open] .ver-mas { display: none; }
 
-        .stock-detalle-simple {
+        .wrapper-produccion_diaria .stock-detalle-simple {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -291,16 +280,16 @@
             gap: 8px;
             margin-bottom: 10px;
         }
-        .stock-cantidad {
+        .wrapper-produccion_diaria .stock-cantidad {
             font-size: 1.4em;
             font-weight: 700;
             color: #1a1a2e;
         }
-        .stock-cantidad small { font-size: 0.5em; font-weight: 400; color: #888; }
-        .stock-minimo { color: #888; font-size: 0.85em; }
-        .stock-minimo strong { color: #555; }
+        .wrapper-produccion_diaria .stock-cantidad small { font-size: 0.5em; font-weight: 400; color: #888; }
+        .wrapper-produccion_diaria .stock-minimo { color: #888; font-size: 0.85em; }
+        .wrapper-produccion_diaria .stock-minimo strong { color: #555; }
 
-        .stock-barra {
+        .wrapper-produccion_diaria .stock-barra {
             width: 100%;
             height: 6px;
             background: #e9ecef;
@@ -308,60 +297,60 @@
             overflow: hidden;
             margin: 8px 0;
         }
-        .stock-barra-fill {
+        .wrapper-produccion_diaria .stock-barra-fill {
             height: 100%;
             border-radius: 10px;
             transition: width 0.5s ease;
         }
-        .barra-critico { background: #dc3545; }
-        .barra-bajo { background: #fd7e14; }
-        .barra-medio { background: #ffc107; }
-        .barra-optimo { background: #28a745; }
+        .wrapper-produccion_diaria .barra-critico { background: #dc3545; }
+        .wrapper-produccion_diaria .barra-bajo { background: #fd7e14; }
+        .wrapper-produccion_diaria .barra-medio { background: #ffc107; }
+        .wrapper-produccion_diaria .barra-optimo { background: #28a745; }
 
-        .stock-acciones-simple {
+        .wrapper-produccion_diaria .stock-acciones-simple {
             display: flex;
             gap: 6px;
             margin-top: 10px;
             flex-wrap: wrap;
         }
-        .stock-acciones-simple .btn { font-size: 0.8em; padding: 5px 12px; }
-        .stock-porciones { margin-top: 8px; font-size: 0.9em; color: #6b3a86; }
-        .vitrina-tamanos { list-style: none; margin: 10px 0 0; padding: 0; }
-        .vitrina-tamanos li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0 6px 10px; border-left: 4px solid #28a745; border-bottom: 1px solid #f0f0f0; }
-        .vitrina-tamanos li.tam-critico { border-left-color: #dc3545; }
-        .vitrina-tamanos li.tam-bajo { border-left-color: #fd7e14; }
-        .vitrina-tamanos li.tam-medio { border-left-color: #ffc107; }
-        .vitrina-tamanos small { color: #666; }
-        .tam-config { display: inline-block; padding: 6px; text-decoration: none; }
-        .partir-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-        .partir-opcion { position: relative; margin: 0; cursor: pointer; }
-        .partir-opcion input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-        .partir-opcion span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px; padding: 8px; border: 2px solid #ddd; border-radius: 8px; text-align: center; }
-        .partir-opcion input:checked + span { border-color: #28a745; background: #eaf7ed; }
-        .partir-opcion input:focus-visible + span { outline: 3px solid rgba(102,126,234,0.6); }
-        .partir-opcion input:disabled + span { background: #f1f1f1; color: #767676; cursor: not-allowed; }
-        .btn-deshacer { background: none; border: none; padding: 8px 4px; color: #0b5ed7; text-decoration: underline; cursor: pointer; font-size: 0.95em; }
-        .btn-deshacer:disabled { color: #888; cursor: wait; }
-        .btn-partir { background: #9b59b6; color: white; }
-        .btn-partir:hover { background: #8e44ad; }
-        .btn-partir:disabled { background: #6c757d; opacity: 0.6; cursor: not-allowed; }
-        .partir-ganancia { background: #f0fdf4; border-left: 4px solid #28a745; border-radius: 8px; padding: 12px 15px; }
-        .partir-ganancia.perdida { background: #fef2f2; border-left-color: #dc3545; }
+        .wrapper-produccion_diaria .stock-acciones-simple .pd-btn { font-size: 0.8em; padding: 5px 12px; }
+        .wrapper-produccion_diaria .stock-porciones { margin-top: 8px; font-size: 0.9em; color: #6b3a86; }
+        .wrapper-produccion_diaria .vitrina-tamanos { list-style: none; margin: 10px 0 0; padding: 0; }
+        .wrapper-produccion_diaria .vitrina-tamanos li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0 6px 10px; border-left: 4px solid #28a745; border-bottom: 1px solid #f0f0f0; }
+        .wrapper-produccion_diaria .vitrina-tamanos li.tam-critico { border-left-color: #dc3545; }
+        .wrapper-produccion_diaria .vitrina-tamanos li.tam-bajo { border-left-color: #fd7e14; }
+        .wrapper-produccion_diaria .vitrina-tamanos li.tam-medio { border-left-color: #ffc107; }
+        .wrapper-produccion_diaria .vitrina-tamanos small { color: #666; }
+        .wrapper-produccion_diaria .tam-config { display: inline-block; padding: 6px; text-decoration: none; }
+        .wrapper-produccion_diaria .partir-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+        .wrapper-produccion_diaria .partir-opcion { position: relative; margin: 0; cursor: pointer; }
+        .wrapper-produccion_diaria .partir-opcion input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+        .wrapper-produccion_diaria .partir-opcion span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px; padding: 8px; border: 2px solid #ddd; border-radius: 8px; text-align: center; }
+        .wrapper-produccion_diaria .partir-opcion input:checked + span { border-color: #28a745; background: #eaf7ed; }
+        .wrapper-produccion_diaria .partir-opcion input:focus-visible + span { outline: 3px solid rgba(102,126,234,0.6); }
+        .wrapper-produccion_diaria .partir-opcion input:disabled + span { background: #f1f1f1; color: #767676; cursor: not-allowed; }
+        .wrapper-produccion_diaria .pd-btn-deshacer { background: none; border: none; padding: 8px 4px; color: #0b5ed7; text-decoration: underline; cursor: pointer; font-size: 0.95em; }
+        .wrapper-produccion_diaria .pd-btn-deshacer:disabled { color: #888; cursor: wait; }
+        .wrapper-produccion_diaria .pd-btn-partir { background: #9b59b6; color: white; }
+        .wrapper-produccion_diaria .pd-btn-partir:hover { background: #8e44ad; }
+        .wrapper-produccion_diaria .pd-btn-partir:disabled { background: #6c757d; opacity: 0.6; cursor: not-allowed; }
+        .wrapper-produccion_diaria .partir-ganancia { background: #f0fdf4; border-left: 4px solid #28a745; border-radius: 8px; padding: 12px 15px; }
+        .wrapper-produccion_diaria .partir-ganancia.perdida { background: #fef2f2; border-left-color: #dc3545; }
 
         /* ========================================
            SECCIÓN VACÍA
         ======================================== */
-        .empty-state {
+        .wrapper-produccion_diaria .empty-state {
             text-align: center;
             padding: 40px 20px;
             color: #888;
         }
-        .empty-state .icon { font-size: 3em; display: block; margin-bottom: 10px; }
+        .wrapper-produccion_diaria .empty-state .icon { font-size: 3em; display: block; margin-bottom: 10px; }
 
         /* ========================================
            MODAL
         ======================================== */
-        .modal-overlay {
+        .wrapper-produccion_diaria .modal-overlay {
             display: none;
             position: fixed;
             top: 0; left: 0;
@@ -371,8 +360,8 @@
             align-items: center;
             justify-content: center;
         }
-        .modal-overlay.active { display: flex; }
-        .modal-content {
+        .wrapper-produccion_diaria .modal-overlay.active { display: flex; }
+        .wrapper-produccion_diaria .pd-modal-content {
             background: white;
             padding: 30px;
             border-radius: 16px;
@@ -382,7 +371,7 @@
             overflow-y: auto;
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
         }
-        .modal-header {
+        .wrapper-produccion_diaria .pd-modal-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -390,17 +379,17 @@
             padding-bottom: 15px;
             border-bottom: 2px solid #f0f0f0;
         }
-        .modal-header h3 { font-size: 1.3em; color: #1a1a2e; }
-        .modal-close {
+        .wrapper-produccion_diaria .pd-modal-header h3 { font-size: 1.3em; color: #1a1a2e; }
+        .wrapper-produccion_diaria .modal-close {
             background: none;
             border: none;
             font-size: 1.5em;
             cursor: pointer;
             color: #888;
         }
-        .modal-close:hover { color: #1a1a2e; }
-        .modal-body { margin-bottom: 20px; }
-        .modal-footer {
+        .wrapper-produccion_diaria .modal-close:hover { color: #1a1a2e; }
+        .wrapper-produccion_diaria .pd-modal-body { margin-bottom: 20px; }
+        .wrapper-produccion_diaria .pd-modal-footer {
             display: flex;
             gap: 10px;
             justify-content: flex-end;
@@ -408,10 +397,10 @@
             border-top: 2px solid #f0f0f0;
             flex-wrap: wrap;
         }
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; font-weight: 600; margin-bottom: 5px; color: #333; }
-        .form-group input,
-        .form-group select {
+        .wrapper-produccion_diaria .form-group { margin-bottom: 15px; }
+        .wrapper-produccion_diaria .form-group label { display: block; font-weight: 600; margin-bottom: 5px; color: #333; }
+        .wrapper-produccion_diaria .form-group input,
+        .wrapper-produccion_diaria .form-group select {
             width: 100%;
             padding: 10px 12px;
             border: 2px solid #e9ecef;
@@ -419,23 +408,23 @@
             font-size: 1em;
             transition: border-color 0.3s ease;
         }
-        .form-group select { background: #fff; }
-        .tamanos { border: 0; min-width: 0; margin-bottom: 15px; }
-        .tamanos legend { font-weight: 600; margin-bottom: 8px; color: #333; }
-        .tamano-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; margin-bottom: 8px; border: 2px solid #e9ecef; border-radius: 8px; cursor: pointer; }
-        .tamano-fila.pedida { border-color: #28a745; background: #f0fdf4; }
-        .tamano-fila small { display: block; color: #666; }
-        .tamano-fila input { width: 90px; min-height: 44px; padding: 8px; border: 2px solid #ced4da; border-radius: 8px; font-size: 1.1em; text-align: center; }
-        .tamano-fila input:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 3px rgba(102,126,234,0.25); }
-        .otro-tamano { display: inline-block; padding: 10px 0; color: #1d4ed8; font-weight: 600; }
-        .aviso-falta { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #991b1b; font-weight: 600; }
-        .form-group input:focus,
-        .form-group select:focus {
+        .wrapper-produccion_diaria .form-group select { background: #fff; }
+        .wrapper-produccion_diaria .tamanos { border: 0; min-width: 0; margin-bottom: 15px; }
+        .wrapper-produccion_diaria .tamanos legend { font-weight: 600; margin-bottom: 8px; color: #333; }
+        .wrapper-produccion_diaria .tamano-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; margin-bottom: 8px; border: 2px solid #e9ecef; border-radius: 8px; cursor: pointer; }
+        .wrapper-produccion_diaria .tamano-fila.pedida { border-color: #28a745; background: #f0fdf4; }
+        .wrapper-produccion_diaria .tamano-fila small { display: block; color: #666; }
+        .wrapper-produccion_diaria .tamano-fila input { width: 90px; min-height: 44px; padding: 8px; border: 2px solid #ced4da; border-radius: 8px; font-size: 1.1em; text-align: center; }
+        .wrapper-produccion_diaria .tamano-fila input:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 3px rgba(102,126,234,0.25); }
+        .wrapper-produccion_diaria .otro-tamano { display: inline-block; padding: 10px 0; color: #1d4ed8; font-weight: 600; }
+        .wrapper-produccion_diaria .aviso-falta { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #991b1b; font-weight: 600; }
+        .wrapper-produccion_diaria .form-group input:focus,
+        .wrapper-produccion_diaria .form-group select:focus {
             border-color: #667eea;
             outline: none;
             box-shadow: 0 0 0 3px rgba(102,126,234,0.15);
         }
-        .resumen-ingredientes {
+        .wrapper-produccion_diaria .resumen-ingredientes {
             background: #f8f9fa;
             padding: 15px;
             border-radius: 8px;
@@ -443,17 +432,17 @@
             max-height: 200px;
             overflow-y: auto;
         }
-        .resumen-ingredientes .ing-item {
+        .wrapper-produccion_diaria .resumen-ingredientes .ing-item {
             display: flex;
             justify-content: space-between;
             padding: 5px 0;
             border-bottom: 1px solid #eee;
             font-size: 0.9em;
         }
-        .resumen-ingredientes .ing-item:last-child { border-bottom: none; }
-        .ing-suficiente { color: #28a745; }
-        .ing-insuficiente { color: #dc3545; }
-        .resumen-stats {
+        .wrapper-produccion_diaria .resumen-ingredientes .ing-item:last-child { border-bottom: none; }
+        .wrapper-produccion_diaria .ing-suficiente { color: #28a745; }
+        .wrapper-produccion_diaria .ing-insuficiente { color: #dc3545; }
+        .wrapper-produccion_diaria .resumen-stats {
             display: flex;
             gap: 20px;
             padding: 10px 15px;
@@ -461,12 +450,12 @@
             border-radius: 8px;
             margin-top: 10px;
         }
-        .resumen-stats span { font-weight: 600; }
+        .wrapper-produccion_diaria .resumen-stats span { font-weight: 600; }
 
         /* ========================================
            MODAL HISTORIAL
         ======================================== */
-        .historial-filtros {
+        .wrapper-produccion_diaria .historial-filtros {
             display: flex;
             gap: 10px;
             flex-wrap: wrap;
@@ -476,35 +465,35 @@
             border-radius: 8px;
             margin-bottom: 15px;
         }
-        .historial-filtros label { font-weight: 600; color: #333; }
-        .historial-filtros input[type="date"] {
+        .wrapper-produccion_diaria .historial-filtros label { font-weight: 600; color: #333; }
+        .wrapper-produccion_diaria .historial-filtros input[type="date"] {
             padding: 8px 12px;
             border: 2px solid #e9ecef;
             border-radius: 8px;
             font-size: 0.9em;
         }
-        .historial-resultados {
+        .wrapper-produccion_diaria .historial-resultados {
             max-height: 400px;
             overflow-y: auto;
         }
-        .historial-metricas {
+        .wrapper-produccion_diaria .historial-metricas {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 10px;
             margin-bottom: 15px;
         }
-        .historial-metrica {
+        .wrapper-produccion_diaria .historial-metrica {
             background: #f8f9fa;
             padding: 12px;
             border-radius: 8px;
             text-align: center;
         }
-        .historial-metrica .valor {
+        .wrapper-produccion_diaria .historial-metrica .valor {
             font-size: 1.4em;
             font-weight: 700;
             color: #667eea;
         }
-        .historial-metrica .label {
+        .wrapper-produccion_diaria .historial-metrica .label {
             font-size: 0.75em;
             color: #888;
             margin-top: 3px;
@@ -514,63 +503,64 @@
            RESPONSIVE
         ======================================== */
         @media (max-width: 768px) {
-            body { padding: 10px; }
-            .header { flex-direction: column; text-align: center; }
-            .header h1 { font-size: 1.4em; }
-            .header-actions { justify-content: center; }
-            .acciones-rapidas { grid-template-columns: 1fr; }
-            .stock-grid { grid-template-columns: 1fr; }
-            .alerta-item { flex-direction: column; text-align: center; }
-            .orden-simple { flex-direction: column; text-align: center; }
-            .orden-info { justify-content: center; }
-            .orden-acciones { justify-content: center; }
-            .modal-content { padding: 20px; margin: 10px; }
-            .modal-footer { flex-direction: column; }
-            .modal-footer .btn { width: 100%; justify-content: center; }
-            .historial-metricas { grid-template-columns: 1fr; }
+            .wrapper-produccion_diaria { padding: 10px; }
+            .wrapper-produccion_diaria .pd-header { flex-direction: column; text-align: center; }
+            .wrapper-produccion_diaria .pd-header h1 { font-size: 1.4em; }
+            .wrapper-produccion_diaria .header-actions { justify-content: center; }
+            .wrapper-produccion_diaria .acciones-rapidas { grid-template-columns: 1fr; }
+            .wrapper-produccion_diaria .stock-grid { grid-template-columns: 1fr; }
+            .wrapper-produccion_diaria .alerta-item { flex-direction: column; text-align: center; }
+            .wrapper-produccion_diaria .orden-simple { flex-direction: column; text-align: center; }
+            .wrapper-produccion_diaria .orden-info { justify-content: center; }
+            .wrapper-produccion_diaria .orden-acciones { justify-content: center; }
+            .wrapper-produccion_diaria .pd-modal-content { padding: 20px; margin: 10px; }
+            .wrapper-produccion_diaria .pd-modal-footer { flex-direction: column; }
+            .wrapper-produccion_diaria .pd-modal-footer .pd-btn { width: 100%; justify-content: center; }
+            .wrapper-produccion_diaria .historial-metricas { grid-template-columns: 1fr; }
         }
         @media (max-width: 480px) {
-            .stock-detalle-simple { flex-direction: column; align-items: flex-start; }
-            .stock-acciones-simple { width: 100%; }
-            .stock-acciones-simple .btn { flex: 1; text-align: center; }
+            .wrapper-produccion_diaria .stock-detalle-simple { flex-direction: column; align-items: flex-start; }
+            .wrapper-produccion_diaria .stock-acciones-simple { width: 100%; }
+            .wrapper-produccion_diaria .stock-acciones-simple .pd-btn { flex: 1; text-align: center; }
         }
-    </style>
-    {% include '_csrf_head.html' %}
-</head>
-<body>
-    <div class="container">
+
+        /* Hoja impresa del consolidado: solo la tabla, en blanco y negro claro */
+        @media print {
+            body.imprimir-stock .navbar, body.imprimir-stock .sidebar, body.imprimir-stock .offcanvas, body.imprimir-stock .alert { display: none !important; }
+            body.imprimir-stock main { flex: 0 0 100%; max-width: 100%; width: 100%; margin: 0 !important; padding: 0 !important; }
+            body.imprimir-stock .wrapper-produccion_diaria { background: white; padding: 0; }
+            body.imprimir-stock .wrapper-produccion_diaria .pd-container > *:not(#stockCompletoSeccion) { display: none !important; }
+            body.imprimir-stock .wrapper-produccion_diaria #stockCompletoSeccion { display: block !important; }
+            body.imprimir-stock .wrapper-produccion_diaria .seccion-ordenes { box-shadow: none; padding: 0; margin: 0; }
+            body.imprimir-stock .wrapper-produccion_diaria .no-imprimir { display: none !important; }
+            body.imprimir-stock .wrapper-produccion_diaria .solo-impresion { display: block; margin-bottom: 10px; }
+            body.imprimir-stock .wrapper-produccion_diaria .solo-impresion h2 { font-size: 1.3em; margin-bottom: 4px; }
+            body.imprimir-stock .wrapper-produccion_diaria .tabla-stock { font-size: 10.5pt; }
+            body.imprimir-stock .wrapper-produccion_diaria .tabla-stock th, body.imprimir-stock .wrapper-produccion_diaria .tabla-stock td { padding: 5px 8px; border-bottom: 1px solid #999; }
+            body.imprimir-stock .wrapper-produccion_diaria .tabla-stock thead { display: table-header-group; }
+            body.imprimir-stock .wrapper-produccion_diaria .tabla-stock tr { page-break-inside: avoid; }
+            body.imprimir-stock .wrapper-produccion_diaria .stock-badge-simple { background: none !important; color: #000 !important; border: 1px solid #000; white-space: nowrap; display: inline-block; }
+            body.imprimir-stock .wrapper-produccion_diaria .fila-grupo th { background: #e9e9e9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wrapper-produccion_diaria">
+    <div class="pd-container">
 
         <!-- ========================================
         HEADER
         ======================================== -->
-        <div class="header">
+        <div class="pd-header">
             <div>
                 <h1>🏭 Producción Diaria</h1>
                 <p>Gestión rápida de stock y órdenes de producción</p>
             </div>
             <div class="header-actions">
-                <a href="{{ url_for('dashboard') }}" class="btn btn-primary">🏠 Dashboard</a>
-                <a href="{{ url_for('recetas') }}" class="btn btn-outline">📋 Recetas</a>
-                <button onclick="abrirModalReporte()" class="btn btn-info">📄 Imprimir Reporte</button>
+                <button onclick="abrirModalReporte()" class="pd-btn pd-btn-info">📄 Imprimir Reporte</button>
             </div>
         </div>
-
-        <!-- ========================================
-        MENSAJES FLASH
-        ======================================== -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div style="padding: 12px 18px; margin-bottom: 20px; border-radius: 8px; 
-                               {% if category == 'success' %}background: #d4edda; color: #155724; border: 1px solid #c3e6cb;{% endif %}
-                               {% if category == 'error' %}background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;{% endif %}
-                               {% if category == 'warning' %}background: #fff3cd; color: #856404; border: 1px solid #ffeaa7;{% endif %}
-                               {% if category == 'info' %}background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb;{% endif %}">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
 
         <!-- ========================================
         SECCIÓN 1: ALERTAS PRIORITARIAS
@@ -591,15 +581,15 @@
         SECCIÓN 2: ACCIONES RÁPIDAS
         ======================================== -->
         <div class="acciones-rapidas">
-            <button class="btn-accion-rapida btn-rapida-verde" onclick="abrirModalOrdenarGlobal()">
+            <button class="pd-btn-accion-rapida pd-btn-rapida-verde" onclick="abrirModalOrdenarGlobal()">
                 🚀 Ordenar Producción
                 <small>Crear nueva orden</small>
             </button>
-            <button class="btn-accion-rapida btn-rapida-azul" onclick="verStockCompleto()">
+            <button class="pd-btn-accion-rapida pd-btn-rapida-azul" onclick="verStockCompleto()">
                 📦 Ver Stock Completo
                 <small>Inventario detallado</small>
             </button>
-            <button class="btn-accion-rapida btn-rapida-naranja" onclick="abrirModalHistorial()">
+            <button class="pd-btn-accion-rapida pd-btn-rapida-naranja" onclick="abrirModalHistorial()">
                 📈 Historial
                 <small>Órdenes completadas</small>
             </button>
@@ -628,11 +618,11 @@
                     </div>
                     <div class="orden-acciones">
                         {% if orden.estado == 'PENDIENTE' %}
-                            <button onclick="iniciarProduccion({{ orden.id }})" class="btn btn-success btn-sm">▶ Iniciar</button>
-                            <button onclick="cancelarOrden({{ orden.id }})" class="btn btn-danger btn-sm">✕ Cancelar</button>
+                            <button onclick="iniciarProduccion({{ orden.id }})" class="pd-btn pd-btn-success pd-btn-sm">▶ Iniciar</button>
+                            <button onclick="cancelarOrden({{ orden.id }})" class="pd-btn pd-btn-danger pd-btn-sm">✕ Cancelar</button>
                         {% elif orden.estado == 'EN_PRODUCCION' %}
-                            <button onclick="abrirModalConfirmar(this)" data-orden-id="{{ orden.id }}" data-nombre="{{ orden.receta.nombre if orden.receta else 'Sin receta' }}" data-ordenadas="{{ orden.cantidad_producir }}" class="btn btn-success btn-sm">✅ Confirmar</button>
-                            <button onclick="cancelarOrden({{ orden.id }})" class="btn btn-danger btn-sm">✕ Cancelar</button>
+                            <button onclick="abrirModalConfirmar(this)" data-orden-id="{{ orden.id }}" data-nombre="{{ orden.receta.nombre if orden.receta else 'Sin receta' }}" data-ordenadas="{{ orden.cantidad_producir }}" class="pd-btn pd-btn-success pd-btn-sm">✅ Confirmar</button>
+                            <button onclick="cancelarOrden({{ orden.id }})" class="pd-btn pd-btn-danger pd-btn-sm">✕ Cancelar</button>
                         {% endif %}
                     </div>
                 </div>
@@ -707,7 +697,7 @@
                         <div class="stock-porciones">🍰 <strong>{{ receta.torta.porcion_venta.stock_actual }}</strong> porciones a {{ receta.torta.porcion_venta.precio_venta|currency }}
                             {% set corte = receta.torta.ultimo_corte %}
                             {% if corte %}
-                            <button type="button" class="btn-deshacer" onclick="deshacerCorte(this)" data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}"
+                            <button type="button" class="pd-btn-deshacer" onclick="deshacerCorte(this)" data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}"
                                     data-tortas="{{ corte.tortas }}" data-porciones="{{ corte.porciones }}">↩️ Deshacer corte</button>
                             {% endif %}
                         </div>
@@ -715,9 +705,9 @@
                         
                         <div class="stock-acciones-simple">
                             <button onclick="abrirModalOrdenar({{ receta.id }})" 
-                                    class="btn btn-success btn-sm btn-principal">📦 Ordenar</button>
+                                    class="pd-btn pd-btn-success pd-btn-sm pd-btn-principal">📦 Ordenar</button>
                             {% if receta.torta %}
-                            <button type="button" onclick="abrirModalPartir(this)" class="btn btn-partir btn-sm"
+                            <button type="button" onclick="abrirModalPartir(this)" class="pd-btn pd-btn-partir pd-btn-sm"
                                     {% if receta.torta.stock_actual < 1 %}disabled title="No hay tortas enteras para partir"{% endif %}
                                     data-id="{{ receta.torta.id }}" data-nombre="{{ receta.nombre }}" data-hay="{{ receta.torta.stock_actual }}"
                                     data-costo="{{ receta.torta.costo_real }}" data-precio-entera="{{ receta.torta.precio_venta }}"
@@ -725,9 +715,9 @@
                                     data-precio="{{ receta.torta.porcion_venta.precio_venta if receta.torta.porcion_venta else '' }}"
                                     data-quedan="{{ receta.torta.porcion_venta.stock_actual if receta.torta.porcion_venta else 0 }}">🔪 Partir</button>
                             {% endif %}
-                            <a href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}" class="btn-icono"
+                            <a href="{{ url_for('configurar_stock_producto', receta_id=receta.id) }}" class="pd-btn-icono"
                                title="Configurar el mínimo" aria-label="Configurar el mínimo de {{ receta.nombre }}">⚙️</a>
-                            <a href="{{ url_for('detalle_receta', id=receta.id) }}" class="btn-icono"
+                            <a href="{{ url_for('detalle_receta', id=receta.id) }}" class="pd-btn-icono"
                                title="Ver la receta" aria-label="Ver la receta de {{ receta.nombre }}">📊</a>
                         </div>
                     </div>
@@ -752,21 +742,21 @@
                     <div class="stock-porciones">🍰 <strong>{{ familia.porcion.stock_actual }}</strong> porciones a {{ familia.porcion.precio_venta|currency }}
                         {% if familia.corte %}
                         {% set torta, corte = familia.corte %}
-                        <button type="button" class="btn-deshacer" onclick="deshacerCorte(this)" data-id="{{ torta.id }}" data-nombre="{{ torta.nombre }}"
+                        <button type="button" class="pd-btn-deshacer" onclick="deshacerCorte(this)" data-id="{{ torta.id }}" data-nombre="{{ torta.nombre }}"
                                 data-tortas="{{ corte.tortas }}" data-porciones="{{ corte.porciones }}">↩️ Deshacer corte</button>
                         {% endif %}
                     </div>
                     {% endif %}
                     <div class="stock-acciones-simple">
-                        <button onclick="abrirOrdenarTorta({{ familia.id }})" class="btn btn-success btn-sm btn-principal">📦 Ordenar</button>
+                        <button onclick="abrirOrdenarTorta({{ familia.id }})" class="pd-btn pd-btn-success pd-btn-sm pd-btn-principal">📦 Ordenar</button>
                         {% if familia.para_partir %}
-                        <button type="button" onclick="abrirModalPartir(this)" class="btn btn-partir btn-sm"
+                        <button type="button" onclick="abrirModalPartir(this)" class="pd-btn pd-btn-partir pd-btn-sm"
                                 {% if not familia.para_partir|selectattr('hay', 'gt', 0)|list %}disabled title="No hay tortas enteras para partir"{% endif %}
                                 data-nombre="{{ familia.nombre }}" data-tamanos="{{ familia.para_partir|tojson|forceescape }}"
                                 data-precio="{{ familia.porcion.precio_venta if familia.porcion else '' }}"
                                 data-quedan="{{ familia.porcion.stock_actual if familia.porcion else 0 }}">🔪 Partir</button>
                         {% endif %}
-                        <a href="{{ url_for('detalle_receta', id=familia.id) }}" class="btn-icono"
+                        <a href="{{ url_for('detalle_receta', id=familia.id) }}" class="pd-btn-icono"
                            title="Ver la receta" aria-label="Ver la receta de {{ familia.nombre }}">📊</a>
                     </div>
                 </div>
@@ -827,8 +817,8 @@
                 <div class="seccion-titulo">
                     📊 Stock Detallado
                     <span class="acciones-stock no-imprimir">
-                        <button type="button" onclick="imprimirStock()" class="btn btn-info btn-sm">🖨️ Imprimir / Guardar PDF</button>
-                        <button type="button" onclick="ocultarStockCompleto()" class="btn btn-danger btn-sm">✕ Cerrar</button>
+                        <button type="button" onclick="imprimirStock()" class="pd-btn pd-btn-info pd-btn-sm">🖨️ Imprimir / Guardar PDF</button>
+                        <button type="button" onclick="ocultarStockCompleto()" class="pd-btn pd-btn-danger pd-btn-sm">✕ Cerrar</button>
                     </span>
                 </div>
                 {% set cuenta = namespace(total=0, critico=0, bajo=0, medio=0, sin_config=0, optimo=0) %}
@@ -865,7 +855,7 @@
                                     </span>
                                 </td>
                                 <td class="no-imprimir">
-                                    <button onclick="abrirModalOrdenar({{ receta.id }})" class="btn btn-success btn-sm">📦 Ordenar</button>
+                                    <button onclick="abrirModalOrdenar({{ receta.id }})" class="pd-btn pd-btn-success pd-btn-sm">📦 Ordenar</button>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -901,13 +891,13 @@
     MODAL: ORDENAR PRODUCCIÓN
     ======================================== -->
     <div class="modal-overlay" id="modalOrdenar">
-        <div class="modal-content">
-            <div class="modal-header">
+        <div class="pd-modal-content">
+            <div class="pd-modal-header">
                 <h3 id="modalTitulo">🚀 Ordenar Producción</h3>
                 <button class="modal-close" onclick="cerrarModal()">&times;</button>
             </div>
             <form id="formProduccion" method="POST">
-                <div class="modal-body">
+                <div class="pd-modal-body">
                     <div class="form-group">
                         <label for="recetaId">🍞 ¿Qué vas a producir?</label>
                         <select id="recetaId" name="receta_id" required>
@@ -950,9 +940,9 @@
                         <div class="aviso-falta" id="avisoFalta" role="status" hidden></div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" onclick="cerrarModal()" class="btn btn-outline">❌ Cancelar</button>
-                    <button type="submit" id="btnCrearOrden" class="btn btn-success">✅ Crear orden</button>
+                <div class="pd-modal-footer">
+                    <button type="button" onclick="cerrarModal()" class="pd-btn pd-btn-outline">❌ Cancelar</button>
+                    <button type="submit" id="btnCrearOrden" class="pd-btn pd-btn-success">✅ Crear orden</button>
                 </div>
             </form>
         </div>
@@ -962,13 +952,13 @@
     MODAL: PARTIR TORTA
     ======================================== -->
     <div class="modal-overlay" id="modalPartir">
-        <div class="modal-content">
-            <div class="modal-header">
+        <div class="pd-modal-content">
+            <div class="pd-modal-header">
                 <h3>🔪 Partir <span id="partirNombre"></span></h3>
                 <button type="button" class="modal-close" aria-label="Cerrar" onclick="cerrarModalPartir()">&times;</button>
             </div>
             <form id="formPartir" method="POST">
-                <div class="modal-body">
+                <div class="pd-modal-body">
                     <fieldset class="tamanos" id="partirTamanos" hidden>
                         <legend>🎂 ¿Cuál torta vas a partir?</legend>
                         <div class="partir-opciones" id="partirOpciones"></div>
@@ -990,9 +980,9 @@
                     <p id="partirAviso" style="margin-top: 10px; color: #b45309; font-weight: 600;"></p>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" onclick="cerrarModalPartir()" class="btn btn-outline">❌ Cancelar</button>
-                    <button type="submit" id="btnPartir" class="btn btn-success">🔪 Partir</button>
+                <div class="pd-modal-footer">
+                    <button type="button" onclick="cerrarModalPartir()" class="pd-btn pd-btn-outline">❌ Cancelar</button>
+                    <button type="submit" id="btnPartir" class="pd-btn pd-btn-success">🔪 Partir</button>
                 </div>
             </form>
         </div>
@@ -1002,13 +992,13 @@
     MODAL: CONFIRMAR PRODUCCIÓN (cuántas salieron)
     ======================================== -->
     <div class="modal-overlay" id="modalConfirmar">
-        <div class="modal-content">
-            <div class="modal-header">
+        <div class="pd-modal-content">
+            <div class="pd-modal-header">
                 <h3>✅ ¿Cuántas salieron?</h3>
                 <button type="button" class="modal-close" aria-label="Cerrar" onclick="cerrarModalConfirmar()">&times;</button>
             </div>
             <form id="formConfirmar" method="POST">
-                <div class="modal-body">
+                <div class="pd-modal-body">
                     <p style="margin-bottom: 15px;"><strong id="confirmarNombre"></strong>: ordenaste <strong id="confirmarOrdenadas"></strong> unidades.</p>
                     <div class="form-group">
                         <label for="cantidadReal">🍞 Unidades buenas que salieron del horno:</label>
@@ -1019,9 +1009,9 @@
                         Al stock se suman las que salieron. Los ingredientes se descuentan por lo que ordenaste, porque esa mezcla ya se gastó.
                     </p>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" onclick="cerrarModalConfirmar()" class="btn btn-outline">❌ Cancelar</button>
-                    <button type="submit" id="btnConfirmarReal" class="btn btn-success">✅ Terminar producción</button>
+                <div class="pd-modal-footer">
+                    <button type="button" onclick="cerrarModalConfirmar()" class="pd-btn pd-btn-outline">❌ Cancelar</button>
+                    <button type="submit" id="btnConfirmarReal" class="pd-btn pd-btn-success">✅ Terminar producción</button>
                 </div>
             </form>
         </div>
@@ -1031,20 +1021,20 @@
     MODAL: HISTORIAL
     ======================================== -->
     <div class="modal-overlay" id="modalHistorial">
-        <div class="modal-content" style="max-width: 700px;">
-            <div class="modal-header">
+        <div class="pd-modal-content" style="max-width: 700px;">
+            <div class="pd-modal-header">
                 <h3>📈 Historial de Producción</h3>
                 <button class="modal-close" onclick="cerrarModalHistorial()">&times;</button>
             </div>
-            <div class="modal-body">
+            <div class="pd-modal-body">
                 <!-- Filtros de fecha -->
                 <div class="historial-filtros">
-                    <label>📅 Desde:</label>
+                    <label for="fechaInicioHistorial">📅 Desde:</label>
                     <input type="date" id="fechaInicioHistorial">
-                    <label>Hasta:</label>
+                    <label for="fechaFinHistorial">Hasta:</label>
                     <input type="date" id="fechaFinHistorial">
-                    <button onclick="consultarHistorial()" class="btn btn-info btn-sm">🔍 Consultar</button>
-                    <button onclick="consultarHistorialHoy()" class="btn btn-outline btn-sm">📅 Hoy</button>
+                    <button onclick="consultarHistorial()" class="pd-btn pd-btn-info pd-btn-sm">🔍 Consultar</button>
+                    <button onclick="consultarHistorialHoy()" class="pd-btn pd-btn-outline pd-btn-sm">📅 Hoy</button>
                 </div>
                 
                 <!-- Métricas -->
@@ -1071,8 +1061,8 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" onclick="cerrarModalHistorial()" class="btn btn-outline">Cerrar</button>
+            <div class="pd-modal-footer">
+                <button type="button" onclick="cerrarModalHistorial()" class="pd-btn pd-btn-outline">Cerrar</button>
             </div>
         </div>
     </div>
@@ -1081,12 +1071,12 @@
     MODAL: SELECCIONAR FECHAS PARA REPORTE
     ======================================== -->
     <div class="modal-overlay" id="modalReporte">
-        <div class="modal-content" style="max-width: 500px;">
-            <div class="modal-header">
+        <div class="pd-modal-content" style="max-width: 500px;">
+            <div class="pd-modal-header">
                 <h3>📄 Imprimir Reporte</h3>
                 <button class="modal-close" onclick="cerrarModalReporte()">&times;</button>
             </div>
-            <div class="modal-body">
+            <div class="pd-modal-body">
                 <p style="color: #666; margin-bottom: 15px;">
                     Selecciona el rango de fechas que deseas incluir en el reporte:
                 </p>
@@ -1102,19 +1092,22 @@
                 </div>
                 
                 <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 15px;">
-                    <button type="button" onclick="seleccionarReporteHoy()" class="btn btn-outline btn-sm">📅 Hoy</button>
-                    <button type="button" onclick="seleccionarReporteAyer()" class="btn btn-outline btn-sm">📅 Ayer</button>
-                    <button type="button" onclick="seleccionarReporteSemana()" class="btn btn-outline btn-sm">📅 Última semana</button>
-                    <button type="button" onclick="seleccionarReporteMes()" class="btn btn-outline btn-sm">📅 Último mes</button>
+                    <button type="button" onclick="seleccionarReporteHoy()" class="pd-btn pd-btn-outline pd-btn-sm">📅 Hoy</button>
+                    <button type="button" onclick="seleccionarReporteAyer()" class="pd-btn pd-btn-outline pd-btn-sm">📅 Ayer</button>
+                    <button type="button" onclick="seleccionarReporteSemana()" class="pd-btn pd-btn-outline pd-btn-sm">📅 Última semana</button>
+                    <button type="button" onclick="seleccionarReporteMes()" class="pd-btn pd-btn-outline pd-btn-sm">📅 Último mes</button>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" onclick="cerrarModalReporte()" class="btn btn-outline">❌ Cancelar</button>
-                <button type="button" onclick="generarReporte()" class="btn btn-info">📄 Generar Reporte</button>
+            <div class="pd-modal-footer">
+                <button type="button" onclick="cerrarModalReporte()" class="pd-btn pd-btn-outline">❌ Cancelar</button>
+                <button type="button" onclick="generarReporte()" class="pd-btn pd-btn-info">📄 Generar Reporte</button>
             </div>
         </div>
     </div>
+</div>
+{% endblock %}
 
+{% block scripts %}
     <!-- ========================================
     JAVASCRIPT
     ======================================== -->
@@ -1943,5 +1936,4 @@
         }
         
     </script>
-</body>
-</html>
+{% endblock %}
