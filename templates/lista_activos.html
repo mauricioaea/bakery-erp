@@ -4,6 +4,8 @@
 
 {% block extra_css %}
 <style>
+    .lista-activos-page .la-volver { display: inline-block; color: #555; font-weight: 600; text-decoration: none; min-height: 44px; line-height: 44px; }
+    .lista-activos-page .la-volver:hover { color: #222; text-decoration: underline; }
     /* ============================================ */
     /* CSS específico de Lista de Activos           */
     /* Scoped dentro de .lista-activos-page         */
@@ -238,7 +240,7 @@
 {% block content %}
 <div class="lista-activos-page">
     <div class="container">
-        <!-- Botón Volver eliminado (la casita del navbar cumple la función) -->
+        <a href="{{ url_for('activos_fijos') }}" class="la-volver">← {{ _('Volver a Activos Fijos') }}</a>
 
         <div class="header">
             <h1>📋 Lista Completa de Activos</h1>

@@ -1,0 +1,141 @@
+{% extends "layout_erp.html" %}
+
+{% block title %}{{ activo.nombre }} - {{ _('Activos fijos') }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .wrapper-ficha_activo { max-width: 900px; margin: 0 auto; padding: 16px 0 30px; color: #222; }
+    .wrapper-ficha_activo .fa-volver { display: inline-block; color: #555; font-weight: 600; text-decoration: none; min-height: 44px; line-height: 44px; }
+    .wrapper-ficha_activo .fa-volver:hover { color: #222; text-decoration: underline; }
+    .wrapper-ficha_activo .fa-cabecera { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 14px; }
+    .wrapper-ficha_activo .fa-cabecera h1 { font-size: 1.5rem; font-weight: bold; margin: 0; overflow-wrap: anywhere; }
+    .wrapper-ficha_activo .fa-sub { color: #555; margin: 2px 0 0; }
+    .wrapper-ficha_activo .fa-estado { display: inline-block; font-size: 0.9rem; font-weight: 600; padding: 4px 12px; border-radius: 12px; white-space: nowrap; }
+    .wrapper-ficha_activo .fa-en-uso { background: #e8f6ee; color: #1e7b45; }
+    .wrapper-ficha_activo .fa-mantenimiento { background: #fff4e0; color: #9a5b00; }
+    .wrapper-ficha_activo .fa-eliminado { background: #fdecea; color: #b02a1f; }
+    .wrapper-ficha_activo .fa-panel { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 16px 18px; margin-bottom: 16px; }
+    .wrapper-ficha_activo .fa-panel h2 { font-size: 1.1rem; font-weight: bold; margin: 0 0 10px; }
+
+    .wrapper-ficha_activo .fa-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    .wrapper-ficha_activo .fa-cifra { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 12px 14px; border-left: 5px solid #2980b9; }
+    .wrapper-ficha_activo .fa-cifra .fa-etiqueta { font-size: 0.85rem; color: #555; font-weight: 600; }
+    .wrapper-ficha_activo .fa-cifra .fa-valor { font-size: 1.4rem; font-weight: bold; line-height: 1.2; margin: 2px 0; }
+    .wrapper-ficha_activo .fa-cifra small { color: #666; }
+
+    .wrapper-ficha_activo .fa-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin: 0; }
+    .wrapper-ficha_activo .fa-datos div { border-bottom: 1px solid #eee; padding-bottom: 6px; min-width: 0; }
+    .wrapper-ficha_activo .fa-datos dt { font-size: 0.85rem; color: #555; font-weight: 600; }
+    .wrapper-ficha_activo .fa-datos dd { margin: 0; overflow-wrap: anywhere; }
+    .wrapper-ficha_activo .fa-nota { margin: 12px 0 0; color: #333; overflow-wrap: anywhere; }
+
+    .wrapper-ficha_activo .fa-tabla { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .wrapper-ficha_activo .fa-tabla th, .wrapper-ficha_activo .fa-tabla td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+    .wrapper-ficha_activo .fa-tabla th { background: #f8f9fa; font-size: 0.85rem; border-bottom: 1px solid #ccc; white-space: nowrap; }
+    .wrapper-ficha_activo .fa-num { text-align: right; white-space: nowrap; }
+    .wrapper-ficha_activo .fa-vacio { color: #555; margin: 0; }
+    .wrapper-ficha_activo .fa-resumen { color: #444; font-size: 0.92rem; margin: 0 0 8px; }
+
+    .wrapper-ficha_activo .fa-botones { display: flex; gap: 10px; flex-wrap: wrap; }
+    .wrapper-ficha_activo .fa-botones .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+
+    @media (max-width: 700px) {
+        .wrapper-ficha_activo .fa-cifras { grid-template-columns: 1fr; gap: 8px; }
+        .wrapper-ficha_activo .fa-datos { grid-template-columns: 1fr; }
+        .wrapper-ficha_activo .fa-ocultar-cel { display: none; }
+    }
+    @media (max-width: 480px) {
+        .wrapper-ficha_activo { padding-top: 6px; }
+        .wrapper-ficha_activo .fa-panel { padding: 12px; }
+        .wrapper-ficha_activo .fa-cifra .fa-valor { font-size: 1.2rem; }
+        .wrapper-ficha_activo .fa-botones .btn { width: 100%; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wrapper-ficha_activo">
+    <a href="{{ url_for('activos_fijos') }}" class="fa-volver">← {{ _('Volver a Activos Fijos') }}</a>
+
+    <div class="fa-cabecera">
+        <div>
+            <h1>{{ activo.nombre }}</h1>
+            <p class="fa-sub">{{ categoria }}</p>
+        </div>
+        <span class="fa-estado {% if estado_texto == 'Eliminado' %}fa-eliminado{% elif estado_texto == 'Mantenimiento' %}fa-mantenimiento{% else %}fa-en-uso{% endif %}">{{ _(estado_texto) }}</span>
+    </div>
+
+    <div class="fa-cifras">
+        <div class="fa-cifra">
+            <div class="fa-etiqueta">{{ _('Lo que pagaste') }}</div>
+            <div class="fa-valor">{{ pagado|currency }}</div>
+            <small>{{ _('Comprado el') }} {{ activo.fecha_compra.strftime('%d/%m/%Y') if activo.fecha_compra else '—' }}</small>
+        </div>
+        <div class="fa-cifra" style="border-left-color:#e67e22;">
+            <div class="fa-etiqueta">{{ _('Lo que ha perdido de valor') }}</div>
+            <div class="fa-valor">{{ perdido|currency }}</div>
+            <small>{{ porcentaje|round(0)|int }}% {{ _('por el uso y el tiempo') }}</small>
+        </div>
+        <div class="fa-cifra" style="border-left-color:#27ae60;">
+            <div class="fa-etiqueta">{{ _('Lo que vale hoy') }}</div>
+            <div class="fa-valor">{{ hoy|currency }}</div>
+            <small>{{ _('Pagado menos lo perdido') }}</small>
+        </div>
+    </div>
+
+    <div class="fa-panel">
+        <h2>{{ _('Datos del equipo') }}</h2>
+        <dl class="fa-datos">
+            <div><dt>{{ _('Dónde está') }}</dt><dd>{{ activo.ubicacion or '—' }}</dd></div>
+            <div><dt>{{ _('Quién lo tiene a cargo') }}</dt><dd>{{ activo.responsable or '—' }}</dd></div>
+            <div><dt>{{ _('A quién se lo compraste') }}</dt><dd>{{ activo.proveedor or '—' }}</dd></div>
+            <div><dt>{{ _('Cómo lo pagaste') }}</dt><dd>{{ activo.metodo_pago|capitalize if activo.metodo_pago else '—' }}</dd></div>
+            <div><dt>{{ _('Número de serie') }}</dt><dd>{{ activo.numero_serie or '—' }}</dd></div>
+            <div><dt>{{ _('Años de uso esperados') }}</dt><dd>{% if activo.vida_util %}{{ activo.vida_util }} {{ _('años') }}{% else %}—{% endif %}</dd></div>
+        </dl>
+        {% if activo.descripcion %}
+        <p class="fa-nota"><strong>{{ _('Notas') }}:</strong> {{ activo.descripcion }}</p>
+        {% endif %}
+    </div>
+
+    <div class="fa-panel">
+        <h2>🔧 {{ _('Mantenimientos') }}</h2>
+        {% if mantenimientos %}
+        <p class="fa-resumen">
+            {{ total_mantenimientos }} {{ _('en total') }} · {{ _('Has gastado') }} {{ gasto_mantenimientos|currency }}
+            {% if total_mantenimientos > mantenimientos|length %}· {{ _('Aquí ves los últimos') }} {{ mantenimientos|length }}{% endif %}
+        </p>
+        <div style="overflow-x:auto;">
+            <table class="fa-tabla">
+                <thead>
+                    <tr>
+                        <th>{{ _('Fecha') }}</th>
+                        <th>{{ _('Qué se hizo') }}</th>
+                        <th class="fa-ocultar-cel">{{ _('Detalle') }}</th>
+                        <th class="fa-num">{{ _('Costo') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in mantenimientos %}
+                    <tr>
+                        <td style="white-space:nowrap;">{{ m.fecha.strftime('%d/%m/%Y') if m.fecha else '—' }}</td>
+                        <td>{{ m.tipo|capitalize if m.tipo else '—' }}</td>
+                        <td class="fa-ocultar-cel">{{ m.descripcion or '—' }}</td>
+                        <td class="fa-num">{{ m.costo|currency }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="fa-vacio">{{ _('Este equipo todavía no tiene mantenimientos anotados.') }}</p>
+        {% endif %}
+    </div>
+
+    <div class="fa-botones">
+        <a href="{{ url_for('editar_activo', id=activo.id) }}" class="btn btn-warning">✏️ {{ _('Editar') }}</a>
+        <a href="{{ url_for('listar_mantenimientos', activo_id=activo.id) }}" class="btn btn-outline-secondary">🔧 {{ _('Mantenimiento') }}</a>
+        <a href="{{ url_for('activos_fijos') }}" class="btn btn-secondary">← {{ _('Volver a Activos Fijos') }}</a>
+    </div>
+</div>
+{% endblock %}

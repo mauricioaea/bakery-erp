@@ -11603,6 +11603,62 @@ def lista_activos():
         flash('Error al cargar la lista de activos', 'error')
         return redirect(url_for('activos_fijos'))
 
+@app.route('/activo/<int:id>')
+@licencia_premium_requerida()
+@login_required
+@tenant_required
+@modulo_requerido('activos')
+@permisos_requeridos('activos', 'ver')
+def ficha_activo(id):
+    """Ficha de un equipo: solo lectura, con sus cifras y últimos mantenimientos"""
+    from sqlalchemy import text
+    try:
+        panaderia_id = current_user.panaderia_id
+        activo = ActivoFijo.query.filter_by(id=id, panaderia_id=panaderia_id).first()
+        if not activo:
+            flash('No encontramos ese equipo', 'error')
+            return redirect(url_for('activos_fijos'))
+        
+        estado = (activo.estado or 'ACTIVO').upper()
+        if estado in ('INACTIVO', 'BAJA'):
+            estado_texto = 'Eliminado'
+        elif estado == 'MANTENIMIENTO':
+            estado_texto = 'Mantenimiento'
+        else:
+            estado_texto = 'En uso'
+        
+        pagado = activo.valor_compra or 0
+        perdido = activo.depreciacion_acumulada()
+        
+        schema_name = f"tenant_{panaderia_id}"
+        filas = db.session.execute(
+            text(f"""
+                SELECT id, fecha_mantenimiento, tipo, descripcion, costo
+                FROM {schema_name}.historial_mantenimientos
+                WHERE activo_fijo_id = :activo_id AND panaderia_id = :panaderia_id
+                ORDER BY fecha_mantenimiento DESC
+            """),
+            {'activo_id': id, 'panaderia_id': panaderia_id}
+        ).fetchall()
+        mantenimientos = [{'id': r[0], 'fecha': r[1], 'tipo': r[2] or '',
+                           'descripcion': r[3] or '', 'costo': float(r[4] or 0)} for r in filas]
+        
+        return render_template('ficha_activo.html',
+                             activo=activo,
+                             categoria=CATEGORIAS_ACTIVOS.get(activo.categoria, activo.categoria),
+                             estado_texto=estado_texto,
+                             pagado=pagado,
+                             perdido=perdido,
+                             hoy=pagado - perdido,
+                             porcentaje=perdido / pagado * 100 if pagado else 0,
+                             mantenimientos=mantenimientos[:5],
+                             total_mantenimientos=len(mantenimientos),
+                             gasto_mantenimientos=sum(m['costo'] for m in mantenimientos))
+    except Exception as e:
+        logger.error(f"❌ Error en ficha_activo: {e}")
+        flash('Error al abrir la ficha del equipo', 'error')
+        return redirect(url_for('activos_fijos'))
+
 @app.route('/reporte_activos')
 @licencia_premium_requerida()
 @login_required
@@ -11610,84 +11666,62 @@ def lista_activos():
 @modulo_requerido('activos')
 @permisos_requeridos('activos', 'ver')
 def reporte_activos():
-    """Reporte de activos fijos - Multi-tenant"""
+    """Reporte de activos fijos - Multi-tenant. Las gráficas se dibujan en el navegador."""
     try:
         panaderia_id = current_user.panaderia_id
         
         from models import ConfiguracionSistema
-        config = ConfiguracionSistema.query.filter_by(panaderia_id=panaderia_id).first()
-        nombre_empresa = config.nombre_empresa if config else f'Panadería {panaderia_id}'
-        nit_empresa = config.nit_empresa if config else 'N/A'
+        config_sistema = ConfiguracionSistema.query.filter_by(panaderia_id=panaderia_id).first()
+        nit_empresa = (config_sistema.nit_empresa or '') if config_sistema else ''
         
-        activos = ActivoFijo.query.filter_by(panaderia_id=panaderia_id).all()
+        todos = ActivoFijo.query.filter_by(panaderia_id=panaderia_id).all()
+        # "Inactivo" = eliminado (se guarda para no perder el rastro): no suma
+        eliminados = [a for a in todos if (a.estado or '').upper() in ('INACTIVO', 'BAJA')]
+        activos = [a for a in todos if a not in eliminados]
         
-        graph_path = None
-        if activos:
-            try:
-                import matplotlib.pyplot as plt
-                import os
-                
-                fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(12, 10))
-                
-                categorias_count = {}
-                for activo in activos:
-                    cat_nombre = CATEGORIAS_ACTIVOS.get(activo.categoria, activo.categoria)
-                    categorias_count[cat_nombre] = categorias_count.get(cat_nombre, 0) + 1
-                
-                if categorias_count:
-                    ax1.pie(categorias_count.values(), labels=categorias_count.keys(), autopct='%1.1f%%')
-                    ax1.set_title('Distribución de Activos por Categoría')
-                
-                categorias_valor = {}
-                for activo in activos:
-                    cat_nombre = CATEGORIAS_ACTIVOS.get(activo.categoria, activo.categoria)
-                    categorias_valor[cat_nombre] = categorias_valor.get(cat_nombre, 0) + activo.valor_actual()
-                
-                if categorias_valor:
-                    ax2.bar(categorias_valor.keys(), categorias_valor.values())
-                    ax2.set_title('Valor Actual por Categoría')
-                    ax2.tick_params(axis='x', rotation=45)
-                
-                estados_count = {}
-                for activo in activos:
-                    estados_count[activo.estado] = estados_count.get(activo.estado, 0) + 1
-                
-                if estados_count:
-                    ax3.pie(estados_count.values(), labels=estados_count.keys(), autopct='%1.1f%%')
-                    ax3.set_title('Estado de los Activos')
-                
-                nombres = [activo.nombre[:15] + '...' if len(activo.nombre) > 15 else activo.nombre for activo in activos]
-                valores_compra = [activo.valor_compra for activo in activos]
-                depreciacion = [activo.depreciacion_acumulada() for activo in activos]
-                
-                x = range(len(activos))
-                ax4.bar(x, valores_compra, label='Valor Compra', alpha=0.7)
-                ax4.bar(x, depreciacion, label='Depreciación Acumulada', alpha=0.7)
-                ax4.set_title('Depreciación Acumulada')
-                ax4.legend()
-                ax4.set_xticks(x)
-                ax4.set_xticklabels(nombres, rotation=45, ha='right')
-                
-                plt.tight_layout()
-                
-                graph_path = os.path.join('static', 'temp', 'activos_report.png')
-                os.makedirs(os.path.dirname(graph_path), exist_ok=True)
-                plt.savefig(graph_path)
-                plt.close()
-                
-            except Exception as e:
-                logger.info(f"Error generando gráficos: {e}")
-                graph_path = None
+        filas = []
+        for a in activos:
+            perdido = a.depreciacion_acumulada()
+            filas.append({
+                'nombre': a.nombre,
+                'categoria': CATEGORIAS_ACTIVOS.get(a.categoria, a.categoria),
+                'estado': 'Mantenimiento' if (a.estado or '').upper() == 'MANTENIMIENTO' else 'En uso',
+                'fecha_compra': a.fecha_compra,
+                'pagado': a.valor_compra or 0,
+                'perdido': perdido,
+                'hoy': (a.valor_compra or 0) - perdido,
+                'porcentaje': perdido / a.valor_compra * 100 if a.valor_compra else 0,
+            })
+        filas.sort(key=lambda f: (-f['pagado'], sin_tildes(f['nombre'])))
+        
+        total_pagado = sum(f['pagado'] for f in filas)
+        total_perdido = sum(f['perdido'] for f in filas)
+        total_hoy = total_pagado - total_perdido
+        
+        categorias = {}
+        for f in filas:
+            c = categorias.setdefault(f['categoria'], {'nombre': f['categoria'], 'cantidad': 0, 'pagado': 0, 'hoy': 0})
+            c['cantidad'] += 1
+            c['pagado'] += f['pagado']
+            c['hoy'] += f['hoy']
+        lista_categorias = sorted(categorias.values(), key=lambda c: -c['pagado'])
+        for c in lista_categorias:
+            c['porcentaje'] = c['pagado'] / total_pagado * 100 if total_pagado else 0
+        
+        estados = {'En uso': sum(f['estado'] == 'En uso' for f in filas),
+                   'Mantenimiento': sum(f['estado'] == 'Mantenimiento' for f in filas)}
         
         return render_template('reporte_activos.html',
-                             nombre_empresa=nombre_empresa,
-                             nit_empresa=nit_empresa, 
-                             activos=activos, 
-                             graph_path=graph_path,
-                             total_valor=sum(activo.valor_actual() for activo in activos),
-                             total_depreciacion=sum(activo.depreciacion_acumulada() for activo in activos),
-                             now=datetime.now(),
-                             categorias=CATEGORIAS_ACTIVOS)
+                             nit_empresa=nit_empresa,
+                             filas=filas,
+                             categorias=lista_categorias,
+                             estados=estados,
+                             total_pagado=total_pagado,
+                             total_perdido=total_perdido,
+                             total_hoy=total_hoy,
+                             eliminados=len(eliminados),
+                             total_eliminados=sum(a.valor_compra or 0 for a in eliminados),
+                             generado=datetime.now())
     except Exception as e:
         logger.error(f"❌ Error en reporte_activos: {e}")
         flash('Error al generar reporte de activos', 'error')

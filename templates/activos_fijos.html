@@ -379,7 +379,7 @@
                     </div>
                     
                     <div class="asset-actions">
-                        <a href="{{ url_for('lista_activos') }}" class="btn btn-primary btn-sm">👁️ Ver</a>
+                        <a href="{{ url_for('ficha_activo', id=activo.id) }}" class="btn btn-primary btn-sm">👁️ Ver</a>
                         <a href="{{ url_for('listar_mantenimientos', activo_id=activo.id) }}" class="btn btn-warning btn-sm">🔧 Mantenimiento</a>
                         <a href="{{ url_for('editar_activo', id=activo.id) }}" class="btn btn-warning btn-sm">✏️ Editar</a>
                     </div>

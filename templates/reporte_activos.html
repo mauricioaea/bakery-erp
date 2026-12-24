@@ -1,790 +1,223 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ _('Reporte de Activos Fijos') }} - {{ nombre_empresa or _('Panadería') }}</title>
-        <style>
-        /* ============================================
-           VARIABLES CORPORATIVAS
-           ============================================ */
-        :root {
-            --naranja-pan: #e67e22;
-            --naranja-claro: #f39c12;
-            --cafe: #8b4513;
-            --crema: #fffaf0;
-            --crema-oscuro: #fdf6ec;
-            --gris-texto: #2c3e50;
-            --gris-suave: #7f8c8d;
-            --borde: #e8dcc8;
-            --verde: #27ae60;
-            --rojo: #e74c3c;
-            --amarillo: #f1c40f;
-        }
+{% extends "layout_erp.html" %}
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: 'Segoe UI', 'Arial', sans-serif;
-            background: linear-gradient(135deg, #fef5e7 0%, #fdebd0 100%);
-            min-height: 100vh;
-            padding: 20px;
-            color: var(--gris-texto);
-        }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(139, 69, 19, 0.15);
-            overflow: hidden;
-        }
+{% block title %}{{ _('Reporte de activos fijos') }} - {{ _('Panadería') }}{% endblock %}
 
-        /* ============================================
-           ENCABEZADO PROFESIONAL
-           ============================================ */
-        .header {
-            background: linear-gradient(135deg, var(--naranja-pan) 0%, var(--cafe) 100%);
-            padding: 30px 25px;
-            color: white;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 20px;
-        }
-        .header-left {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-        .header-logo {
-            font-size: 3.5em;
-            line-height: 1;
-            background: rgba(255, 255, 255, 0.15);
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-        .header-info h1 {
-            font-size: 1.8em;
-            margin-bottom: 5px;
-            font-weight: 700;
-        }
-        .header-info .empresa-nombre {
-            font-size: 1.2em;
-            font-weight: 600;
-            margin-bottom: 3px;
-        }
-        .header-info .empresa-detalle {
-            font-size: 0.85em;
-            opacity: 0.9;
-            line-height: 1.4;
-        }
-        .header-right {
-            text-align: right;
-            font-size: 0.9em;
-            line-height: 1.6;
-        }
-        .header-right .fecha {
-            font-weight: 600;
-        }
-        .reporte-titulo {
-            background: rgba(255, 255, 255, 0.15);
-            padding: 8px 16px;
-            border-radius: 20px;
-            display: inline-block;
-            margin-top: 8px;
-            font-size: 0.9em;
-            font-weight: 600;
-        }
+{% block body_class %}pagina-reporte-activos{% endblock %}
 
-        /* ============================================
-           BARRA DE ACCIONES
-           ============================================ */
-        .actions-bar {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            margin: 20px 0;
-            flex-wrap: wrap;
-        }
-        .btn {
-            padding: 10px 22px;
-            border-radius: 25px;
-            text-decoration: none;
-            font-weight: 600;
-            transition: all 0.3s ease;
-            border: none;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.9em;
-        }
-        .btn-primary {
-            background: var(--naranja-pan);
-            color: white;
-        }
-        .btn-primary:hover {
-            background: var(--cafe);
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(230, 126, 34, 0.4);
-        }
-        .btn-secondary {
-            background: #95a5a6;
-            color: white;
-        }
-        .btn-secondary:hover {
-            background: #7f8c8d;
-            transform: translateY(-2px);
-        }
-        .btn-warning {
-            background: var(--amarillo);
-            color: #333;
-        }
-        .btn-warning:hover {
-            background: #d4ac0d;
-            transform: translateY(-2px);
-        }
-        .back-btn {
-            background: #95a5a6;
-            color: white;
-            padding: 10px 20px;
-            border-radius: 25px;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            margin-bottom: 20px;
-            font-weight: 600;
-            font-size: 0.9em;
-            transition: all 0.3s ease;
-        }
-        .back-btn:hover {
-            background: #7f8c8d;
-            transform: translateX(-3px);
-        }
+{% block extra_css %}
+<style>
+    .wrapper-reporte_activos { max-width: 1150px; margin: 0 auto; padding: 16px 0 30px; color: #222; }
+    .wrapper-reporte_activos .ra-volver { display: inline-block; color: #555; font-weight: 600; text-decoration: none; min-height: 44px; line-height: 44px; }
+    .wrapper-reporte_activos .ra-volver:hover { color: #222; text-decoration: underline; }
+    .wrapper-reporte_activos .ra-cabecera { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 14px; }
+    .wrapper-reporte_activos .ra-cabecera h1 { font-size: 1.5rem; font-weight: bold; margin: 0; }
+    .wrapper-reporte_activos .ra-sub { color: #555; margin: 2px 0 0; }
+    .wrapper-reporte_activos .ra-panel { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 16px 18px; margin-bottom: 16px; }
+    .wrapper-reporte_activos .ra-panel h2 { font-size: 1.1rem; font-weight: bold; margin: 0 0 10px; }
 
-        /* ============================================
-           CONTENIDO
-           ============================================ */
-        .content {
-            padding: 25px;
-            background: var(--crema);
-        }
-        .report-section {
-            margin-bottom: 30px;
-            padding: 25px;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(139, 69, 19, 0.08);
-            border-left: 4px solid var(--naranja-pan);
-        }
-        .report-section h3 {
-            color: var(--cafe);
-            margin-bottom: 20px;
-            padding-bottom: 12px;
-            border-bottom: 2px solid var(--crema-oscuro);
-            font-size: 1.3em;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
+    .wrapper-reporte_activos .ra-cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 10px; }
+    .wrapper-reporte_activos .ra-cifra { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 12px 14px; border-left: 5px solid #2980b9; }
+    .wrapper-reporte_activos .ra-cifra .ra-etiqueta { font-size: 0.85rem; color: #555; font-weight: 600; }
+    .wrapper-reporte_activos .ra-cifra .ra-valor { font-size: 1.45rem; font-weight: bold; line-height: 1.2; margin: 2px 0; }
+    .wrapper-reporte_activos .ra-cifra small { color: #666; }
+    .wrapper-reporte_activos .ra-otras { color: #444; font-size: 0.92rem; margin: 0 0 16px; }
 
-        /* ============================================
-           MÉTRICAS
-           ============================================ */
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 15px;
-            margin-bottom: 10px;
-        }
-        .metric-card {
-            background: linear-gradient(135deg, #ffffff 0%, var(--crema) 100%);
-            padding: 22px 15px;
-            border-radius: 12px;
-            text-align: center;
-            border-top: 4px solid var(--naranja-pan);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-            transition: transform 0.2s ease;
-        }
-        .metric-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 6px 18px rgba(230, 126, 34, 0.2);
-        }
-        .metric-icon {
-            font-size: 1.8em;
-            margin-bottom: 8px;
-        }
-        .metric-value {
-            font-size: 1.6em;
-            font-weight: 700;
-            color: var(--cafe);
-            margin-bottom: 6px;
-        }
-        .metric-label {
-            color: var(--gris-suave);
-            font-size: 0.85em;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            font-weight: 600;
-        }
+    .wrapper-reporte_activos .ra-dos { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    .wrapper-reporte_activos .ra-dos > * { min-width: 0; }
+    .wrapper-reporte_activos .ra-grafica { position: relative; height: 220px; }
 
-        /* ============================================
-           GRÁFICOS
-           ============================================ */
-        .chart-container {
-            text-align: center;
-            margin: 10px 0;
-            padding: 20px;
-            background: var(--crema-oscuro);
-            border-radius: 10px;
-        }
-        .chart-container img {
-            max-width: 100%;
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-        }
-        .chart-caption {
-            margin-top: 12px;
-            color: var(--gris-suave);
-            font-size: 0.9em;
-            font-style: italic;
-        }
+    .wrapper-reporte_activos .ra-tabla { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .wrapper-reporte_activos .ra-tabla th, .wrapper-reporte_activos .ra-tabla td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+    .wrapper-reporte_activos .ra-tabla th { background: #f8f9fa; font-size: 0.85rem; border-bottom: 1px solid #ccc; white-space: nowrap; }
+    .wrapper-reporte_activos .ra-tabla tfoot td { font-weight: bold; border-top: 2px solid #ccc; }
+    .wrapper-reporte_activos .ra-num { text-align: right; white-space: nowrap; }
+    .wrapper-reporte_activos .ra-envoltura { overflow-x: auto; }
+    .wrapper-reporte_activos .ra-estado { display: inline-block; font-size: 0.8rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+    .wrapper-reporte_activos .ra-en-uso { background: #e8f6ee; color: #1e7b45; }
+    .wrapper-reporte_activos .ra-mantenimiento { background: #fff4e0; color: #9a5b00; }
+    .wrapper-reporte_activos .ra-vacio { text-align: center; color: #555; padding: 24px; }
+    .wrapper-reporte_activos .ra-pie { text-align: center; color: #777; font-size: 0.82rem; margin-top: 6px; }
+    .wrapper-reporte_activos .solo-impresion { display: none; }
 
-        /* ============================================
-           TABLAS
-           ============================================ */
-        .table-container {
-            overflow-x: auto;
-            border-radius: 10px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
-            margin-top: 15px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-            min-width: 600px;
-        }
-        thead th {
-            background: linear-gradient(135deg, var(--cafe) 0%, #6b3410 100%);
-            color: white;
-            padding: 14px 12px;
-            text-align: left;
-            font-weight: 600;
-            font-size: 0.9em;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-        }
-        tbody td {
-            padding: 12px;
-            border-bottom: 1px solid var(--borde);
-            font-size: 0.9em;
-        }
-        tbody tr:nth-child(even) {
-            background: var(--crema);
-        }
-        tbody tr:hover {
-            background: #fdebd0;
-        }
-        tbody tr:last-child td {
-            border-bottom: none;
-        }
-        .text-right {
-            text-align: right;
-            font-family: 'Courier New', monospace;
-            font-weight: 600;
-        }
-        .text-center {
-            text-align: center;
-        }
+    @media (max-width: 900px) {
+        .wrapper-reporte_activos .ra-cifras { grid-template-columns: repeat(2, 1fr); }
+        .wrapper-reporte_activos .ra-dos { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+        .wrapper-reporte_activos { padding-top: 6px; }
+        .wrapper-reporte_activos .ra-panel { padding: 12px; }
+        .wrapper-reporte_activos .ra-cifra { padding: 10px; }
+        .wrapper-reporte_activos .ra-cifra .ra-valor { font-size: 1.15rem; }
+        .wrapper-reporte_activos .ra-cabecera .btn { width: 100%; }
+        .wrapper-reporte_activos .ra-tabla { font-size: 0.85rem; }
+        .wrapper-reporte_activos .ra-ocultar-cel { display: none; }
+    }
 
-        /* ============================================
-           BADGES DE ESTADO
-           ============================================ */
-        .badge {
-            padding: 4px 10px;
-            border-radius: 12px;
-            font-size: 0.75em;
-            font-weight: 700;
-            display: inline-block;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-        }
-        .badge-activo {
-            background: #d5f4e6;
-            color: var(--verde);
-        }
-        .badge-mantenimiento {
-            background: #fef5e7;
-            color: var(--naranja-pan);
-        }
-        .badge-inactivo {
-            background: #fadbd8;
-            color: var(--rojo);
-        }
+    @media print {
+        @page { margin: 12mm; }
+        body.pagina-reporte-activos { background: white !important; font-size: 10pt; }
+        body.pagina-reporte-activos .navbar, body.pagina-reporte-activos .sidebar,
+        body.pagina-reporte-activos .offcanvas, body.pagina-reporte-activos .alert { display: none !important; }
+        body.pagina-reporte-activos main { flex: 0 0 100%; max-width: 100%; width: 100%; margin: 0 !important; padding: 0 !important; }
+        .wrapper-reporte_activos { padding: 0; max-width: none; }
+        .wrapper-reporte_activos .no-imprimir { display: none !important; }
+        .wrapper-reporte_activos .solo-impresion { display: block; }
+        .wrapper-reporte_activos .ra-panel, .wrapper-reporte_activos .ra-cifra { box-shadow: none; border: 1px solid #ccc; padding: 8px 10px; margin-bottom: 10px; }
+        .wrapper-reporte_activos .ra-cifras { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .wrapper-reporte_activos .ra-cifra .ra-valor { font-size: 13pt; }
+        .wrapper-reporte_activos .ra-dos { display: block; }
+        .wrapper-reporte_activos .ra-panel-estados { display: none; }
+        .wrapper-reporte_activos .ra-envoltura { overflow: visible; }
+        .wrapper-reporte_activos .ra-tabla { font-size: 8.5pt; }
+        .wrapper-reporte_activos .ra-estado { padding: 0; background: none; }
+        .wrapper-reporte_activos .ra-tabla th, .wrapper-reporte_activos .ra-tabla td { padding: 3px 6px; }
+        .wrapper-reporte_activos .ra-tabla thead { display: table-header-group; }
+        .wrapper-reporte_activos .ra-tabla tr { break-inside: avoid; page-break-inside: avoid; }
+        .wrapper-reporte_activos .ra-panel h2 { break-after: avoid; page-break-after: avoid; }
+        .wrapper-reporte_activos .ra-ocultar-cel { display: table-cell; }
+    }
+</style>
+{% endblock %}
 
-        /* ============================================
-           EMPTY STATE
-           ============================================ */
-        .empty-state {
-            text-align: center;
-            padding: 60px 40px;
-            color: var(--gris-suave);
-        }
-        .empty-state .empty-icon {
-            font-size: 4em;
-            margin-bottom: 20px;
-            opacity: 0.5;
-        }
-        .empty-state h3 {
-            color: var(--cafe);
-            margin-bottom: 10px;
-            border: none;
-            padding: 0;
-        }
+{% block content %}
+<div class="wrapper-reporte_activos">
+    <a href="{{ url_for('activos_fijos') }}" class="ra-volver no-imprimir">← {{ _('Volver a Activos Fijos') }}</a>
 
-        /* ============================================
-           PIE DE PÁGINA
-           ============================================ */
-        .print-only {
-            display: none;
-        }
-        .footer-info {
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 2px solid var(--borde);
-            display: flex;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 10px;
-            font-size: 0.85em;
-            color: var(--gris-suave);
-        }
-        .footer-info strong {
-            color: var(--cafe);
-        }
-
-        /* ============================================
-           RESPONSIVE
-           ============================================ */
-        @media (max-width: 768px) {
-            body {
-                padding: 10px;
-            }
-            .header {
-                padding: 20px 15px;
-                flex-direction: column;
-                text-align: center;
-            }
-            .header-left {
-                flex-direction: column;
-                text-align: center;
-            }
-            .header-info h1 {
-                font-size: 1.4em;
-            }
-            .header-right {
-                text-align: center;
-            }
-            .content {
-                padding: 15px;
-            }
-            .report-section {
-                padding: 15px;
-            }
-            .metric-value {
-                font-size: 1.3em;
-            }
-            .actions-bar {
-                flex-direction: column;
-            }
-            .btn, .back-btn {
-                width: 100%;
-                justify-content: center;
-            }
-        }
-
-        /* ============================================
-           IMPRESIÓN - VERSIÓN SIMPLIFICADA
-           (Sin @page para evitar bug de numeración)
-           ============================================ */
-        @media print {
-            body {
-                background: white;
-                padding: 0;
-                margin: 0;
-                font-size: 10px;
-            }
-            .container {
-                box-shadow: none;
-                border-radius: 0;
-                max-width: 100%;
-                margin: 0;
-            }
-            .btn, .back-btn, .actions-bar {
-                display: none !important;
-            }
-            .print-only {
-                display: block;
-            }
-            .content {
-                padding: 8px !important;
-            }
-            .report-section {
-                margin-bottom: 8px !important;
-                padding: 10px !important;
-                box-shadow: none;
-                border: 1px solid var(--borde);
-                page-break-inside: avoid;
-            }
-            .report-section h3 {
-                font-size: 0.95em !important;
-                margin-bottom: 8px !important;
-                padding-bottom: 5px !important;
-            }
-
-            /* Encabezado compacto */
-            .header {
-                background: var(--cafe) !important;
-                padding: 10px 15px !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-                page-break-after: avoid;
-            }
-            .header-logo {
-                font-size: 1.8em !important;
-                width: 40px !important;
-                height: 40px !important;
-            }
-            .header-info h1 {
-                font-size: 1.1em !important;
-                margin-bottom: 2px !important;
-            }
-            .header-info .empresa-nombre {
-                font-size: 1em !important;
-            }
-            .header-info .empresa-detalle {
-                font-size: 0.7em !important;
-            }
-            .header-right {
-                font-size: 0.75em !important;
-            }
-            .reporte-titulo {
-                font-size: 0.8em !important;
-                padding: 3px 10px !important;
-            }
-
-            /* Métricas: 5 columnas en 1 fila */
-            .metrics-grid {
-                grid-template-columns: repeat(5, 1fr) !important;
-                gap: 6px !important;
-                margin-bottom: 0 !important;
-            }
-            .metric-card {
-                padding: 8px 4px !important;
-                border-radius: 6px !important;
-                border-top-width: 3px !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-            .metric-icon {
-                font-size: 1em !important;
-                margin-bottom: 2px !important;
-            }
-            .metric-value {
-                font-size: 0.85em !important;
-                margin-bottom: 2px !important;
-            }
-            .metric-label {
-                font-size: 0.6em !important;
-                letter-spacing: 0 !important;
-            }
-
-            /* Gráficos compactos */
-            .chart-container {
-                padding: 5px !important;
-                margin: 0 !important;
-            }
-            .chart-container img {
-                max-width: 65% !important;
-                max-height: 75mm !important;
-            }
-            .chart-caption {
-                font-size: 0.7em !important;
-                margin-top: 3px !important;
-            }
-
-            /* Tablas compactas */
-            .table-container {
-                margin-top: 5px !important;
-                box-shadow: none;
-            }
-            thead th {
-                background: var(--cafe) !important;
-                padding: 5px 6px !important;
-                font-size: 0.7em !important;
-                letter-spacing: 0 !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-            tbody td {
-                padding: 4px 6px !important;
-                font-size: 0.72em !important;
-            }
-            tbody tr:nth-child(even) {
-                background: var(--crema) !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-            .badge {
-                font-size: 0.65em !important;
-                padding: 2px 6px !important;
-            }
-
-            /* Pie de página */
-            .footer-info {
-                margin-top: 8px !important;
-                padding-top: 6px !important;
-                font-size: 0.7em !important;
-                page-break-before: avoid;
-            }
-        }
-    </style>
-    {% include '_csrf_head.html' %}
-    <link href="{{ url_for('static', filename='css/responsive.css') }}" rel="stylesheet">
-</head>
-<body>
-    <div style="max-width: 1200px; margin: 0 auto 20px auto;">
-        <a href="{{ url_for('activos_fijos') }}" class="back-btn">← {{ _('Volver a Activos Fijos') }}</a>
+    <div class="ra-cabecera">
+        <div>
+            <div class="solo-impresion"><strong>{{ config.nombre_panaderia if config and config.nombre_panaderia else '' }}</strong>{% if nit_empresa %} · NIT {{ nit_empresa }}{% endif %}</div>
+            <h1>🏭 {{ _('Reporte de activos fijos') }}</h1>
+            <p class="ra-sub">{{ _('Tus equipos, lo que pagaste por ellos y lo que valen hoy') }}</p>
+        </div>
+        {% if filas %}<button type="button" class="btn btn-success no-imprimir" onclick="window.print()">🖨️ {{ _('Imprimir / Guardar PDF') }}</button>{% endif %}
     </div>
 
-    <div class="container">
-        <!-- ✅ ENCABEZADO PROFESIONAL -->
-        <div class="header">
-            <div class="header-left">
-                <div class="header-logo">🥖</div>
-                <div class="header-info">
-                    <div class="empresa-nombre">{{ nombre_empresa or _("Panadería") }}</div>
-                    <div class="empresa-detalle">
-                        {% if nit_empresa and nit_empresa != 'N/A' %}
-                            NIT: {{ nit_empresa }}<br>
-                        {% endif %}
-                        {{ _('Sistema de Gestión PanaderíaPro') }}
-                    </div>
-                </div>
-            </div>
-            <div class="header-right">
-                <div class="fecha">📅 {{ now.strftime('%d/%m/%Y') }}</div>
-                <div>🕐 {{ now.strftime('%H:%M') }}</div>
-                <div class="reporte-titulo">📊 {{ _('Reporte de Activos Fijos') }}</div>
-            </div>
+    {% if filas %}
+    <div class="ra-cifras">
+        <div class="ra-cifra">
+            <div class="ra-etiqueta">{{ _('Equipos') }}</div>
+            <div class="ra-valor">{{ filas|length }}</div>
+            <small>{{ estados['En uso'] }} {{ _('en uso') }}{% if estados['Mantenimiento'] %} · {{ estados['Mantenimiento'] }} {{ _('en mantenimiento') }}{% endif %}</small>
         </div>
+        <div class="ra-cifra">
+            <div class="ra-etiqueta">{{ _('Lo que pagaste') }}</div>
+            <div class="ra-valor">{{ total_pagado|currency }}</div>
+            <small>{{ _('Precio de compra de todos') }}</small>
+        </div>
+        <div class="ra-cifra" style="border-left-color:#c0392b">
+            <div class="ra-etiqueta">{{ _('Lo que han perdido de valor') }}</div>
+            <div class="ra-valor">{{ total_perdido|currency }}</div>
+            <small>{{ '{:.0f}'.format(total_perdido / total_pagado * 100 if total_pagado else 0) }}% {{ _('por el uso y los años') }}</small>
+        </div>
+        <div class="ra-cifra" style="border-left-color:#27ae60">
+            <div class="ra-etiqueta">{{ _('Lo que valen hoy') }}</div>
+            <div class="ra-valor">{{ total_hoy|currency }}</div>
+            <small>{{ _('Pagado menos lo perdido') }}</small>
+        </div>
+    </div>
+    {% if eliminados %}
+    <p class="ra-otras">🗑️ {{ _('Eliminados') }}: <strong>{{ eliminados }}</strong> ({{ total_eliminados|currency }}) — {{ _('se guardan para el historial, no suman') }}</p>
+    {% else %}<div style="height:6px"></div>{% endif %}
 
-        <div class="content">
-            <!-- BARRA DE ACCIONES -->
-            <div class="actions-bar">
-                <button onclick="window.print()" class="btn btn-primary">🖨️ {{ _('Imprimir / Guardar PDF') }}</button>
-                <a href="{{ url_for('activos_fijos') }}" class="btn btn-secondary">🏠 {{ _('Dashboard') }}</a>
-                <a href="{{ url_for('lista_activos') }}" class="btn btn-warning">📋 {{ _('Ver Lista Completa') }}</a>
-            </div>
-
-            <!-- ✅ MÉTRICAS PRINCIPALES -->
-            <div class="report-section">
-                <h3>📈 {{ _('Resumen Ejecutivo') }}</h3>
-                <div class="metrics-grid">
-                    <div class="metric-card">
-                        <div class="metric-icon">📦</div>
-                        <div class="metric-value">{{ activos|length }}</div>
-                        <div class="metric-label">{{ _('Total Activos') }}</div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-icon">💰</div>
-                        <div class="metric-value">${{ "{:,.0f}".format(activos|sum(attribute='valor_compra')) }}</div>
-                        <div class="metric-label">{{ _('Inversión Total') }}</div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-icon">📉</div>
-                        <div class="metric-value">${{ "{:,.0f}".format(total_depreciacion) }}</div>
-                        <div class="metric-label">{{ _('Depreciación Acum.') }}</div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-icon">💎</div>
-                        <div class="metric-value">${{ "{:,.0f}".format(total_valor) }}</div>
-                        <div class="metric-label">{{ _('Valor Neto Actual') }}</div>
-                    </div>
-                    <div class="metric-card">
-                        <div class="metric-icon">📊</div>
-                        <div class="metric-value">
-                            {% set inversion_total = activos|sum(attribute='valor_compra') %}
-                            {% if inversion_total > 0 %}
-                                {{ "%.1f"|format((total_depreciacion / inversion_total * 100)) }}%
-                            {% else %}
-                                0%
-                            {% endif %}
-                        </div>
-                        <div class="metric-label">% {{ _('Depreciado') }}</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- GRÁFICOS -->
-            {% if graph_path %}
-            <div class="report-section">
-                <h3>📊 {{ _('Análisis Visual') }}</h3>
-                <div class="chart-container">
-                    <img src="{{ url_for('static', filename='temp/activos_report.png') }}" 
-                         alt="Gráficos de análisis de activos">
-                    <p class="chart-caption">
-                        {{ _('Distribución de activos por categoría, valor, estado y depreciación acumulada') }}
-                    </p>
-                </div>
-            </div>
-            {% endif %}
-
-            <!-- ✅ RESUMEN POR CATEGORÍA -->
-            <div class="report-section">
-                <h3>📦 {{ _('Resumen por Categoría') }}</h3>
-                <div class="table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>{{ _('Categoría') }}</th>
-                                <th class="text-center">{{ _('Cantidad') }}</th>
-                                <th class="text-right">{{ _('Valor Compra') }}</th>
-                                <th class="text-right">{{ _('Valor Actual') }}</th>
-                                <th class="text-right">% {{ _('del Total') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% set categorias_summary = {} %}
-                            {% for activo in activos %}
-                                {% set cat_nombre = categorias.get(activo.categoria, activo.categoria) %}
-                                {% if cat_nombre not in categorias_summary %}
-                                    {% set _ = categorias_summary.update({cat_nombre: {'count': 0, 'valor_compra': 0, 'valor_actual': 0}}) %}
-                                {% endif %}
-                                {% set _ = categorias_summary[cat_nombre].update({
-                                    'count': categorias_summary[cat_nombre].count + 1,
-                                    'valor_compra': categorias_summary[cat_nombre].valor_compra + activo.valor_compra,
-                                    'valor_actual': categorias_summary[cat_nombre].valor_actual + activo.valor_actual()
-                                }) %}
-                            {% endfor %}
-                            
-                            {% for categoria, datos in categorias_summary.items() %}
-                            <tr>
-                                <td><strong>{{ categoria }}</strong></td>
-                                <td class="text-center">{{ datos.count }}</td>
-                                <td class="text-right">${{ "{:,.0f}".format(datos.valor_compra) }}</td>
-                                <td class="text-right">${{ "{:,.0f}".format(datos.valor_actual) }}</td>
-                                <td class="text-right">
-                                    {% if total_valor > 0 %}
-                                        {{ "%.1f"|format((datos.valor_actual / total_valor * 100)) }}%
-                                    {% else %}
-                                        0%
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- ✅ ACTUALIZADO: ACTIVOS POR VALOR (Top 10) con estado -->
-            <div class="report-section">
-                <h3>📋 {{ _('Activos por Valor de Compra (Top 10)') }}</h3>
-                <div class="table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>{{ _('Activo') }}</th>
-                                <th>{{ _('Categoría') }}</th>
-                                <th class="text-center">{{ _('Estado') }}</th>
-                                <th class="text-right">{{ _('Valor Compra') }}</th>
-                                <th class="text-right">{{ _('Valor Actual') }}</th>
-                                <th class="text-right">% {{ _('Depreciado') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for activo in activos | sort(attribute='valor_compra', reverse=true) %}
-                                {% if loop.index <= 10 %}
-                                <tr>
-                                    <td><strong>{{ activo.nombre }}</strong></td>
-                                    <td>
-                                        <small style="color: var(--gris-suave);">
-                                            {{ categorias.get(activo.categoria, activo.categoria) }}
-                                        </small>
-                                    </td>
-                                    <td class="text-center">
-                                        {% if activo.estado == 'ACTIVO' %}
-                                            <span class="badge badge-activo">✅ {{ _('Activo') }}</span>
-                                        {% elif activo.estado == 'MANTENIMIENTO' %}
-                                            <span class="badge badge-mantenimiento">🔧 {{ _('Mant.') }}</span>
-                                        {% else %}
-                                            <span class="badge badge-inactivo">❌ {{ _('Inactivo') }}</span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="text-right">${{ "{:,.0f}".format(activo.valor_compra) }}</td>
-                                    <td class="text-right">${{ "{:,.0f}".format(activo.valor_actual()) }}</td>
-                                    <td class="text-right">
-                                        {% if activo.valor_compra > 0 %}
-                                            {{ "%.1f"|format((activo.depreciacion_acumulada() / activo.valor_compra * 100)) }}%
-                                        {% else %}
-                                            0%
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endif %}
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- EMPTY STATE -->
-            {% if not activos %}
-            <div class="report-section">
-                <div class="empty-state">
-                    <div class="empty-icon">📭</div>
-                    <h3>{{ _('No hay activos registrados') }}</h3>
-                    <p>{{ _('Registra algunos activos para ver análisis y estadísticas en este reporte.') }}</p>
-                    <a href="{{ url_for('registrar_activo') }}" class="btn btn-primary" style="margin-top: 20px;">
-                        ➕ {{ _('Registrar Primer Activo') }}
-                    </a>
-                </div>
-            </div>
-            {% endif %}
-
-            <!-- ✅ PIE DE PÁGINA PROFESIONAL -->
-            <div class="footer-info print-only">
-                <div>
-                    <strong>{{ _('Reporte generado:') }}</strong> {{ now.strftime('%d/%m/%Y a las %H:%M') }}
-                </div>
-                <div>
-                    <strong>{{ _('Sistema:') }}</strong> {{ _('PanaderíaPro - Módulo de Activos Fijos') }}
-                </div>
-                <div>
-                    <!-- Página: numeración automática del navegador -->
-                </div>
-            </div>
+    <div class="ra-dos">
+        <div class="ra-panel">
+            <h2>💰 {{ _('¿En qué tienes tu plata?') }}</h2>
+            <div class="ra-grafica no-imprimir"><canvas id="graficaCategorias" aria-label="{{ _('Lo que pagaste por categoría') }}"></canvas></div>
+            <table class="ra-tabla mt-2">
+                <thead><tr><th>{{ _('Categoría') }}</th><th class="ra-num">{{ _('Equipos') }}</th><th class="ra-num">{{ _('Pagaste') }}</th><th class="ra-num ra-ocultar-cel">{{ _('Valen hoy') }}</th><th class="ra-num">%</th></tr></thead>
+                <tbody>
+                    {% for c in categorias %}
+                    <tr><td>{{ c.nombre }}</td><td class="ra-num">{{ c.cantidad }}</td><td class="ra-num">{{ c.pagado|currency }}</td><td class="ra-num ra-ocultar-cel">{{ c.hoy|currency }}</td><td class="ra-num">{{ '{:.0f}'.format(c.porcentaje) }}%</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="ra-panel ra-panel-estados">
+            <h2>🔧 {{ _('Estado de tus equipos') }}</h2>
+            <div class="ra-grafica"><canvas id="graficaEstados" aria-label="{{ _('Estado de tus equipos') }}"></canvas></div>
         </div>
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log('📊 Reporte de activos generado');
-            console.log('Total de activos: {{ activos|length }}');
-            console.log('Valor total: ${{ total_valor }}');
-        });
-    </script>
-</body>
-</html>
+    <div class="ra-panel">
+        <h2>📋 {{ _('Todos tus equipos') }}</h2>
+        <div class="ra-envoltura">
+        <table class="ra-tabla">
+            <thead>
+                <tr>
+                    <th>{{ _('Equipo') }}</th>
+                    <th class="ra-ocultar-cel">{{ _('Categoría') }}</th>
+                    <th>{{ _('Estado') }}</th>
+                    <th class="ra-ocultar-cel">{{ _('Comprado') }}</th>
+                    <th class="ra-num">{{ _('Pagaste') }}</th>
+                    <th class="ra-num ra-ocultar-cel">{{ _('Ha perdido') }}</th>
+                    <th class="ra-num">{{ _('Vale hoy') }}</th>
+                    <th class="ra-num ra-ocultar-cel">% {{ _('perdido') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in filas %}
+                <tr>
+                    <td><strong>{{ f.nombre }}</strong></td>
+                    <td class="ra-ocultar-cel">{{ f.categoria }}</td>
+                    <td><span class="ra-estado {{ 'ra-mantenimiento' if f.estado == 'Mantenimiento' else 'ra-en-uso' }}">{{ '🔧' if f.estado == 'Mantenimiento' else '✅' }} {{ _(f.estado) }}</span></td>
+                    <td class="ra-ocultar-cel">{{ f.fecha_compra.strftime('%d/%m/%Y') if f.fecha_compra else '—' }}</td>
+                    <td class="ra-num">{{ f.pagado|currency }}</td>
+                    <td class="ra-num ra-ocultar-cel">{{ f.perdido|currency }}</td>
+                    <td class="ra-num"><strong>{{ f.hoy|currency }}</strong></td>
+                    <td class="ra-num ra-ocultar-cel">{{ '{:.0f}'.format(f.porcentaje) }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td>{{ _('Total') }}</td>
+                    <td class="ra-ocultar-cel"></td><td></td><td class="ra-ocultar-cel"></td>
+                    <td class="ra-num">{{ total_pagado|currency }}</td>
+                    <td class="ra-num ra-ocultar-cel">{{ total_perdido|currency }}</td>
+                    <td class="ra-num">{{ total_hoy|currency }}</td>
+                    <td class="ra-num ra-ocultar-cel">{{ '{:.0f}'.format(total_perdido / total_pagado * 100 if total_pagado else 0) }}%</td>
+                </tr>
+            </tfoot>
+        </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="ra-panel ra-vacio">
+        <p>📭 {{ _('Aún no tienes equipos registrados.') }}</p>
+        {% if eliminados %}<p>{{ _('Eliminados') }}: {{ eliminados }} ({{ total_eliminados|currency }}) — {{ _('no suman') }}</p>{% endif %}
+        <a href="{{ url_for('registrar_activo') }}" class="btn btn-primary">➕ {{ _('Registrar mi primer equipo') }}</a>
+    </div>
+    {% endif %}
+
+    <p class="ra-pie">{{ _('Generado el') }} {{ generado.strftime('%d/%m/%Y a las %H:%M') }}{% if current_user.is_authenticated %} · {{ _('Imprimió') }}: {{ current_user.nombre_completo }}{% endif %}</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if filas %}
+<script>
+(function () {
+    if (typeof Chart === 'undefined') return;
+    Chart.defaults.animation = false;
+    const pesos = v => '$' + Math.round(v).toLocaleString('es-CO');
+    const categorias = {{ categorias|tojson }};
+    const colores = ['#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#e74c3c', '#16a085', '#7f8c8d', '#d35400', '#2c3e50', '#c0392b'];
+    new Chart(document.getElementById('graficaCategorias'), {
+        type: 'doughnut',
+        data: { labels: categorias.map(c => c.nombre),
+                datasets: [{ data: categorias.map(c => c.pagado), backgroundColor: categorias.map((_, i) => colores[i % colores.length]) }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: window.innerWidth < 600 ? 'bottom' : 'right' },
+                   tooltip: { callbacks: { label: c => `${c.label}: ${pesos(c.raw)}` } } } }
+    });
+    const estados = {{ estados|tojson }};
+    new Chart(document.getElementById('graficaEstados'), {
+        type: 'bar',
+        data: { labels: [{{ _('En uso')|tojson }}, {{ _('Mantenimiento')|tojson }}],
+                datasets: [{ data: [estados['En uso'], estados['Mantenimiento']], backgroundColor: ['#27ae60', '#f39c12'] }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+                   scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}
