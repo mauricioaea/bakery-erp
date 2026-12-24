@@ -1336,6 +1336,12 @@
             sessionStorage.setItem('tamanosEscritos', JSON.stringify(escrito));
         }));
 
+        // Quien llega por la dirección vieja /stock_vitrina ve el stock completo abierto
+        if (new URLSearchParams(location.search).get('ver') === 'stock') {
+            history.replaceState(null, '', location.pathname);
+            verStockCompleto();
+        }
+
         const tortaPorOrdenar = new URLSearchParams(location.search).get('ordenar');
         if (tortaPorOrdenar) {
             history.replaceState(null, '', location.pathname);

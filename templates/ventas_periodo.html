@@ -1,668 +1,294 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ _('Reporte de Ventas por Período') }} - {{ _('Panadería') }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        /* ===== ESTILOS NORMALES PARA PANTALLA ===== */
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .reporte-container {
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-            overflow: hidden;
-            margin: 20px auto;
-            max-width: 1400px;
-        }
-        .reporte-header {
-            background: linear-gradient(135deg, #27ae60, #2ecc71);
-            color: white;
-            padding: 30px;
-            text-align: center;
-        }
-        .reporte-body {
-            padding: 30px;
-        }
-        .metric-card {
-            background: #f8f9fa;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 20px;
-            border-left: 4px solid #27ae60;
-            transition: transform 0.3s ease;
-        }
-        .metric-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-        }
-        .metric-value {
-            font-size: 2rem;
-            font-weight: bold;
-            color: #2c3e50;
-        }
-        .tendencia-positiva {
-            color: #28a745;
-        }
-        .tendencia-negativa {
-            color: #dc3545;
-        }
-        .producto-item {
-            background: #fff;
-            border-radius: 8px;
-            padding: 15px;
-            margin-bottom: 10px;
-            border-left: 4px solid #3498db;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-        }
-        .btn-pdf {
-            background: linear-gradient(135deg, #e74c3c, #c0392b);
-            color: white;
-            border: none;
-            padding: 12px 30px;
-            border-radius: 25px;
-            font-weight: bold;
-            transition: all 0.3s ease;
-        }
-        .btn-pdf:hover {
-            transform: scale(1.05);
-            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
-        }
-        .chart-container {
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 20px;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
-        }
-        .periodo-badge {
-            font-size: 1.1rem;
-            padding: 10px 20px;
-        }
-        .tabla-ventas {
-            font-size: 0.9rem;
-        }
-        .tabla-ventas th {
-            background: #34495e;
-            color: white;
-        }
+{% extends "layout_erp.html" %}
 
-        /* ===== ESTILOS SOLO PARA PDF/IMPRESIÓN ===== */
-        @media print {
-            /* Ocultar elementos no necesarios en PDF */
-            .no-print, .btn-pdf, .selector-fechas {
-                display: none !important;
-            }
-            
-            /* Resetear estilos para PDF */
-            body {
-                background: white !important;
-                font-size: 10px !important;
-                line-height: 1.1 !important;
-                padding: 5px !important;
-                margin: 0 !important;
-            }
-            
-            .reporte-container {
-                box-shadow: none !important;
-                margin: 0 !important;
-                border-radius: 0 !important;
-                max-width: 100% !important;
-            }
-            
-            .reporte-header {
-                padding: 10px !important;
-                margin-bottom: 10px !important;
-                background: #27ae60 !important;
-            }
-            
-            .reporte-body {
-                padding: 10px !important;
-            }
-            
-            /* Compactar cards para PDF */
-            .metric-card {
-                padding: 8px !important;
-                margin-bottom: 8px !important;
-                border-left: 2px solid #27ae60 !important;
-            }
-            
-            /* Reducir fuentes para PDF */
-            h1 { font-size: 1.2rem !important; }
-            h2 { font-size: 1.1rem !important; }
-            h3 { font-size: 1rem !important; }
-            h4 { font-size: 0.9rem !important; }
-            h5 { font-size: 0.8rem !important; }
-            h6 { font-size: 0.7rem !important; }
-            
-            .metric-value {
-                font-size: 1.2rem !important;
-            }
-            
-            /* Control de paginación */
-            .page-break {
-                page-break-after: always;
-            }
-            .no-break {
-                page-break-inside: avoid;
-            }
-            
-            /* Tablas compactas para PDF */
-            .tabla-pdf {
-                font-size: 8px !important;
-            }
-            .tabla-pdf th, 
-            .tabla-pdf td {
-                padding: 3px 4px !important;
-            }
-            
-            /* Gráficos más pequeños en PDF */
-            .chart-container {
-                padding: 8px !important;
-                margin-bottom: 8px !important;
-                height: 150px !important;
-            }
-            
-            /* Ocultar canvas en PDF */
-            canvas {
-                display: none !important;
-            }
-            
-            /* Reducir márgenes en PDF */
-            .mb-1 { margin-bottom: 0.1rem !important; }
-            .mb-2 { margin-bottom: 0.2rem !important; }
-            .mb-3 { margin-bottom: 0.3rem !important; }
-            .mb-4 { margin-bottom: 0.4rem !important; }
-        }
-    </style>
-    {% include '_csrf_head.html' %}
-    <link href="{{ url_for('static', filename='css/responsive.css') }}" rel="stylesheet">
-</head>
-<body>
-    <div class="reporte-container">
+{% block title %}{{ _('Ventas por período') }} - {{ _('Panadería') }}{% endblock %}
 
-        <!-- Selector de Fechas (OCULTO EN PDF) -->
-        <div class="row mb-4 no-print selector-fechas">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-body">
-                        <h5 class="card-title"><i class="fas fa-calendar-alt"></i> {{ _('Seleccionar Período') }}</h5>
-                        <form id="formFechas" class="row g-3">
-                            <div class="col-md-3">
-                                <label for="fecha_inicio" class="form-label">{{ _('Fecha Inicio') }}</label>
-                                <input type="date" class="form-control" id="fecha_inicio" 
-                                    value="{{ fecha_inicio.strftime('%Y-%m-%d') if fecha_inicio else '' }}">
-                            </div>
-                            <div class="col-md-3">
-                                <label for="fecha_fin" class="form-label">{{ _('Fecha Fin') }}</label>
-                                <input type="date" class="form-control" id="fecha_fin" 
-                                    value="{{ fecha_fin.strftime('%Y-%m-%d') if fecha_fin else datetime.now().strftime('%Y-%m-%d') }}">
-                            </div>
-                            <div class="col-md-3">
-                                <label for="periodo" class="form-label">{{ _('Período Rápido') }}</label>
-                                <select class="form-select" id="periodo">
-                                    <option value="hoy">{{ _('Hoy') }}</option>
-                                    <option value="ayer">{{ _('Ayer') }}</option>
-                                    <option value="semana">{{ _('Esta Semana') }}</option>
-                                    <option value="mes">{{ _('Este Mes') }}</option>
-                                    <option value="mes_anterior">{{ _('Mes Anterior') }}</option>
-                                    <option value="personalizado" selected>{{ _('Personalizado') }}</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3 d-flex align-items-end">
-                                <button type="button" class="btn btn-primary w-100" onclick="actualizarReporte()">
-                                    <i class="fas fa-sync-alt"></i> {{ _('Actualizar') }}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
+{% block body_class %}pagina-ventas-periodo{% endblock %}
+
+{% block extra_css %}
+<style>
+    .wrapper-ventas_periodo { max-width: 1150px; margin: 0 auto; padding: 16px 0 30px; color: #222; }
+    .wrapper-ventas_periodo .vp-cabecera { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 14px; }
+    .wrapper-ventas_periodo .vp-cabecera h1 { font-size: 1.5rem; font-weight: bold; margin: 0; }
+    .wrapper-ventas_periodo .vp-cabecera .vp-sub { color: #555; margin: 2px 0 0; }
+    .wrapper-ventas_periodo .vp-panel { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 16px 18px; margin-bottom: 16px; }
+    .wrapper-ventas_periodo .vp-panel h2 { font-size: 1.1rem; font-weight: bold; margin: 0 0 10px; }
+
+    /* Fechas */
+    .wrapper-ventas_periodo .vp-fechas { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 10px; align-items: end; }
+    .wrapper-ventas_periodo .vp-fechas label { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; display: block; }
+    .wrapper-ventas_periodo .vp-fechas .form-control,
+    .wrapper-ventas_periodo .vp-fechas .form-select,
+    .wrapper-ventas_periodo .vp-fechas .btn { min-height: 46px; font-size: 16px; }
+
+    /* Cifras */
+    .wrapper-ventas_periodo .vp-cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .wrapper-ventas_periodo .vp-cifra { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 12px 14px; border-left: 5px solid #27ae60; }
+    .wrapper-ventas_periodo .vp-cifra .vp-etiqueta { font-size: 0.85rem; color: #555; font-weight: 600; }
+    .wrapper-ventas_periodo .vp-cifra .vp-valor { font-size: 1.5rem; font-weight: bold; line-height: 1.2; margin: 2px 0; }
+    .wrapper-ventas_periodo .vp-cifra small { color: #666; }
+    .wrapper-ventas_periodo .vp-sube { color: #1e8449; }
+    .wrapper-ventas_periodo .vp-baja { color: #c0392b; }
+    .wrapper-ventas_periodo .vp-otras { display: flex; flex-wrap: wrap; gap: 8px 22px; color: #444; font-size: 0.92rem; margin: -6px 0 16px; }
+
+    /* Gráficas */
+    .wrapper-ventas_periodo .vp-dos { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; }
+    .wrapper-ventas_periodo .vp-grafica { position: relative; height: 240px; }
+    .wrapper-ventas_periodo .vp-grafica-torta { height: 200px; }
+
+    /* Tablas */
+    .wrapper-ventas_periodo .vp-tabla { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .wrapper-ventas_periodo .vp-tabla th, .wrapper-ventas_periodo .vp-tabla td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+    .wrapper-ventas_periodo .vp-tabla th { background: #f8f9fa; font-size: 0.85rem; border-bottom: 1px solid #ccc; white-space: nowrap; }
+    .wrapper-ventas_periodo .vp-num { text-align: right; white-space: nowrap; }
+    .wrapper-ventas_periodo .vp-barra { height: 6px; background: #eee; border-radius: 3px; margin-top: 3px; min-width: 50px; }
+    .wrapper-ventas_periodo .vp-barra span { display: block; height: 100%; background: #27ae60; border-radius: 3px; }
+    .wrapper-ventas_periodo .vp-envoltura { overflow-x: auto; }
+    .wrapper-ventas_periodo .vp-vacio { text-align: center; color: #666; padding: 18px; }
+    .wrapper-ventas_periodo .vp-frases { margin: 0; padding-left: 1.2rem; }
+    .wrapper-ventas_periodo .vp-frases li { margin-bottom: 4px; }
+    .wrapper-ventas_periodo .vp-pie { text-align: center; color: #777; font-size: 0.82rem; margin-top: 6px; }
+    .wrapper-ventas_periodo .solo-impresion { display: none; }
+
+    @media (max-width: 900px) {
+        .wrapper-ventas_periodo .vp-cifras { grid-template-columns: repeat(2, 1fr); }
+        .wrapper-ventas_periodo .vp-dos { grid-template-columns: 1fr; }
+        .wrapper-ventas_periodo .vp-fechas { grid-template-columns: 1fr 1fr; }
+        .wrapper-ventas_periodo .vp-fechas .vp-rapido, .wrapper-ventas_periodo .vp-fechas .vp-ver { grid-column: 1 / -1; }
+    }
+    @media (max-width: 480px) {
+        .wrapper-ventas_periodo { padding-top: 8px; }
+        .wrapper-ventas_periodo .vp-panel { padding: 12px; }
+        .wrapper-ventas_periodo .vp-cifra { padding: 10px; }
+        .wrapper-ventas_periodo .vp-cifra .vp-valor { font-size: 1.2rem; }
+        .wrapper-ventas_periodo .vp-cabecera .btn { width: 100%; }
+        .wrapper-ventas_periodo .vp-tabla { font-size: 0.85rem; }
+        .wrapper-ventas_periodo .vp-ocultar-cel { display: none; }
+    }
+
+    /* Hoja impresa: solo el reporte, compacto */
+    @media print {
+        @page { margin: 12mm; }
+        body.pagina-ventas-periodo { background: white !important; font-size: 10pt; }
+        body.pagina-ventas-periodo .navbar, body.pagina-ventas-periodo .sidebar,
+        body.pagina-ventas-periodo .offcanvas, body.pagina-ventas-periodo .alert { display: none !important; }
+        body.pagina-ventas-periodo main { flex: 0 0 100%; max-width: 100%; width: 100%; margin: 0 !important; padding: 0 !important; }
+        .wrapper-ventas_periodo { padding: 0; max-width: none; }
+        .wrapper-ventas_periodo .no-imprimir { display: none !important; }
+        .wrapper-ventas_periodo .solo-impresion { display: block; }
+        .wrapper-ventas_periodo .vp-panel, .wrapper-ventas_periodo .vp-cifra { box-shadow: none; border: 1px solid #ccc; padding: 8px 10px; margin-bottom: 10px; }
+        .wrapper-ventas_periodo .vp-cifras { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+        .wrapper-ventas_periodo .vp-cifra .vp-valor { font-size: 14pt; }
+        .wrapper-ventas_periodo .vp-dos { grid-template-columns: 1fr 1.4fr; gap: 10px; }
+        .wrapper-ventas_periodo .vp-barra { display: none; }
+        .wrapper-ventas_periodo .vp-grafica-torta { display: none; }
+        .wrapper-ventas_periodo .vp-tabla th, .wrapper-ventas_periodo .vp-tabla td { padding: 3px 6px; }
+        .wrapper-ventas_periodo .vp-tabla thead { display: table-header-group; }
+        .wrapper-ventas_periodo .vp-tabla tr { break-inside: avoid; page-break-inside: avoid; }
+        .wrapper-ventas_periodo .vp-panel h2 { break-after: avoid; page-break-after: avoid; }
+        .wrapper-ventas_periodo .vp-ocultar-cel { display: table-cell; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wrapper-ventas_periodo">
+
+    <div class="vp-cabecera">
+        <div>
+            <div class="solo-impresion"><strong>{{ config.nombre_panaderia if config and config.nombre_panaderia else '' }}</strong></div>
+            <h1>💰 {{ _('Ventas por período') }}</h1>
+            <p class="vp-sub">
+                {% if fecha_inicio == fecha_fin %}📅 {{ fecha_inicio.strftime('%d/%m/%Y') }}
+                {% else %}📅 {{ _('Del') }} {{ fecha_inicio.strftime('%d/%m/%Y') }} {{ _('al') }} {{ fecha_fin.strftime('%d/%m/%Y') }} ({{ dias }} {{ _('días') }}){% endif %}
+                {% if producto_filtro %} · {{ _('Solo') }}: <strong>{{ producto_filtro }}</strong>{% endif %}
+            </p>
         </div>
+        <button type="button" class="btn btn-success no-imprimir" onclick="window.print()">🖨️ {{ _('Imprimir / Guardar PDF') }}</button>
+    </div>
 
-        {% if producto_filtro %}
-        <!-- Banner de filtro activo (llega desde "Ver detalle" del Top 10) -->
-        <div class="alert alert-info d-flex justify-content-between align-items-center mb-3 no-print" role="alert">
+    <!-- Fechas -->
+    <div class="vp-panel no-imprimir">
+        <form class="vp-fechas" id="formFechas" method="get" action="{{ url_for('reporte_ventas_periodo') }}">
+            {% if producto_filtro %}<input type="hidden" name="producto" value="{{ producto_filtro }}">{% endif %}
+            <div class="vp-rapido">
+                <label for="periodo">{{ _('Ver') }}</label>
+                <select class="form-select" id="periodo">
+                    <option value="hoy">{{ _('Hoy') }}</option>
+                    <option value="ayer">{{ _('Ayer') }}</option>
+                    <option value="7">{{ _('Últimos 7 días') }}</option>
+                    <option value="mes">{{ _('Este mes') }}</option>
+                    <option value="mes_anterior">{{ _('Mes anterior') }}</option>
+                    <option value="otro">{{ _('Otras fechas') }}</option>
+                </select>
+            </div>
             <div>
-                <i class="fas fa-filter me-2"></i>
-                {{ _('Filtrando por producto:') }} <strong>{{ producto_filtro }}</strong>
+                <label for="fecha_inicio">{{ _('Desde') }}</label>
+                <input type="date" class="form-control" id="fecha_inicio" name="fecha_inicio" value="{{ fecha_inicio.strftime('%Y-%m-%d') }}" required>
             </div>
-            <a href="{{ url_for('reporte_ventas_periodo', fecha_inicio=fecha_inicio.strftime('%Y-%m-%d'), fecha_fin=fecha_fin.strftime('%Y-%m-%d'), periodo=periodo) }}"
-               class="btn btn-sm btn-outline-secondary">
-                <i class="fas fa-times me-1"></i>{{ _('Quitar filtro') }}
-            </a>
-        </div>
+            <div>
+                <label for="fecha_fin">{{ _('Hasta') }}</label>
+                <input type="date" class="form-control" id="fecha_fin" name="fecha_fin" value="{{ fecha_fin.strftime('%Y-%m-%d') }}" required>
+            </div>
+            <div class="vp-ver">
+                <button type="submit" class="btn btn-primary w-100">{{ _('Ver') }}</button>
+            </div>
+        </form>
+        {% if producto_filtro %}
+        <p class="mt-2 mb-0">🔎 {{ _('Estás viendo solo') }} <strong>{{ producto_filtro }}</strong> ·
+            <a href="{{ url_for('reporte_ventas_periodo', fecha_inicio=fecha_inicio.strftime('%Y-%m-%d'), fecha_fin=fecha_fin.strftime('%Y-%m-%d')) }}">{{ _('Ver todos los productos') }}</a></p>
         {% endif %}
+    </div>
 
-        <!-- Encabezado del Reporte -->
-        <div class="reporte-header no-break">
-            <div class="row align-items-center">
-                <div class="col-md-10">
-                    <h1 class="fw-bold mb-1">{{ _('REPORTE DE VENTAS POR PERÍODO') }}</h1>
-                    <h4 class="mb-1">{{ config.nombre_panaderia }}</h4>
-                    <p class="mb-0">
-                        <i class="fas fa-calendar-alt"></i>
-                        {{ _('Período:') }}
-                        <span class="badge periodo-badge bg-light text-dark">
-                            {{ fecha_inicio.strftime('%d/%m/%Y') }} - {{ fecha_fin.strftime('%d/%m/%Y') }}
-                        </span>
-                    </p>
-                </div>
-                <div class="col-md-2 text-center no-print">
-                    <button class="btn btn-pdf" onclick="generarPDF()">
-                        <i class="fas fa-file-pdf"></i> {{ _('Exportar PDF') }}
-                    </button>
-                </div>
-            </div>
+    <!-- Cifras -->
+    <div class="vp-cifras">
+        <div class="vp-cifra">
+            <div class="vp-etiqueta">{{ _('Vendiste') }}</div>
+            <div class="vp-valor">{{ total_ventas|currency }}</div>
+            <small>{{ _('Solo ventas completadas') }}</small>
         </div>
-
-        <!-- Cuerpo del Reporte -->
-        <div class="reporte-body">
-            <!-- Resumen Principal -->
-            <div class="row mb-4 no-break">
-                <div class="col-md-3">
-                    <div class="metric-card">
-                        <h5><i class="fas fa-money-bill-wave"></i> {{ _('Total Ventas') }}</h5>
-                        <div class="metric-value">${{ "{:,.2f}".format(total_ventas) }}</div>
-                        <small class="text-muted">{{ _('Ingresos reales (excluye donaciones)') }}</small>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="metric-card">
-                        <h5><i class="fas fa-receipt"></i> {{ _('Transacciones') }}</h5>
-                        <div class="metric-value">{{ total_transacciones }}</div>
-                        <small class="text-muted">{{ _('Total ventas + donaciones') }}</small>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="metric-card">
-                        <h5><i class="fas fa-calculator"></i> {{ _('Ticket Promedio') }}</h5>
-                        <div class="metric-value">${{ "{:,.2f}".format(promedio_venta) }}</div>
-                        <small class="text-muted">{{ _('Por transacción (ventas reales)') }}</small>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="metric-card">
-                        <h5><i class="fas fa-chart-line"></i> {{ _('Tendencia') }}</h5>
-                        <div class="metric-value {% if tendencia >= 0 %}tendencia-positiva{% else %}tendencia-negativa{% endif %}">
-                            {{ "{:+.1f}".format(tendencia) }}%
-                        </div>
-                        <small class="text-muted">{{ _('vs período anterior') }}</small>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 🎁 SECCIÓN DE DONACIONES -->
-            <div class="row mb-4">
-                <div class="col-md-6">
-                    <div class="metric-card" style="border-left-color: #ffc107;">
-                        <h5><i class="fas fa-gift text-warning"></i> {{ _('Salidas No Comerciales') }}</h5>
-                        <div class="metric-value text-warning">{{ total_donaciones }}</div>
-                        <small class="text-muted">{{ _('Transacciones de donación en el período') }}</small>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="metric-card" style="border-left-color: #ffc107;">
-                        <h5><i class="fas fa-box text-warning"></i> {{ _('Productos Donados') }}</h5>
-                        <div class="metric-value text-warning">{{ productos_donados }}</div>
-                        <small class="text-muted">{{ _('Unidades donadas en el período') }}</small>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Gráficos de Distribución -->
-            <div class="row mb-4 no-break">
-                <div class="col-md-6">
-                    <div class="chart-container">
-                        <h4><i class="fas fa-chart-pie"></i> {{ _('Distribución por Categoría') }}</h4>
-                        
-                        <!-- Gráfico para pantalla -->
-                        <div class="no-print">
-                            <canvas id="categoriaChart" width="400" height="300"></canvas>
-                        </div>
-                        
-                        <!-- Tabla para PDF -->
-                        <div class="d-none d-print-block">
-                            <table class="table table-sm table-bordered tabla-pdf">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>{{ _('Categoría') }}</th>
-                                        <th>{{ _('Porcentaje') }}</th>
-                                        <th>{{ _('Ventas Estimadas') }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>{{ _('Panadería') }}</td>
-                                        <td>40%</td>
-                                        <td>${{ "{:,.2f}".format(total_ventas * 0.4) }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td>{{ _('Pastelería') }}</td>
-                                        <td>35%</td>
-                                        <td>${{ "{:,.2f}".format(total_ventas * 0.35) }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td>{{ _('Bebidas') }}</td>
-                                        <td>15%</td>
-                                        <td>${{ "{:,.2f}".format(total_ventas * 0.15) }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td>{{ _('Otros') }}</td>
-                                        <td>10%</td>
-                                        <td>${{ "{:,.2f}".format(total_ventas * 0.1) }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="chart-container">
-                        <h4><i class="fas fa-chart-bar"></i> {{ _('Resumen de Desempeño') }}</h4>
-                        
-                        <!-- Gráfico para pantalla -->
-                        <div class="no-print">
-                            <canvas id="tendenciaChart" width="400" height="300"></canvas>
-                        </div>
-                        
-                        <!-- Tabla para PDF -->
-                        <div class="d-none d-print-block">
-                            <table class="table table-sm table-bordered tabla-pdf">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>{{ _('Métrica') }}</th>
-                                        <th>{{ _('Valor') }}</th>
-                                        <th>{{ _('Estado') }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>{{ _('Ventas Totales') }}</td>
-                                        <td>${{ "{:,.2f}".format(total_ventas) }}</td>
-                                        <td>
-                                            <span class="badge {% if tendencia >= 0 %}bg-success{% else %}bg-danger{% endif %}">
-                                                {{ "{:+.1f}".format(tendencia) }}%
-                                            </span>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>{{ _('Transacciones') }}</td>
-                                        <td>{{ total_transacciones }}</td>
-                                        <td>
-                                            <span class="badge {% if total_transacciones > 50 %}bg-success{% elif total_transacciones > 20 %}bg-warning{% else %}bg-danger{% endif %}">
-                                                {{ total_transacciones }}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>{{ _('Ticket Promedio') }}</td>
-                                        <td>${{ "{:,.2f}".format(promedio_venta) }}</td>
-                                        <td>
-                                            <span class="badge {% if promedio_venta > 500 %}bg-success{% elif promedio_venta > 300 %}bg-warning{% else %}bg-danger{% endif %}">
-                                                ${{ "{:,.0f}".format(promedio_venta) }}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Análisis de Productos -->
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="metric-card">
-                        <h4><i class="fas fa-boxes"></i> {{ _('Análisis de Productos por Categoría') }}</h4>
-                        
-                        <div class="table-responsive mt-3">
-                            <table class="table table-striped tabla-ventas tabla-pdf">
-                                <thead>
-                                    <tr>
-                                        <th>{{ _('Producto') }}</th>
-                                        <th>{{ _('Categoría') }}</th>
-                                        <th class="text-center">{{ _('Unidades') }}</th>
-                                        <th class="text-end">{{ _('Ingresos') }}</th>
-                                        <th class="text-center">{{ _('Donaciones') }}</th>
-                                        <th class="text-center">{{ _('Frecuencia') }}</th>
-                                        <th class="text-center">{{ _('Desempeño') }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for key, producto in productos_analisis.items() %}
-                                    <tr>
-                                        <td>
-                                            <strong>{{ producto.nombre[:20] }}{% if producto.nombre|length > 20 %}...{% endif %}</strong>
-                                        </td>
-                                        <td>
-                                            <span class="badge bg-secondary">{{ producto.categoria[:10] }}{% if producto.categoria|length > 10 %}...{% endif %}</span>
-                                        </td>
-                                        <td class="text-center">
-                                            <span class="badge bg-primary">{{ producto.cantidad }}</span>
-                                        </td>
-                                        <td class="text-end">
-                                            <strong>${{ "{:,.2f}".format(producto.ingresos) }}</strong>
-                                        </td>
-                                        <td class="text-center">
-                                            {% if producto.donaciones_cantidad and producto.donaciones_cantidad > 0 %}
-                                                <span class="badge bg-info" title="{{ _('Valor de mercado') }}: ${{ '{:,.2f}'.format(producto.donaciones_valor or 0) }}">
-                                                    <i class="fas fa-gift me-1"></i>{{ producto.donaciones_cantidad }}
-                                                </span>
-                                            {% else %}
-                                                <span class="text-muted">—</span>
-                                            {% endif %}
-                                        </td>
-                                        <td class="text-center">
-                                            {% if producto.frecuencia > 10 %}
-                                                <span class="badge bg-success">{{ _('Alta') }}</span>
-                                            {% elif producto.frecuencia > 5 %}
-                                                <span class="badge bg-warning">{{ _('Media') }}</span>
-                                            {% else %}
-                                                <span class="badge bg-danger">{{ _('Baja') }}</span>
-                                            {% endif %}
-                                        </td>
-                                        <td class="text-center">
-                                            {% if producto.ingresos > 1000 %}
-                                                <i class="fas fa-rocket text-success" title="{{ _('Alto desempeño') }}"></i>
-                                            {% elif producto.ingresos > 500 %}
-                                                <i class="fas fa-chart-line text-warning" title="{{ _('Medio desempeño') }}"></i>
-                                            {% else %}
-                                                <i class="fas fa-exclamation-triangle text-danger" title="{{ _('Bajo desempeño') }}"></i>
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Insights Predictivos -->
-            <div class="row no-break">
-                <div class="col-12">
-                    <div class="metric-card">
-                        <h4><i class="fas fa-brain"></i> {{ _('Análisis Predictivo y Recomendaciones') }}</h4>
-                        <div class="row mt-3">
-                            <div class="col-md-6">
-                                <div class="alert alert-success p-2">
-                                    <i class="fas fa-thumbs-up"></i>
-                                    <strong>{{ _('Fortalezas:') }}</strong><br>
-                                    <small>
-                                    {% if tendencia > 0 %}
-                                        • {{ _('Crecimiento del') }} {{ "{:.1f}".format(tendencia) }}%<br>
-                                    {% endif %}
-                                    {% if promedio_venta > 500 %}
-                                        • {{ _('Ticket promedio:') }} ${{ "{:,.2f}".format(promedio_venta) }}<br>
-                                    {% endif %}
-                                    • {{ total_transacciones }} {{ _('transacciones') }}
-                                    </small>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="alert alert-info p-2">
-                                    <i class="fas fa-lightbulb"></i>
-                                    <strong>{{ _('Recomendaciones:') }}</strong><br>
-                                    <small>
-                                    {% if tendencia < 0 %}
-                                        • {{ _('Implementar promociones') }}<br>
-                                    {% endif %}
-                                    {% if promedio_venta < 300 %}
-                                        • {{ _('Crear combos') }}<br>
-                                    {% endif %}
-                                    • {{ _('Optimizar stock') }}
-                                    </small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="vp-cifra">
+            <div class="vp-etiqueta">{{ _('Ventas') }}</div>
+            <div class="vp-valor">{{ total_transacciones }}</div>
+            <small>{{ _('Recibos cobrados') }}</small>
         </div>
+        <div class="vp-cifra">
+            <div class="vp-etiqueta">{{ _('Cada cliente gastó') }}</div>
+            <div class="vp-valor">{{ promedio_venta|currency }}</div>
+            <small>{{ _('En promedio por venta') }}</small>
+        </div>
+        <div class="vp-cifra">
+            <div class="vp-etiqueta">{{ _('Comparado con antes') }}</div>
+            {% if tendencia.porcentaje is none %}
+                <div class="vp-valor" style="font-size:1.05rem">{{ _('Sin ventas antes para comparar') }}</div>
+            {% else %}
+                <div class="vp-valor {{ 'vp-sube' if tendencia.porcentaje >= 0 else 'vp-baja' }}">{{ '▲' if tendencia.porcentaje >= 0 else '▼' }} {{ '{:.0f}'.format(tendencia.porcentaje|abs) }}%</div>
+            {% endif %}
+            <small>{{ _('Antes') }} {{ tendencia.antes|currency }} → {{ _('ahora') }} {{ tendencia.ahora|currency }}</small>
+        </div>
+    </div>
+    <div class="vp-otras">
+        <span>🎁 {{ _('Donaciones') }}: <strong>{{ total_donaciones }}</strong> ({{ productos_donados }} {{ _('unidad') if productos_donados == 1 else _('unidades') }}, {{ _('no suman plata') }})</span>
+        <span>🚫 {{ _('Anuladas') }}: <strong>{{ anuladas }}</strong>{% if anuladas %} {{ _('por') }} {{ total_anuladas|currency }}{% endif %} ({{ _('no suman') }})</span>
+        <span class="vp-pie" style="margin:0">{{ _('Comparado con') }} {{ tendencia.antes_inicio.strftime('%d/%m/%Y') }} – {{ tendencia.antes_fin.strftime('%d/%m/%Y') }}</span>
+    </div>
 
-        <!-- Pie del Reporte -->
-        <div class="reporte-footer bg-light py-2 px-3 text-center mt-3">
-            <small class="text-muted">
-                <i class="fas fa-sync-alt"></i>
-                {{ _('Reporte generado el') }} {{ fecha_inicio.strftime('%d/%m/%Y') if fecha_inicio else datetime.now().strftime('%d/%m/%Y') }} | 
-                {{ _('Período:') }} {{ periodo }}
-            </small>
+    {% if productos %}
+    <!-- Lo que dicen tus números -->
+    <div class="vp-panel">
+        <h2>💡 {{ _('Lo que dicen tus números') }}</h2>
+        <ul class="vp-frases">
+            {% for frase in frases %}<li>{{ frase }}</li>{% endfor %}
+        </ul>
+    </div>
+
+    <div class="vp-dos">
+        <!-- ¿Qué se vende más? -->
+        <div class="vp-panel">
+            <h2>🥖 {{ _('¿Qué se vende más?') }}</h2>
+            <div class="vp-grafica vp-grafica-torta no-imprimir"><canvas id="graficaCategorias" aria-label="{{ _('Ventas por categoría') }}"></canvas></div>
+            <table class="vp-tabla mt-2">
+                <thead><tr><th>{{ _('Categoría') }}</th><th class="vp-num">{{ _('Vendido') }}</th><th class="vp-num">%</th></tr></thead>
+                <tbody>
+                    {% for c in categorias %}
+                    <tr><td>{{ c.nombre }}</td><td class="vp-num">{{ c.ingresos|currency }}</td><td class="vp-num">{{ '{:.0f}'.format(c.porcentaje) }}%</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <!-- Ventas por día -->
+        <div class="vp-panel">
+            <h2>📈 {{ _('Ventas por mes') if por_mes else _('Ventas por día') }}</h2>
+            <div class="vp-grafica"><canvas id="graficaDias" aria-label="{{ _('Ventas por día') }}"></canvas></div>
         </div>
     </div>
 
-    <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        function generarPDF() {
-            window.print();
-        }
+    <!-- Productos -->
+    <div class="vp-panel">
+        <h2>📦 {{ _('Productos vendidos') }}</h2>
+        <div class="vp-envoltura">
+        <table class="vp-tabla">
+            <thead>
+                <tr>
+                    <th>{{ _('Producto') }}</th>
+                    <th class="vp-ocultar-cel">{{ _('Categoría') }}</th>
+                    <th class="vp-num">{{ _('Unidades') }}</th>
+                    <th class="vp-num">{{ _('Vendido') }}</th>
+                    <th class="vp-num">% {{ _('de tus ventas') }}</th>
+                    <th class="vp-num vp-ocultar-cel">{{ _('Veces vendido') }}</th>
+                    <th class="vp-num vp-ocultar-cel">{{ _('Donado') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in productos %}
+                <tr>
+                    <td><strong>{{ p.nombre }}</strong></td>
+                    <td class="vp-ocultar-cel">{{ p.categoria }}</td>
+                    <td class="vp-num">{{ '{:,}'.format(p.cantidad).replace(',', '.') }}</td>
+                    <td class="vp-num">{{ p.ingresos|currency }}</td>
+                    <td class="vp-num">{{ '{:.1f}'.format(p.porcentaje).replace('.', ',') }}%<div class="vp-barra"><span style="width: {{ '%.1f'|format(p.porcentaje) }}%"></span></div></td>
+                    <td class="vp-num vp-ocultar-cel">{{ p.veces }}</td>
+                    <td class="vp-num vp-ocultar-cel">{{ p.donaciones_cantidad or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="vp-panel vp-vacio">{{ _('No hubo ventas en estas fechas.') }}</div>
+    {% endif %}
 
-        // Manejo de selección de fechas
-        document.getElementById('periodo').addEventListener('change', function() {
-            const hoy = new Date();
-            const fechaFin = document.getElementById('fecha_fin');
-            const fechaInicio = document.getElementById('fecha_inicio');
-            
-            switch(this.value) {
-                case 'hoy':
-                    fechaInicio.value = hoy.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
-                    break;
-                case 'ayer':
-                    const ayer = new Date(hoy);
-                    ayer.setDate(hoy.getDate() - 1);
-                    fechaInicio.value = ayer.toISOString().split('T')[0];
-                    fechaFin.value = ayer.toISOString().split('T')[0];
-                    break;
-                case 'semana':
-                    const inicioSemana = new Date(hoy);
-                    inicioSemana.setDate(hoy.getDate() - hoy.getDay());
-                    fechaInicio.value = inicioSemana.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
-                    break;
-                case 'mes':
-                    const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-                    fechaInicio.value = inicioMes.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
-                    break;
-                case 'mes_anterior':
-                    const inicioMesAnterior = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
-                    const finMesAnterior = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
-                    fechaInicio.value = inicioMesAnterior.toISOString().split('T')[0];
-                    fechaFin.value = finMesAnterior.toISOString().split('T')[0];
-                    break;
-            }
-        });
+    <p class="vp-pie">{{ _('Generado el') }} {{ generado.strftime('%d/%m/%Y a las %H:%M') }}{% if current_user.is_authenticated %} · {{ _('Imprimió') }}: {{ current_user.nombre_completo }}{% endif %}</p>
+</div>
+{% endblock %}
 
-        function actualizarReporte() {
-            const fechaInicio = document.getElementById('fecha_inicio').value;
-            const fechaFin = document.getElementById('fecha_fin').value;
-            const urlActual = window.location.href.split('?')[0];
-            
-            if (urlActual.includes('ventas')) {
-                window.location.href = `${urlActual}?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`;
-            } else if (urlActual.includes('productos_populares')) {
-                window.location.href = `${urlActual}?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`;
-            } else if (urlActual.includes('cierre_caja')) {
-                window.location.href = `${urlActual}?fecha=${fechaInicio}`;
-            } else {
-                window.location.href = `${urlActual}?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`;
-            }
-        }
+{% block scripts %}
+<script>
+(function () {
+    // Fechas del día en la hora del computador (no la del servidor ni UTC)
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const hoy = new Date();
+    const dia = n => { const d = new Date(hoy); d.setDate(hoy.getDate() + n); return d; };
+    const rangos = {
+        hoy: [hoy, hoy],
+        ayer: [dia(-1), dia(-1)],
+        '7': [dia(-6), hoy],
+        mes: [new Date(hoy.getFullYear(), hoy.getMonth(), 1), hoy],
+        mes_anterior: [new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1), new Date(hoy.getFullYear(), hoy.getMonth(), 0)]
+    };
+    const desde = document.getElementById('fecha_inicio'), hasta = document.getElementById('fecha_fin');
+    const selector = document.getElementById('periodo');
+    // Mostrar cuál período rápido se está viendo
+    selector.value = Object.keys(rangos).find(k => iso(rangos[k][0]) === desde.value && iso(rangos[k][1]) === hasta.value) || 'otro';
+    selector.addEventListener('change', function () {
+        const r = rangos[this.value];
+        if (!r) { desde.focus(); return; }
+        desde.value = iso(r[0]); hasta.value = iso(r[1]);
+        document.getElementById('formFechas').submit();
+    });
+    [desde, hasta].forEach(c => c.addEventListener('change', () => { selector.value = 'otro'; }));
 
-        // Gráfico de Categorías
-        const categoriaCtx = document.getElementById('categoriaChart').getContext('2d');
-        const categoriaChart = new Chart(categoriaCtx, {
-            type: 'pie',
-            data: {
-                labels: [{{ _('Panadería')|tojson }}, {{ _('Pastelería')|tojson }}, {{ _('Bebidas')|tojson }}, {{ _('Otros')|tojson }}],
-                datasets: [{
-                    data: [40, 35, 15, 10],
-                    backgroundColor: [
-                        '#FF6384',
-                        '#36A2EB',
-                        '#FFCE56',
-                        '#4BC0C0'
-                    ]
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: {
-                        position: 'bottom'
-                    }
-                }
-            }
-        });
-
-        // Gráfico de Tendencia
-        const tendenciaCtx = document.getElementById('tendenciaChart').getContext('2d');
-        const tendenciaChart = new Chart(tendenciaCtx, {
-            type: 'line',
-            data: {
-                labels: [{{ _('Lun')|tojson }}, {{ _('Mar')|tojson }}, {{ _('Mié')|tojson }}, {{ _('Jue')|tojson }}, {{ _('Vie')|tojson }}, {{ _('Sáb')|tojson }}, {{ _('Dom')|tojson }}],
-                datasets: [{
-                    label: {{ _('Ventas Diarias')|tojson }},
-                    data: [1200, 1900, 1500, 2200, 1800, 2500, 2000],
-                    borderColor: '#27ae60',
-                    backgroundColor: 'rgba(39, 174, 96, 0.1)',
-                    tension: 0.4,
-                    fill: true
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: {
-                        display: false
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true
-                    }
-                }
-            }
-        });
-
-        // Auto-cierre después de 2 minutos (opcional)
-        setTimeout(() => {
-            if (confirm({{ _('¿Deseas cerrar el reporte?')|tojson }})) {
-                window.close();
-            }
-        }, 120000);
-    </script>
-</body>
-</html>
+    if (typeof Chart === 'undefined' || !document.getElementById('graficaDias')) return;
+    Chart.defaults.animation = false;
+    const pesos = v => '$' + Math.round(v).toLocaleString('es-CO');
+    const categorias = {{ categorias|tojson }};
+    const colores = ['#27ae60', '#2980b9', '#f39c12', '#8e44ad', '#e74c3c', '#16a085', '#7f8c8d', '#d35400'];
+    new Chart(document.getElementById('graficaCategorias'), {
+        type: 'doughnut',
+        data: { labels: categorias.map(c => c.nombre),
+                datasets: [{ data: categorias.map(c => c.ingresos), backgroundColor: categorias.map((_, i) => colores[i % colores.length]) }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'right' },
+                   tooltip: { callbacks: { label: c => `${c.label}: ${pesos(c.raw)}` } } } }
+    });
+    const serie = {{ serie|tojson }};
+    new Chart(document.getElementById('graficaDias'), {
+        type: 'bar',
+        data: { labels: serie.map(s => s.etiqueta),
+                datasets: [{ label: {{ _('Vendido')|tojson }}, data: serie.map(s => s.valor), backgroundColor: '#27ae60' }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false },
+                   tooltip: { callbacks: { label: c => pesos(c.raw) } } },
+                   scales: { y: { beginAtZero: true, ticks: { callback: v => pesos(v) } } } }
+    });
+})();
+</script>
+{% endblock %}

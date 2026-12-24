@@ -7011,39 +7011,8 @@ def cancelar_orden_produccion(orden_id):
 @login_required
 @tenant_required
 def stock_vitrina():
-    """Vista completa de stock en vitrina - Nueva pestaña"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    # Obtener todas las recetas con su stock actual
-    recetas_activas = Receta.query.filter_by(activo=True, panaderia_id=current_user.panaderia_id).all()
-    
-    stock_completo = []
-    for receta in recetas_activas:
-        stock_actual = calcular_stock_vitrina(receta.id)
-        
-        # Obtener configuración
-        config = ConfiguracionProduccion.query.filter_by(receta_id=receta.id, panaderia_id=current_user.panaderia_id).first()
-        if not config:
-            config = ConfiguracionProduccion(receta_id=receta.id, stock_objetivo=50)
-            db.session.add(config)
-            db.session.commit()
-        
-        stock_completo.append({
-            'id': receta.id,
-            'nombre': receta.nombre,
-            'stock_actual': stock_actual,
-            'stock_objetivo': config.stock_objetivo,
-            'categoria': receta.categoria,
-            'estado': 'CRÍTICO' if stock_actual <= config.stock_objetivo * 0.2 else 
-                     'BAJO' if stock_actual <= config.stock_objetivo * 0.5 else
-                     'ÓPTIMO' if stock_actual >= config.stock_objetivo else 'MEDIO'
-        })
-    
-    # Ordenar por estado (crítico primero)
-    stock_completo.sort(key=lambda x: ['CRÍTICO', 'BAJO', 'MEDIO', 'ÓPTIMO'].index(x['estado']))
-    
-    return render_template('stock_vitrina.html', stock_completo=stock_completo)
+    """Pantalla retirada: el stock completo vive en Producción Diaria ("Ver Stock Completo")"""
+    return redirect(url_for('produccion_diaria', ver='stock'))
 
 @app.route('/reporte_produccion_diaria')
 @login_required
@@ -8360,7 +8329,7 @@ def reporte_cierre_caja():
 @permisos_requeridos('reportes', 'ver')
 @login_required
 def reporte_ventas_periodo():
-    """Reporte de ventas por período con análisis predictivo"""
+    """Reporte de ventas por período: solo cifras reales (ventas completadas)"""
     if 'user_id' not in session:
         return redirect(url_for('login'))
     
@@ -8370,139 +8339,167 @@ def reporte_ventas_periodo():
         flash('No se pudo determinar la panadería', 'error')
         return redirect(url_for('dashboard'))
     
-    # Obtener parámetros de fecha o usar valores por defecto
-    fecha_inicio_str = request.args.get('fecha_inicio')
-    fecha_fin_str = request.args.get('fecha_fin')
-    periodo = request.args.get('periodo', 'semana')
     producto_filtro = (request.args.get('producto') or '').strip()
-    
-    
     hoy = datetime.now().date()
-    
-    if fecha_inicio_str and fecha_fin_str:
-        fecha_inicio = datetime.strptime(fecha_inicio_str, '%Y-%m-%d').date()
-        fecha_fin = datetime.strptime(fecha_fin_str, '%Y-%m-%d').date()
-        periodo = 'personalizado'
-    else:
-        fecha_fin = hoy
-        fecha_inicio = fecha_fin - timedelta(days=7)
-        periodo = 'semana'
-    
-    if fecha_inicio > fecha_fin:
-        flash('La fecha de inicio no puede ser mayor que la fecha fin', 'error')
-        fecha_inicio = fecha_fin - timedelta(days=7)
-    
-    # ✅ Obtener ventas del período (CON FILTRO POR TENANT)
-    ventas_periodo = Venta.query.filter(
-        db.func.date(Venta.fecha_hora) >= fecha_inicio,
-        db.func.date(Venta.fecha_hora) <= fecha_fin,
-        Venta.panaderia_id == panaderia_id  # ✅ FILTRO MULTI-TENANT
-    ).all()
-    
-    # 🔍 Filtro opcional por producto (llega desde "Ver detalle" del Top 10)
-    #    Si producto_filtro está presente, nos quedamos solo con ventas que
-    #    tengan al menos una línea de detalle con ese nombre (interno o externo).
-    #    Se filtra en Python (no en SQL) para no tocar la query original y
-    #    mantener compatibilidad con ventas mixtas (una venta puede tener
-    #    varios productos).
-    if producto_filtro:
-        def _venta_contiene_producto(v):
-            for det in v.detalles:
-                if det.producto and det.producto.nombre == producto_filtro:
-                    return True
-                if det.producto_externo and det.producto_externo.nombre == producto_filtro:
-                    return True
-            return False
-        ventas_periodo = [v for v in ventas_periodo if _venta_contiene_producto(v)]
-    
-    ventas_normales = [v for v in ventas_periodo if not v.es_donacion]
-    donaciones = [v for v in ventas_periodo if v.es_donacion]
-    
-    total_ventas_normales = sum(venta.total for venta in ventas_normales)
-    total_transacciones = len(ventas_periodo)
-    
-    total_ventas = total_ventas_normales
-    promedio_venta = total_ventas_normales / len(ventas_normales) if ventas_normales else 0
-    
-    tendencia = calcular_tendencia_ventas(fecha_inicio, fecha_fin, panaderia_id=panaderia_id)
-    
-    # ✅ Productos más vendidos del período (CON FILTRO POR TENANT)
-    detalles_query = DetalleVenta.query.join(Venta).filter(
-            db.func.date(Venta.fecha_hora) >= fecha_inicio,
-            db.func.date(Venta.fecha_hora) <= fecha_fin,
-            Venta.panaderia_id == panaderia_id,
-            Venta.estado == 'COMPLETADA',        # ✅ excluye anuladas
-            Venta.es_donacion == False           # ✅ excluye donaciones de "Ingresos"
-    )
-    # 🔍 Filtro opcional por producto (mismo criterio que ventas_periodo)
-    if producto_filtro:
-        detalles_query = detalles_query.filter(
-            db.or_(
-                DetalleVenta.producto.has(nombre=producto_filtro),
-                DetalleVenta.producto_externo.has(nombre=producto_filtro)
-            )
-        )
-    detalles_periodo = detalles_query.all()
-    
-        
-    productos_analisis = analizar_productos_periodo(detalles_periodo)
-    
-    # 🎁 DONACIONES POR PRODUCTO (excluidas de "Ingresos")
-    donaciones_por_producto = {}
     try:
-        donaciones_query = DetalleVenta.query.join(Venta).filter(
-            db.func.date(Venta.fecha_hora) >= fecha_inicio,
-            db.func.date(Venta.fecha_hora) <= fecha_fin,
-            Venta.panaderia_id == panaderia_id,
-            Venta.estado == 'COMPLETADA',
-            Venta.es_donacion == True
-        )
-        if producto_filtro:
-            donaciones_query = donaciones_query.filter(
-                db.or_(
-                    DetalleVenta.producto.has(nombre=producto_filtro),
-                    DetalleVenta.producto_externo.has(nombre=producto_filtro)
-                )
-            )
-        donaciones_periodo = donaciones_query.all()
-        for det in donaciones_periodo:
-            if det.producto:
-                key = f"P{det.producto.id}"
-            elif det.producto_externo:
-                key = f"E{det.producto_externo.id}"
-            else:
-                continue
-            if key not in donaciones_por_producto:
-                donaciones_por_producto[key] = {
-                    'cantidad': 0,
-                    'valor_mercado': 0
-                }
-            donaciones_por_producto[key]['cantidad'] += det.cantidad
-            donaciones_por_producto[key]['valor_mercado'] += det.cantidad * det.precio_unitario
-        for key, datos in productos_analisis.items():
-            datos['donaciones_cantidad'] = donaciones_por_producto.get(key, {}).get('cantidad', 0)
-            datos['donaciones_valor'] = donaciones_por_producto.get(key, {}).get('valor_mercado', 0)
-        logger.info(f"🎁 Donaciones: {len(donaciones_periodo)} transacciones / {len(donaciones_por_producto)} productos")
-    except Exception as e:
-        logger.warning(f"⚠️  Error en donaciones por producto: {e}")
-        donaciones_por_producto = {}
+        fecha_inicio = datetime.strptime(request.args.get('fecha_inicio', ''), '%Y-%m-%d').date()
+        fecha_fin = datetime.strptime(request.args.get('fecha_fin', ''), '%Y-%m-%d').date()
+    except ValueError:
+        # Sin fechas (o mal escritas): los últimos 7 días, contando hoy
+        fecha_fin = hoy
+        fecha_inicio = hoy - timedelta(days=6)
+    if fecha_inicio > fecha_fin:
+        fecha_inicio, fecha_fin = fecha_fin, fecha_inicio
+    dias = (fecha_fin - fecha_inicio).days + 1
     
-    total_donaciones = len(donaciones)
-    productos_donados = sum(len(v.detalles) for v in donaciones)
+    def lineas(inicio, fin, estado='COMPLETADA', donacion=False):
+        """Renglones vendidos en el rango (si hay filtro, solo de ese producto)"""
+        q = DetalleVenta.query.join(Venta).filter(
+            db.func.date(Venta.fecha_hora) >= inicio,
+            db.func.date(Venta.fecha_hora) <= fin,
+            Venta.panaderia_id == panaderia_id,
+            Venta.estado == estado,
+            Venta.es_donacion == donacion)
+        if producto_filtro:
+            q = q.filter(db.or_(DetalleVenta.producto.has(nombre=producto_filtro),
+                                DetalleVenta.producto_externo.has(nombre=producto_filtro)))
+        return q.all()
+    
+    def ventas(inicio, fin, estado='COMPLETADA', donacion=False):
+        """Ventas (tiquetes) del rango; con filtro, las que llevan ese producto"""
+        if producto_filtro:
+            return list({d.venta for d in lineas(inicio, fin, estado, donacion)})
+        return Venta.query.filter(
+            db.func.date(Venta.fecha_hora) >= inicio,
+            db.func.date(Venta.fecha_hora) <= fin,
+            Venta.panaderia_id == panaderia_id,
+            Venta.estado == estado,
+            Venta.es_donacion == donacion).all()
+    
+    def plata(inicio, fin):
+        """Lo que entró: el total de las ventas, o lo del producto si hay filtro"""
+        if producto_filtro:
+            return sum(d.cantidad * d.precio_unitario for d in lineas(inicio, fin))
+        return sum(v.total for v in ventas(inicio, fin))
+    
+    # Ventas completadas (sin donaciones): son la base de todas las cifras
+    ventas_ok = ventas(fecha_inicio, fecha_fin)
+    detalles = lineas(fecha_inicio, fecha_fin)
+    total_ventas = plata(fecha_inicio, fecha_fin)
+    total_transacciones = len(ventas_ok)
+    promedio_venta = total_ventas / total_transacciones if total_transacciones else 0
+    
+    # Anuladas: aparte, para que se vean pero no sumen
+    anuladas = ventas(fecha_inicio, fecha_fin, estado='ANULADA') + ventas(fecha_inicio, fecha_fin, estado='ANULADA', donacion=True)
+    total_anuladas = sum(v.total for v in anuladas)
+    
+    # Comparación con el mismo número de días justo antes
+    antes_fin = fecha_inicio - timedelta(days=1)
+    antes_inicio = antes_fin - timedelta(days=dias - 1)
+    total_antes = plata(antes_inicio, antes_fin)
+    tendencia = {'antes': total_antes, 'ahora': total_ventas,
+                 'antes_inicio': antes_inicio, 'antes_fin': antes_fin,
+                 'porcentaje': ((total_ventas - total_antes) / total_antes * 100) if total_antes > 0 else None}
+    
+    # Productos: plata, unidades, veces vendido y su parte del total
+    productos = {}
+    for d in detalles:
+        if d.producto:
+            clave, nombre = f"P{d.producto.id}", d.producto.nombre
+            categoria = d.producto.categoria_rel.nombre if d.producto.categoria_rel else 'Sin categoría'
+        elif d.producto_externo:
+            clave, nombre = f"E{d.producto_externo.id}", d.producto_externo.nombre
+            categoria = (d.producto_externo.categoria or 'Productos externos').strip()
+        else:
+            continue
+        p = productos.setdefault(clave, {'nombre': nombre, 'categoria': categoria, 'cantidad': 0,
+                                         'ingresos': 0, 'ventas': set(), 'donaciones_cantidad': 0})
+        p['cantidad'] += d.cantidad
+        p['ingresos'] += d.cantidad * d.precio_unitario
+        p['ventas'].add(d.venta_id)
+    
+    # Donaciones (no suman plata): cuántas y cuántas unidades
+    detalles_donados = lineas(fecha_inicio, fecha_fin, donacion=True)
+    total_donaciones = len({d.venta_id for d in detalles_donados})
+    productos_donados = sum(d.cantidad for d in detalles_donados)
+    for d in detalles_donados:
+        clave = f"P{d.producto_id}" if d.producto_id else f"E{d.producto_externo_id}"
+        if clave in productos:
+            productos[clave]['donaciones_cantidad'] += d.cantidad
+    
+    suma_productos = sum(p['ingresos'] for p in productos.values())
+    lista_productos = sorted(productos.values(), key=lambda p: (-p['ingresos'], sin_tildes(p['nombre'])))
+    for p in lista_productos:
+        p['veces'] = len(p.pop('ventas'))
+        p['porcentaje'] = p['ingresos'] / suma_productos * 100 if suma_productos else 0
+    
+    # ¿Qué se vende más? por categoría real
+    categorias = {}
+    for p in lista_productos:
+        categorias[p['categoria']] = categorias.get(p['categoria'], 0) + p['ingresos']
+    lista_categorias = [{'nombre': n, 'ingresos': v, 'porcentaje': v / suma_productos * 100 if suma_productos else 0}
+                        for n, v in sorted(categorias.items(), key=lambda x: -x[1])]
+    
+    # Ventas por día (por mes si el período es muy largo)
+    por_mes = dias > 62
+    puntos = {}
+    if producto_filtro:
+        for d in detalles:
+            f_ = d.venta.fecha_hora.date()
+            k = f_.replace(day=1) if por_mes else f_
+            puntos[k] = puntos.get(k, 0) + d.cantidad * d.precio_unitario
+    else:
+        for v in ventas_ok:
+            f_ = v.fecha_hora.date()
+            k = f_.replace(day=1) if por_mes else f_
+            puntos[k] = puntos.get(k, 0) + v.total
+    dias_semana = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']
+    meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+    serie = []
+    if por_mes:
+        k = fecha_inicio.replace(day=1)
+        while k <= fecha_fin:
+            serie.append({'etiqueta': f"{meses[k.month - 1]} {k.year}", 'valor': puntos.get(k, 0)})
+            k = (k.replace(day=28) + timedelta(days=4)).replace(day=1)
+    else:
+        for n in range(dias):
+            k = fecha_inicio + timedelta(days=n)
+            serie.append({'etiqueta': f"{dias_semana[k.weekday()]} {k.day}", 'valor': puntos.get(k, 0)})
+    
+    # Lo que dicen tus números: solo hechos
+    frases = []
+    if lista_productos:
+        frases.append(f"Lo que más plata dejó: {lista_productos[0]['nombre']} ({lista_productos[0]['porcentaje']:.0f}% de lo vendido).")
+        mas_unidades = max(lista_productos, key=lambda p: p['cantidad'])
+        if mas_unidades is not lista_productos[0]:
+            frases.append(f"Lo que más unidades vendió: {mas_unidades['nombre']} ({mas_unidades['cantidad']:,} unidades).".replace(',', '.'))
+    con_ventas = [x for x in serie if x['valor'] > 0]
+    if len(con_ventas) > 1:
+        mejor = max(con_ventas, key=lambda x: x['valor'])
+        frases.append(f"Tu mejor {'mes' if por_mes else 'día'}: {mejor['etiqueta']}.")
+    if tendencia['porcentaje'] is not None:
+        cambio = tendencia['porcentaje']
+        frases.append(f"Vendiste {abs(cambio):.0f}% {'más' if cambio >= 0 else 'menos'} que en los {dias} días anteriores.")
     
     return render_template('ventas_periodo.html',
-                         periodo=periodo,
                          fecha_inicio=fecha_inicio,
                          fecha_fin=fecha_fin,
-                         total_ventas=total_ventas_normales,
+                         dias=dias,
+                         total_ventas=total_ventas,
                          promedio_venta=promedio_venta,
-                         tendencia=tendencia,
-                         productos_analisis=productos_analisis,
                          total_transacciones=total_transacciones,
-                         datetime=datetime,
+                         anuladas=len(anuladas),
+                         total_anuladas=total_anuladas,
+                         tendencia=tendencia,
+                         productos=lista_productos,
+                         categorias=lista_categorias,
+                         serie=serie,
+                         por_mes=por_mes,
+                         frases=frases,
                          total_donaciones=total_donaciones,
                          productos_donados=productos_donados,
-                         producto_filtro=producto_filtro)
+                         producto_filtro=producto_filtro,
+                         generado=datetime.now())
 
 @app.route('/reporte/productos_populares')
 @permisos_requeridos('reportes', 'ver')
