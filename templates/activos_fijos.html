@@ -94,6 +94,8 @@
     .activos-page .btn-primary { background: #007bff; color: white; }
     .activos-page .btn-success { background: #28a745; color: white; }
     .activos-page .btn-warning { background: #ffc107; color: black; }
+    .activos-page .btn-reporte { background: #343a40; color: white; }
+    .activos-page .metric-nota { color: #888; font-size: 0.8em; margin-top: 2px; }
     .activos-page .btn:hover {
         transform: scale(1.05);
         box-shadow: 0 5px 15px rgba(0,0,0,0.2);
@@ -289,19 +291,20 @@
         <div class="metrics-grid">
             <div class="metric-card">
                 <div class="metric-value">{{ total_activos }}</div>
-                <div class="metric-label">Total de Activos</div>
+                <div class="metric-label">Equipos en uso</div>
+                {% if total_eliminados %}<div class="metric-nota">+ {{ total_eliminados }} eliminado{{ 's' if total_eliminados != 1 }}, no se cuenta{{ 'n' if total_eliminados != 1 }}</div>{% endif %}
             </div>
             <div class="metric-card">
-                <div class="metric-value">${{ "{:,.0f}".format(valor_total) }}</div>
-                <div class="metric-label">Valor Total</div>
+                <div class="metric-value">{{ valor_total|currency }}</div>
+                <div class="metric-label">Lo que valen hoy</div>
             </div>
             <div class="metric-card">
                 <div class="metric-value">{{ activos_mantenimiento }}</div>
                 <div class="metric-label">En Mantenimiento</div>
             </div>
             <div class="metric-card">
-                <div class="metric-value">{{ proxima_depreciacion }}</div>
-                <div class="metric-label">Próxima Depreciación</div>
+                <div class="metric-value">{{ perdida_mensual|currency }}</div>
+                <div class="metric-label">Pierden de valor cada mes</div>
             </div>
         </div>
 
@@ -313,7 +316,7 @@
             <div class="actions-buttons">
                 <a href="{{ url_for('registrar_activo') }}" class="btn btn-success">➕ Nuevo Activo</a>
                 <a href="{{ url_for('lista_activos') }}" class="btn btn-primary">📋 Lista Completa</a>
-                <a href="{{ url_for('reporte_activos') }}" class="btn btn-warning">📊 Generar Reporte</a>
+                <a href="{{ url_for('reporte_activos') }}" class="btn btn-reporte">📊 Generar Reporte</a>
             </div>
         </div>
 
@@ -331,9 +334,9 @@
                     <select id="filtroEstadoActivos" class="form-control" onchange="filtrarActivos()"
                             style="padding: 10px 15px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px;">
                         <option value="">📊 Todos los estados</option>
-                        <option value="ACTIVO">✅ Activo</option>
+                        <option value="ACTIVO">✅ En uso</option>
                         <option value="MANTENIMIENTO">🔧 Mantenimiento</option>
-                        <option value="INACTIVO">❌ Inactivo</option>
+                        <option value="INACTIVO">❌ Eliminado</option>
                     </select>
                 </div>
                 <div>
@@ -346,34 +349,37 @@
                     ❌ Limpiar
                 </button>
             </div>
-            <h3>📦 Activos Recientes</h3>
+            <h3>📦 Tus equipos</h3>
             
             {% if activos %}
             <div class="assets-grid">
                 {% for activo in activos %}
-                <div class="asset-card" data-nombre="{{ activo.nombre.lower() }}" data-categoria="{{ categorias[activo.categoria] }}" data-estado="{{ activo.estado }}" data-responsable="{{ (activo.responsable or "").lower() }}">
+                {% set tipo = categorias.get(activo.categoria, activo.categoria) or '' %}
+                {% set est = (activo.estado or 'ACTIVO')|upper %}
+                {% set est = 'INACTIVO' if est in ('INACTIVO', 'BAJA') else ('MANTENIMIENTO' if est == 'MANTENIMIENTO' else 'ACTIVO') %}
+                <div class="asset-card" data-nombre="{{ activo.nombre.lower() }}" data-categoria="{{ tipo }}" data-estado="{{ est }}" data-responsable="{{ (activo.responsable or "").lower() }}">
                     <div class="asset-header">
                         <div class="asset-name">{{ activo.nombre }}</div>
-                        <div class="asset-category">{{ categorias[activo.categoria] }}</div>
+                        {% if tipo %}<div class="asset-category">{{ tipo }}</div>{% endif %}
                     </div>
                     
                     <div class="asset-details">
                         <div class="asset-detail">
-                            <span>Valor:</span>
-                            <span class="asset-value">${{ "{:,.0f}".format(activo.valor_compra) }}</span>
+                            <span>Lo que pagaste:</span>
+                            <span class="asset-value">{{ activo.valor_compra|currency }}</span>
                         </div>
                         <div class="asset-detail">
-                            <span>Fecha Compra:</span>
+                            <span>Comprado el:</span>
                             <span class="asset-value">{{ activo.fecha_compra.strftime('%d/%m/%Y') }}</span>
                         </div>
                         <div class="asset-detail">
-                            <span>Valor Actual:</span>
-                            <span class="asset-value">${{ "{:,.0f}".format(activo.valor_actual()) }}</span>
+                            <span>Lo que vale hoy:</span>
+                            <span class="asset-value">{{ activo.valor_actual()|currency }}</span>
                         </div>
                         <div class="asset-detail">
                             <span>Estado:</span>
-                            <span class="asset-value" style="color: {% if activo.estado == 'ACTIVO' %}#28a745{% elif activo.estado == 'MANTENIMIENTO' %}#ffc107{% else %}#dc3545{% endif %};">
-                                {{ activo.estado }}
+                            <span class="asset-value" style="color: {% if est == 'ACTIVO' %}#28a745{% elif est == 'MANTENIMIENTO' %}#b07800{% else %}#dc3545{% endif %};">
+                                {% if est == 'ACTIVO' %}En uso{% elif est == 'MANTENIMIENTO' %}Mantenimiento{% else %}Eliminado{% endif %}
                             </span>
                         </div>
                     </div>

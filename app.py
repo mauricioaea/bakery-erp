@@ -11126,16 +11126,26 @@ def activos_fijos():
         
         activos = ActivoFijo.query.filter_by(panaderia_id=panaderia_id).all()
         
-        total_activos = len(activos)
-        valor_total = sum(activo.valor_actual() for activo in activos)
-        activos_mantenimiento = len([a for a in activos if a.estado == 'MANTENIMIENTO'])
+        def eliminado(a):
+            return (a.estado or '').upper() in ('INACTIVO', 'BAJA')
+        en_uso = [a for a in activos if not eliminado(a)]
+        
+        # Lo que pierden de valor cada mes: solo equipos que aún no llegan a su tope
+        perdida_mensual = sum(a.calcular_depreciacion_mensual() for a in en_uso
+                              if a.depreciacion_acumulada() < (a.valor_compra or 0) - (a.valor_residual or 0))
+        
+        # Más nuevos primero; los eliminados al final
+        from datetime import date
+        activos.sort(key=lambda a: a.fecha_compra or date.min, reverse=True)
+        activos.sort(key=eliminado)
         
         return render_template('activos_fijos.html', 
                              activos=activos,
-                             total_activos=total_activos,
-                             valor_total=valor_total,
-                             activos_mantenimiento=activos_mantenimiento,
-                             proxima_depreciacion=0,
+                             total_activos=len(en_uso),
+                             total_eliminados=len(activos) - len(en_uso),
+                             valor_total=sum(a.valor_actual() for a in en_uso),
+                             activos_mantenimiento=len([a for a in en_uso if (a.estado or '').upper() == 'MANTENIMIENTO']),
+                             perdida_mensual=perdida_mensual,
                              categorias=CATEGORIAS_ACTIVOS)
     except Exception as e:
         logger.error(f"❌ Error en activos_fijos: {e}")
