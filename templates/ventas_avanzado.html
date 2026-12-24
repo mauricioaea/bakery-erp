@@ -310,14 +310,11 @@
             <div class="row align-items-center">
                 <div class="col-md-8 empresa-info">
                     <h1>{{ config.nombre_panaderia if config else _('PANADERÍA') }}</h1>
-                    <h4>{{ _('Reporte Avanzado de Ventas con Inteligencia Artificial') }}</h4>
+                    <h4>{{ _('Reporte Avanzado de Ventas') }}</h4>
                     <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
                         <span class="badge bg-light text-dark">
                             <i class="fas fa-calendar-alt me-1"></i>
                             {{ fecha_inicio.strftime('%d/%m/%Y') }} - {{ fecha_fin.strftime('%d/%m/%Y') }}
-                        </span>
-                        <span class="badge bg-success">
-                            <i class="fas fa-robot me-1"></i> {{ _('ANÁLISIS IA ACTIVO') }}
                         </span>
                     </div>
                 </div>
@@ -373,7 +370,7 @@
             <table class="tabla-metricas">
                 <tr>
                     <td width="20%">
-                        <span class="metric-valor">${{ "{:,.0f}".format(total_ventas or 0) }}</span>
+                        <span class="metric-valor">{{ (total_ventas or 0)|currency }}</span>
                         <span class="metric-label">{{ _('TOTAL VENTAS') }}</span>
                     </td>
                     <td width="20%">
@@ -391,7 +388,7 @@
                         <span class="metric-label">{{ _('RECIBOS COBRADOS') }}</span>
                     </td>
                     <td width="20%">
-                        <span class="metric-valor">${{ "{:,.0f}".format(ticket_promedio or 0) }}</span>
+                        <span class="metric-valor">{{ (ticket_promedio or 0)|currency }}</span>
                         <span class="metric-label">{{ _('CADA CLIENTE GASTA') }}</span>
                     </td>
                     <td width="20%">
@@ -513,7 +510,7 @@
             <small>
                 <i class="fas fa-sync-alt me-1"></i>
                 {{ _('Reporte generado el') }} {{ datetime.now().strftime('%d/%m/%Y a las %H:%M') }} |
-                {{ _('Sistema Panadería con IA') }} | {{ _('Reporte Avanzado Unificado') }}
+                PanaderíaPro · {{ _('Reporte Avanzado de Ventas') }}
             </small>
         </div>
     </div>

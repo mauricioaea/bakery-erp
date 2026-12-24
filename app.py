@@ -10193,108 +10193,19 @@ def generar_reporte_analisis_gastos():
 
 @app.route('/generar_reporte_tendencia_ventas')
 @login_required
-@licencia_premium_requerida()
-@modulo_requerido('reportes')
-@tenant_required
 def generar_reporte_tendencia_ventas():
-    """Genera reporte de Tendencia de Ventas en PDF - CON FILTRO MULTI-TENANT"""
-    try:
-        from datetime import datetime
-        
-        # 🔍 OBTENER TENANT ACTUAL
-        panaderia_id = obtener_panaderia_actual()
-        if not panaderia_id:
-            flash('No se pudo determinar la panadería', 'error')
-            return redirect(url_for('reportes'))
-        
-        fecha_inicio = request.args.get('fecha_inicio')
-        fecha_fin = request.args.get('fecha_fin')
-        
-        # Validar fechas
-        if not fecha_inicio or not fecha_fin:
-            flash('❌ Debes seleccionar ambas fechas', 'error')
-            return redirect(url_for('reportes'))
-        
-        fecha_inicio = datetime.strptime(fecha_inicio, '%Y-%m-%d').date()
-        fecha_fin = datetime.strptime(fecha_fin, '%Y-%m-%d').date()
-        
-        if fecha_inicio > fecha_fin:
-            flash('❌ La fecha de inicio no puede ser mayor a la fecha fin', 'error')
-            return redirect(url_for('reportes'))
-        
-        # ✅ PASAR panaderia_id a la función
-        generador = GeneradorReportes()
-        pdf_buffer = generador.generar_reporte_tendencia_ventas(panaderia_id, fecha_inicio, fecha_fin)
-        
-        nombre_archivo = f"tendencia_ventas_{fecha_inicio}_a_{fecha_fin}.pdf"
-        
-        return Response(
-            pdf_buffer.getvalue(),
-            mimetype='application/pdf',
-            headers={
-                'Content-Disposition': f'attachment; filename={nombre_archivo}'
-            }
-        )
-        
-    except Exception as e:
-        logger.info(f"Error al generar tendencia de ventas: {str(e)}")
-        flash(f'❌ Error al generar tendencia de ventas: {str(e)}', 'error')
-        return redirect(url_for('reportes'))
-    
+    """El PDF viejo se reemplazó por Ventas por período"""
+    return redirect(url_for('reporte_ventas_periodo'))
+
 # ===============================================Recomendaciones con IA===========================================================
     
     # ========================================================== IA Predictivo ===============================================
 
 @app.route('/generar_reporte_ia_predictivo')
-@licencia_premium_requerida()
 @login_required
-@modulo_requerido('reportes')
-@tenant_required 
 def generar_reporte_ia_predictivo():
-    """Genera reporte de IA Predictivo en PDF - CON FILTRO MULTI-TENANT"""
-    try:
-        from datetime import datetime
-        
-        # 🔍 OBTENER TENANT ACTUAL
-        panaderia_id = obtener_panaderia_actual()
-        if not panaderia_id:
-            flash('No se pudo determinar la panadería', 'error')
-            return redirect(url_for('reportes'))
-        
-        fecha_inicio = request.args.get('fecha_inicio')
-        fecha_fin = request.args.get('fecha_fin')
-        
-        # Validar fechas
-        if not fecha_inicio or not fecha_fin:
-            flash('❌ Debes seleccionar ambas fechas', 'error')
-            return redirect(url_for('reportes'))
-        
-        fecha_inicio = datetime.strptime(fecha_inicio, '%Y-%m-%d').date()
-        fecha_fin = datetime.strptime(fecha_fin, '%Y-%m-%d').date()
-        
-        if fecha_inicio > fecha_fin:
-            flash('❌ La fecha de inicio no puede ser mayor a la fecha fin', 'error')
-            return redirect(url_for('reportes'))
-        
-        # ✅ PASAR panaderia_id a la función
-        generador = GeneradorReportes()
-        pdf_buffer = generador.generar_reporte_ia_predictivo(panaderia_id, fecha_inicio, fecha_fin)
-        
-        nombre_archivo = f"analisis_ia_predictivo_{fecha_inicio}_a_{fecha_fin}.pdf"
-        
-        return Response(
-            pdf_buffer.getvalue(),
-            mimetype='application/pdf',
-            headers={
-                'Content-Disposition': f'attachment; filename={nombre_archivo}'
-            }
-        )
-        
-    except Exception as e:
-        logger.info(f"Error al generar reporte de IA: {str(e)}")
-        flash(f'❌ Error al generar análisis de IA: {str(e)}', 'error')
-        return redirect(url_for('reportes'))
-    
+    """El PDF viejo se reemplazó por ¿Qué debo producir?"""
+    return redirect(url_for('reporte_analisis_predictivo'))
 
 #========================================= Análisis de Inventarios=============================================================
 

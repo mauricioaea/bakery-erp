@@ -15,8 +15,8 @@
                     {% if num_ventas == 0 %}
                         {{ _('No hubo ventas en estas fechas.') }}
                     {% else %}
-                        {{ _('Vendiste') }} <strong>${{ "{:,.0f}".format(total_ventas) }}</strong>
-                        {{ _('en 1 venta.') if num_ventas == 1 else _('en %(n)s ventas.', n="{:,}".format(num_ventas)) }}
+                        {{ _('Vendiste') }} <strong>{{ total_ventas|currency }}</strong>
+                        {{ _('en 1 venta.') if num_ventas == 1 else _('en %(n)s ventas.', n="{:,}".format(num_ventas)|replace(',', '.')) }}
                     {% endif %}
                     {% if tendencia is none %}
                         {% if num_ventas %}{{ _('No hay ventas en %(periodo)s para comparar.', periodo=anteriores) }}{% endif %}
@@ -24,7 +24,7 @@
                         {{ _('Es casi lo mismo que en %(periodo)s.', periodo=anteriores) }}
                     {% else %}
                         {{ _('Son') }}
-                        <strong class="{{ 'text-success' if diferencia > 0 else 'text-danger' }}">${{ "{:,.0f}".format(diferencia|abs) }} {{ _('más') if diferencia > 0 else _('menos') }} ({{ "{:,.0f}".format(tendencia|abs) }}%)</strong>
+                        <strong class="{{ 'text-success' if diferencia > 0 else 'text-danger' }}">{{ (diferencia|abs)|currency }} {{ _('más') if diferencia > 0 else _('menos') }} ({{ "{:,.0f}".format(tendencia|abs)|replace(',', '.') }}%)</strong>
                         {{ _('que en %(periodo)s.', periodo=anteriores) }}
                     {% endif %}
                 </p>
@@ -168,8 +168,8 @@
                     <div class="col-md-4">
                         <div class="text-center">
                             <small class="text-muted d-block mb-2">{{ _('Cada cliente gasta en promedio') }}</small>
-                            <strong class="d-block">${{ "{:,.0f}".format(promedio_venta) }}</strong>
-                            <small class="text-muted">{{ _('por transacción') }}</small>
+                            <strong class="d-block">{{ promedio_venta|currency }}</strong>
+                            <small class="text-muted">{{ _('cada vez que paga') }}</small>
                         </div>
                     </div>
                     <div class="col-md-4">

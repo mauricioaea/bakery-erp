@@ -21,7 +21,7 @@
                             {% endif %}
 
                             {% if promedio_venta > 500 %}
-                            <li>{{ _('Cada cliente gasta en promedio:') }} <strong>${{ "{:,.2f}".format(promedio_venta) }}</strong></li>
+                            <li>{{ _('Cada cliente gasta en promedio:') }} <strong>{{ promedio_venta|currency }}</strong></li>
                             {% endif %}
 
                             {% if total_transacciones > 50 %}
@@ -82,10 +82,10 @@
                                 <h6>{{ _('Acciones Estratégicas (1-2 semanas):') }}</h6>
                                 <ul>
                                     {% if plan.mejor_dia %}
-                                    <li><strong>{{ _('Preparar más producto el %(dia)s:', dia=plan.mejor_dia.nombre) }}</strong> {{ _('es tu mejor día, con ${monto} en promedio.').replace('{monto}', '{:,.0f}'.format(plan.mejor_dia.promedio)) }}</li>
+                                    <li><strong>{{ _('Preparar más producto el %(dia)s:', dia=plan.mejor_dia.nombre) }}</strong> {{ _('es tu mejor día, con ${monto} en promedio.').replace('{monto}', '{:,.0f}'.format(plan.mejor_dia.promedio).replace(',', '.')) }}</li>
                                     {% endif %}
                                     {% if plan.dia_flojo %}
-                                    <li><strong>{{ _('Producir menos o hacer una promoción el %(dia)s:', dia=plan.dia_flojo.nombre) }}</strong> {{ _('es tu día más flojo, con ${monto} en promedio.').replace('{monto}', '{:,.0f}'.format(plan.dia_flojo.promedio)) }}</li>
+                                    <li><strong>{{ _('Producir menos o hacer una promoción el %(dia)s:', dia=plan.dia_flojo.nombre) }}</strong> {{ _('es tu día más flojo, con ${monto} en promedio.').replace('{monto}', '{:,.0f}'.format(plan.dia_flojo.promedio).replace(',', '.')) }}</li>
                                     {% endif %}
                                     {% if plan.horas %}
                                     <li><strong>{{ _('Tener la vitrina llena a las horas con más ventas:') }}</strong> {{ plan.horas|join(', ') }}</li>
