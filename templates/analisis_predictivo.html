@@ -150,6 +150,7 @@
 {% set pronto_n = grupos.producir_pronto|length %}
 {% set total = grupos.values()|map('length')|sum %}
 <div class="wrapper-analisis_predictivo">
+    <a href="{{ url_for('reportes') }}" class="d-print-none" style="display:inline-block;color:#555;font-weight:600;text-decoration:none;min-height:44px;line-height:44px;">← {{ _('Volver a Reportes') }}</a>
     <div class="reporte">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
@@ -175,7 +176,7 @@
 
         {{ grupo(grupos.producir_hoy, 'producir', 'rojo', 'fa-fire', _('Produce hoy'), _('Se agotaron o se acaban hoy o mañana.'), 100) }}
         {{ grupo(grupos.producir_pronto, 'producir', 'amarillo', 'fa-clock', _('Produce en estos días'), _('Todavía hay, pero quedan pocos.'), 100) }}
-        {{ grupo(por_comprar, 'comprar', 'azul', 'fa-shopping-cart', _('Compra o repón'), _('Quedan pocos y no salen de una receta tuya.')) }}
+        {{ grupo(por_comprar, 'comprar', 'azul', 'fa-shopping-cart', _('Compra más'), _('Quedan pocos y no salen de una receta tuya.')) }}
         {{ grupo(grupos.no_producir, 'no_producir', 'naranja', 'fa-hand-paper', _('No produzcas más por ahora'), _('Tienes de sobra: alcanza para más de 2 meses. Vende primero lo que hay.')) }}
         {{ grupo(grupos.sin_ventas, 'sin_ventas', 'gris', 'fa-question-circle', _('Decide si los sigues haciendo'), _('No se han vendido en los últimos 60 días.')) }}
         {{ grupo(grupos.bien, 'bien', 'verde', 'fa-check-circle', _('Van bien'), _('No tienes que hacer nada con estos productos.'), 0) }}

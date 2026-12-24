@@ -193,9 +193,6 @@
                         <a href="{{ url_for('historial_pagos') }}" class="btn btn-warning btn-sm">
                             📋 {{ _('Ver Historial') }}
                         </a>
-                        <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
-                        </div>
                     </div>
                 </div>
 
@@ -209,9 +206,6 @@
                         <a href="{{ url_for('historial_depositos') }}" class="btn btn-warning btn-sm">
                             📋 {{ _('Ver Historial') }}
                         </a>
-                        <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
-                        </div>
                     </div>
                 </div>
 
@@ -336,9 +330,6 @@
                         <a href="{{ url_for('reporte_productos_populares') }}" class="btn btn-success btn-sm">
                             📊 {{ _('Ver Reporte') }}
                         </a>
-                        <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
-                        </div>
                     </div>
                 </div>
 
@@ -352,9 +343,6 @@
                         <a href="{{ url_for('reporte_produccion_diaria') }}" class="btn btn-success btn-sm">
                             📄 {{ _('Ver Reporte') }}
                         </a>
-                        <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
-                        </div>
                     </div>
                 </div>
 
@@ -368,9 +356,6 @@
                         <a href="{{ url_for('reporte_inventario_externo') }}" class="btn btn-success btn-sm">
                             📊 {{ _('Ver Reporte') }}
                         </a>
-                        <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
-                        </div>
                     </div>
                 </div>
 
@@ -386,7 +371,6 @@
                             📊 {{ _('Ver Reporte') }}
                         </a>
                         <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
                             <span class="badge-reporte bg-premium">PREMIUM</span>
                         </div>
                     </div>
@@ -402,9 +386,6 @@
                         <a href="{{ url_for('reporte_activos') }}" class="btn btn-success btn-sm">
                             📊 {{ _('Ver Reporte') }}
                         </a>
-                        <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -412,29 +393,27 @@
     </div>
 
     <!-- ══════════════════════════════════════════ -->
-    <!-- SECCIÓN 4: GERENCIAL CON IA                -->
+    <!-- SECCIÓN 4: PARA DECIDIR                     -->
     <!-- ══════════════════════════════════════════ -->
     <div class="card mb-4">
         <div class="card-body">
             <div class="seccion-titulo">
-                <h2>🤖 {{ _('Gerencial con IA') }}</h2>
+                <h2>📊 {{ _('Para decidir') }}</h2>
             </div>
-            <p class="text-muted mb-3">{{ _('Análisis inteligentes con Machine Learning y recomendaciones automáticas') }}</p>
+            <p class="text-muted mb-3">{{ _('Te ayudan a decidir qué producir y qué comprar') }}</p>
 
             <div class="reporte-grid">
                 <div class="reporte-card gerencial">
-                    <h3>🚀 {{ _('Reporte Avanzado Ventas + IA') }}</h3>
+                    <h3>🚀 {{ _('Reporte Avanzado de Ventas') }}</h3>
                     <p>
-                        <strong>{{ _('Unificado Inteligente') }}</strong><br>
-                        {{ _('Combina análisis de ventas, tendencias, ML y recomendaciones IA en un solo reporte.') }}
+                        <strong>{{ _('Todo en un solo reporte') }}</strong><br>
+                        {{ _('Tus ventas, cómo van comparadas con antes y un plan de acción con tus propios datos.') }}
                     </p>
                     <div class="acciones">
                         <a href="{{ url_for('reporte_ventas_avanzado') }}" class="btn btn-primary btn-sm">
                             <i class="fas fa-chart-line"></i> {{ _('Ver Reporte Web') }}
                         </a>
                         <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
-                            <span class="badge-reporte bg-info">ML</span>
                             <span class="badge-reporte bg-premium">PREMIUM</span>
                         </div>
                     </div>
@@ -443,43 +422,13 @@
                 <div class="reporte-card gerencial">
                     <h3>🔮 {{ _('Análisis Predictivo') }}</h3>
                     <p>
-                        <strong>{{ _('Predicciones y tendencias') }}</strong><br>
-                        {{ _('Análisis predictivo con proyecciones de ventas y recomendaciones.') }}
+                        <strong>{{ _('¿Qué debo producir?') }}</strong><br>
+                        {{ _('Qué producir según lo que vendes y qué te está sobrando.') }}
                     </p>
                     <div class="acciones">
                         <a href="{{ url_for('reporte_analisis_predictivo') }}" class="btn btn-success btn-sm">
                             📊 {{ _('Ver Reporte') }}
                         </a>
-                        <div>
-                            <span class="badge-reporte bg-nuevo">NUEVO</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="reporte-card gerencial">
-                    <h3>📈 {{ _('Tendencia de Ventas') }}</h3>
-                    <p>
-                        <strong>{{ _('Análisis de comportamiento') }}</strong><br>
-                        {{ _('Evolución de ventas en el tiempo. Detecta patrones y estacionalidad.') }}
-                    </p>
-                    <div class="acciones">
-                        <button class="btn btn-success btn-sm" onclick="generarReporte('tendencia_ventas')">
-                            📥 {{ _('Descargar PDF') }}
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Recomendaciones IA -->
-                <div class="reporte-card gerencial">
-                    <h3>🤖 {{ _('Recomendaciones con IA') }}</h3>
-                    <p>
-                        <strong>{{ _('Análisis predictivo') }}</strong><br>
-                        {{ _('Recomendaciones inteligentes basadas en datos históricos y tendencias.') }}
-                    </p>
-                    <div class="acciones">
-                        <button class="btn btn-success btn-sm" onclick="generarReporte('ia_predictivo')">
-                            📥 {{ _('Descargar PDF') }}
-                        </button>
                     </div>
                 </div>
 

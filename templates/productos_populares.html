@@ -260,6 +260,7 @@
 
 {% block content %}
 <div class="wrapper-productos_populares">
+    <a href="{{ url_for('reportes') }}" class="d-print-none" style="display:inline-block;color:#555;font-weight:600;text-decoration:none;min-height:44px;line-height:44px;">← {{ _('Volver a Reportes') }}</a>
     <!-- Selector de Fechas (OCULTO EN PDF) -->
     <div class="row mb-4 no-print selector-fechas">
         <div class="col-12">

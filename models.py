@@ -1982,44 +1982,6 @@ class PermisoUsuario(db.Model):
 # FUNCIONES DE APOYO PARA ANÁLISIS ML (agregar al final de models.py)
 # =============================================
 
-def calcular_tendencia_ventas(fecha_inicio, fecha_fin, panaderia_id=None):
-    """Calcula tendencia de ventas usando datos históricos"""
-    try:
-        # Período anterior para comparación (misma duración)
-        dias_periodo = (fecha_fin - fecha_inicio).days + 1
-        fecha_inicio_anterior = fecha_inicio - timedelta(days=dias_periodo)
-        fecha_fin_anterior = fecha_inicio - timedelta(days=1)
-        
-        # Base query común con filtros completos
-        base_query = Venta.query.filter(
-            Venta.estado == 'COMPLETADA',       # ✅ excluye anuladas
-            Venta.es_donacion == False          # ✅ excluye donaciones
-        )
-        if panaderia_id is not None:
-            base_query = base_query.filter(Venta.panaderia_id == panaderia_id)  # ✅ multi-tenant
-        
-        # Ventas período actual
-        ventas_actual = base_query.filter(
-            db.func.date(Venta.fecha_hora) >= fecha_inicio,
-            db.func.date(Venta.fecha_hora) <= fecha_fin
-        ).all()
-        total_actual = sum(venta.total for venta in ventas_actual)
-        
-        # Ventas período anterior
-        ventas_anterior = base_query.filter(
-            db.func.date(Venta.fecha_hora) >= fecha_inicio_anterior,
-            db.func.date(Venta.fecha_hora) <= fecha_fin_anterior
-        ).all()
-        total_anterior = sum(venta.total for venta in ventas_anterior)
-        
-        if total_anterior > 0:
-            return ((total_actual - total_anterior) / total_anterior) * 100
-        return 100 if total_actual > 0 else 0
-        
-    except Exception as e:
-        print(f"Error calculando tendencia: {e}")
-        return 0
-
 def analizar_productos_periodo(detalles):
     """Análisis básico de productos en un período (sin categorías)"""
     productos = {}

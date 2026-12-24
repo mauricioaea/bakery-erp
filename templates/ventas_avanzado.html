@@ -303,6 +303,7 @@
 
 {% block content %}
 <div class="wrapper-ventas_avanzado">
+    <a href="{{ url_for('reportes') }}" class="d-print-none" style="display:inline-block;color:#555;font-weight:600;text-decoration:none;min-height:44px;line-height:44px;">← {{ _('Volver a Reportes') }}</a>
     <div class="reporte-container">
         <!-- 🎯 ENCABEZADO CORPORATIVO -->
         <div class="reporte-header no-break">
@@ -387,11 +388,11 @@
                     </td>
                     <td width="20%">
                         <span class="metric-valor">{{ total_transacciones }}</span>
-                        <span class="metric-label">{{ _('TRANSACCIONES') }}</span>
+                        <span class="metric-label">{{ _('RECIBOS COBRADOS') }}</span>
                     </td>
                     <td width="20%">
                         <span class="metric-valor">${{ "{:,.0f}".format(ticket_promedio or 0) }}</span>
-                        <span class="metric-label">{{ _('TICKET PROMEDIO') }}</span>
+                        <span class="metric-label">{{ _('CADA CLIENTE GASTA') }}</span>
                     </td>
                     <td width="20%">
                         <span class="metric-valor">{{ total_donaciones }}</span>

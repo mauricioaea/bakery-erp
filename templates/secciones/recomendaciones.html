@@ -21,11 +21,11 @@
                             {% endif %}
 
                             {% if promedio_venta > 500 %}
-                            <li>{{ _('Ticket promedio saludable:') }} <strong>${{ "{:,.2f}".format(promedio_venta) }}</strong></li>
+                            <li>{{ _('Cada cliente gasta en promedio:') }} <strong>${{ "{:,.2f}".format(promedio_venta) }}</strong></li>
                             {% endif %}
 
                             {% if total_transacciones > 50 %}
-                            <li>{{ _('Alto volumen de transacciones:') }} <strong>{{ total_transacciones }}</strong></li>
+                            <li>{{ _('Muchas ventas:') }} <strong>{{ total_transacciones }} {{ _('recibos') }}</strong></li>
                             {% endif %}
 
                             {# Si no hay ninguna fortaleza, mostrar mensaje base #}
@@ -44,10 +44,10 @@
                             <li><strong>{{ _('Implementar promociones') }}</strong> {{ _('para revertir tendencia negativa') }}</li>
                             {% endif %}
                             {% if promedio_venta < 300 %}
-                            <li><strong>{{ _('Crear combos y upselling') }}</strong> {{ _('para aumentar ticket promedio') }}</li>
+                            <li><strong>{{ _('Arma combos y ofrece algo más al cobrar,') }}</strong> {{ _('para que cada cliente lleve un poco más') }}</li>
                             {% endif %}
                             {% if total_donaciones > 5 %}
-                            <li><strong>{{ _('Optimizar gestión de donaciones:') }}</strong> {{ total_donaciones }} {{ _('transacciones') }}</li>
+                            <li><strong>{{ _('Revisa las donaciones:') }}</strong> {{ total_donaciones }} {{ _('regalos') }}</li>
                             {% endif %}
                             <li><strong>{{ _('Revisar stock') }}</strong> {{ _('basado en proyecciones IA') }}</li>
                         </ul>

@@ -1384,7 +1384,7 @@ from models import ESTADOS_DEPOSITO_VALIDOS
 from models import JornadaVentas, obtener_jornada_activa
 from models import ConsecutivoPOS, ConfiguracionSistema, Cliente
 from models import calcular_rotacion_automatica, actualizar_rotaciones_automaticas
-from models import calcular_tendencia_ventas, analizar_productos_periodo
+from models import analizar_productos_periodo
 from models import calcular_proyeccion_ventas, generar_alertas_inteligentes
 from models import LogSistema, RegistroFinanciero
 from models import obtener_productos_sin_ventas_recientes, ActivoFijo, HistorialMantenimiento, CATEGORIAS_ACTIVOS, VIDA_UTIL_SUGERIDA
