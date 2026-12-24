@@ -1,0 +1,251 @@
+{% extends "layout_erp.html" %}
+
+{% block title %}{{ _('¿Cómo está mi inventario?') }} - {{ _('Panadería') }}{% endblock %}
+
+{% block body_class %}pagina-reporte-inventario{% endblock %}
+
+{% block extra_css %}
+<style>
+    .wrapper-reporte_inventario { max-width: 1100px; margin: 0 auto; padding: 16px 0 30px; color: #222; }
+    .wrapper-reporte_inventario .ri-volver { display: inline-block; color: #555; font-weight: 600; text-decoration: none; min-height: 44px; line-height: 44px; }
+    .wrapper-reporte_inventario .ri-volver:hover { color: #222; text-decoration: underline; }
+    .wrapper-reporte_inventario .ri-cabecera { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 14px; }
+    .wrapper-reporte_inventario .ri-cabecera h1 { font-size: 1.5rem; font-weight: bold; margin: 0; }
+    .wrapper-reporte_inventario .ri-sub { color: #555; margin: 2px 0 0; }
+    .wrapper-reporte_inventario .ri-panel { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 16px 18px; margin-bottom: 16px; }
+    .wrapper-reporte_inventario .ri-panel h2 { font-size: 1.1rem; font-weight: bold; margin: 0 0 4px; }
+    .wrapper-reporte_inventario .ri-ayuda { color: #555; font-size: 0.9rem; margin: 0 0 10px; }
+
+    .wrapper-reporte_inventario .ri-cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .wrapper-reporte_inventario .ri-cifra { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); padding: 12px 14px; border-left: 5px solid #2980b9; }
+    .wrapper-reporte_inventario .ri-cifra .ri-etiqueta { font-size: 0.85rem; color: #555; font-weight: 600; }
+    .wrapper-reporte_inventario .ri-cifra .ri-valor { font-size: 1.4rem; font-weight: bold; line-height: 1.2; margin: 2px 0; }
+    .wrapper-reporte_inventario .ri-cifra small { color: #666; }
+
+    .wrapper-reporte_inventario .ri-acaba { border-left: 5px solid #c0392b; }
+    .wrapper-reporte_inventario .ri-acaba ul { list-style: none; padding: 0; margin: 0; }
+    .wrapper-reporte_inventario .ri-acaba li { padding: 8px 0; border-bottom: 1px solid #eee; }
+    .wrapper-reporte_inventario .ri-acaba li:last-child { border-bottom: none; }
+    .wrapper-reporte_inventario .ri-tipo { display: inline-block; font-size: 0.75rem; font-weight: 600; color: #666; background: #f1f3f5; padding: 1px 8px; border-radius: 10px; margin-left: 6px; white-space: nowrap; }
+    .wrapper-reporte_inventario .ri-bien { color: #1e7b45; font-weight: 600; margin: 0; }
+    .wrapper-reporte_inventario .ri-nota { background: #eef6fc; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; color: #1d4f73; }
+    .wrapper-reporte_inventario .ri-nota a { font-weight: 600; }
+
+    .wrapper-reporte_inventario .ri-tabla { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .wrapper-reporte_inventario .ri-tabla th, .wrapper-reporte_inventario .ri-tabla td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+    .wrapper-reporte_inventario .ri-tabla th { background: #f8f9fa; font-size: 0.85rem; border-bottom: 1px solid #ccc; white-space: nowrap; }
+    .wrapper-reporte_inventario .ri-tabla tfoot td { font-weight: bold; border-top: 2px solid #ccc; }
+    .wrapper-reporte_inventario .ri-tabla tr.ri-bajo td { background: #fdf1f0; }
+    .wrapper-reporte_inventario .ri-tabla small { color: #666; }
+    .wrapper-reporte_inventario .ri-num { text-align: right; white-space: nowrap; }
+    .wrapper-reporte_inventario .ri-envoltura { overflow-x: auto; }
+    .wrapper-reporte_inventario .ri-vacio { color: #555; margin: 0; }
+    .wrapper-reporte_inventario .ri-pie { text-align: center; color: #777; font-size: 0.82rem; margin-top: 6px; }
+    .wrapper-reporte_inventario .solo-impresion { display: none; }
+    .wrapper-reporte_inventario .ri-solo-pdf { display: none; }
+
+    @media (max-width: 900px) {
+        .wrapper-reporte_inventario .ri-cifras { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 480px) {
+        .wrapper-reporte_inventario { padding-top: 6px; }
+        .wrapper-reporte_inventario .ri-panel { padding: 12px; }
+        .wrapper-reporte_inventario .ri-cifra { padding: 10px; }
+        .wrapper-reporte_inventario .ri-cifra .ri-valor { font-size: 1.1rem; }
+        .wrapper-reporte_inventario .ri-cabecera .btn { width: 100%; }
+        .wrapper-reporte_inventario .ri-tabla { font-size: 0.85rem; }
+        .wrapper-reporte_inventario .ri-ocultar-cel { display: none; }
+    }
+
+    @media print {
+        @page { margin: 12mm; }
+        body.pagina-reporte-inventario { background: white !important; font-size: 10pt; }
+        body.pagina-reporte-inventario .navbar, body.pagina-reporte-inventario .sidebar,
+        body.pagina-reporte-inventario .offcanvas, body.pagina-reporte-inventario .alert { display: none !important; }
+        body.pagina-reporte-inventario main { flex: 0 0 100%; max-width: 100%; width: 100%; margin: 0 !important; padding: 0 !important; }
+        .wrapper-reporte_inventario { padding: 0; max-width: none; }
+        .wrapper-reporte_inventario .no-imprimir { display: none !important; }
+        .wrapper-reporte_inventario .solo-impresion { display: block; }
+        .wrapper-reporte_inventario .ri-solo-pdf { display: inline; }
+        .wrapper-reporte_inventario .ri-panel, .wrapper-reporte_inventario .ri-cifra { box-shadow: none; border: 1px solid #ccc; padding: 8px 10px; margin-bottom: 10px; }
+        .wrapper-reporte_inventario .ri-acaba { border-left: 4px solid #c0392b; }
+        .wrapper-reporte_inventario .ri-cifras { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+        .wrapper-reporte_inventario .ri-cifra .ri-valor { font-size: 12pt; }
+        .wrapper-reporte_inventario .ri-nota { background: none; border: 1px solid #ccc; padding: 6px 10px; margin-bottom: 10px; }
+        .wrapper-reporte_inventario .ri-envoltura { overflow: visible; }
+        .wrapper-reporte_inventario .ri-tabla { font-size: 8.5pt; }
+        .wrapper-reporte_inventario .ri-tabla th, .wrapper-reporte_inventario .ri-tabla td { padding: 3px 6px; }
+        .wrapper-reporte_inventario .ri-tabla thead { display: table-header-group; }
+        .wrapper-reporte_inventario .ri-tabla tr { break-inside: avoid; page-break-inside: avoid; }
+        .wrapper-reporte_inventario .ri-acaba li { padding: 3px 0; }
+        .wrapper-reporte_inventario .ri-panel h2 { break-after: avoid; page-break-after: avoid; }
+        .wrapper-reporte_inventario .ri-ocultar-cel { display: table-cell; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wrapper-reporte_inventario">
+    <a href="{{ url_for('reportes') }}" class="ri-volver no-imprimir">← {{ _('Volver a Reportes') }}</a>
+
+    <div class="ri-cabecera">
+        <div>
+            <div class="solo-impresion"><strong>{{ config.nombre_panaderia if config and config.nombre_panaderia else '' }}</strong></div>
+            <h1>📦 {{ _('¿Cómo está mi inventario?') }}</h1>
+            <p class="ri-sub">{{ _('Así está hoy') }}, {{ generado.strftime('%d/%m/%Y %H:%M') }}</p>
+        </div>
+        <button type="button" class="btn btn-primary no-imprimir" onclick="window.print()">🖨️ {{ _('Imprimir o guardar PDF') }}</button>
+    </div>
+
+    <div class="ri-cifras">
+        <div class="ri-cifra">
+            <div class="ri-etiqueta">{{ _('Lo que tienes guardado vale') }}</div>
+            <div class="ri-valor">{{ totales.todo|currency }}</div>
+            <small>{{ _('Según lo que te costó') }}</small>
+        </div>
+        <div class="ri-cifra" style="border-left-color:#8e6e53;">
+            <div class="ri-etiqueta">{{ _('En ingredientes') }}</div>
+            <div class="ri-valor">{{ totales.ingredientes|currency }}</div>
+            <small>{{ ingredientes|length }} {{ _('ingrediente') if ingredientes|length == 1 else _('ingredientes') }}</small>
+        </div>
+        <div class="ri-cifra" style="border-left-color:#8e44ad;">
+            <div class="ri-etiqueta">{{ _('En productos para revender') }}</div>
+            <div class="ri-valor">{{ totales.reventa|currency }}</div>
+            <small>{{ reventa|length }} {{ _('producto') if reventa|length == 1 else _('productos') }}</small>
+        </div>
+        <div class="ri-cifra" style="border-left-color:#e67e22;">
+            <div class="ri-etiqueta">{{ _('En pan y tortas en vitrina') }}</div>
+            <div class="ri-valor">{{ totales.vitrina|currency }}</div>
+            <small>{{ vitrina|length }} {{ _('producto') if vitrina|length == 1 else _('productos') }}</small>
+        </div>
+    </div>
+
+    <div class="ri-panel ri-acaba">
+        <h2>⚠️ {{ _('Se te está acabando') }}{% if se_acaba %} ({{ se_acaba|length }}){% endif %}</h2>
+        {% if se_acaba %}
+        <p class="ri-ayuda">{{ _('Ya llegaron a tu mínimo o están por debajo. Primero lo que se acaba antes.') }}</p>
+        <ul>
+            {% for f in se_acaba %}
+            <li>
+                <strong>{{ f.nombre }}</strong><span class="ri-tipo">{{ _(f.tipo) }}</span><br>
+                {{ _('Quedan') }} {{ f.hay }}. {{ _('Tu mínimo es') }} {{ f.minimo }}.{% if f.alcanza %} {{ _(f.alcanza) }}.{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="ri-bien">✅ {{ _('Ningún ingrediente ni producto para revender está por debajo de tu mínimo.') }}</p>
+        {% endif %}
+    </div>
+
+    <div class="ri-nota">
+        🍞 {{ _('Para saber qué pan o torta hornear, mira') }}
+        <a href="{{ url_for('reporte_analisis_predictivo') }}" class="no-imprimir">{{ _('¿Qué debo producir?') }}</a><span class="ri-solo-pdf">{{ _('el reporte ¿Qué debo producir?') }}</span>.
+        {{ _('Ese reporte lo calcula con lo que de verdad vendes.') }}
+    </div>
+
+    <div class="ri-panel">
+        <h2>🌾 {{ _('Ingredientes') }}</h2>
+        {% if ingredientes %}
+        <p class="ri-ayuda">{{ _('"Alcanza para" se calcula con lo que usaste en los últimos') }} {{ dias_uso }} {{ _('días') }}.</p>
+        <div class="ri-envoltura">
+            <table class="ri-tabla">
+                <thead>
+                    <tr>
+                        <th>{{ _('Ingrediente') }}</th>
+                        <th class="ri-num">{{ _('Hay') }}</th>
+                        <th class="ri-num">{{ _('Mínimo') }}</th>
+                        <th class="ri-ocultar-cel">{{ _('Alcanza para') }}</th>
+                        <th class="ri-num">{{ _('Vale') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in ingredientes %}
+                    <tr{% if f.bajo %} class="ri-bajo"{% endif %}>
+                        <td>{{ f.nombre }}{% if f.bajo %} ⚠️{% endif %}</td>
+                        <td class="ri-num">{{ f.hay }}{% if f.empaques %}<br><small>{{ f.empaques }}</small>{% endif %}</td>
+                        <td class="ri-num">{{ f.minimo }}</td>
+                        <td class="ri-ocultar-cel">{{ (f.alcanza|replace('Alcanza para ', '')) if f.alcanza else _('No lo usaste') }}</td>
+                        <td class="ri-num">{{ f.valor|currency }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr><td colspan="4">{{ _('Total ingredientes') }}</td><td class="ri-num">{{ totales.ingredientes|currency }}</td></tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <p class="ri-vacio">{{ _('Todavía no tienes ingredientes registrados.') }}</p>
+        {% endif %}
+    </div>
+
+    <div class="ri-panel">
+        <h2>🥤 {{ _('Productos para revender') }}</h2>
+        {% if reventa %}
+        <p class="ri-ayuda">{{ _('"Alcanza para" se calcula con lo que vendiste en los últimos 30 días.') }}</p>
+        <div class="ri-envoltura">
+            <table class="ri-tabla">
+                <thead>
+                    <tr>
+                        <th>{{ _('Producto') }}</th>
+                        <th class="ri-num">{{ _('Hay') }}</th>
+                        <th class="ri-num">{{ _('Mínimo') }}</th>
+                        <th class="ri-ocultar-cel">{{ _('Alcanza para') }}</th>
+                        <th class="ri-num">{{ _('Vale') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in reventa %}
+                    <tr{% if f.bajo %} class="ri-bajo"{% endif %}>
+                        <td>{{ f.nombre }}{% if f.bajo %} ⚠️{% endif %}</td>
+                        <td class="ri-num">{{ f.hay }}</td>
+                        <td class="ri-num">{{ f.minimo }}</td>
+                        <td class="ri-ocultar-cel">{{ (f.alcanza|replace('Alcanza para ', '')) if f.alcanza else _('No se vendió') }}</td>
+                        <td class="ri-num">{{ f.valor|currency }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr><td colspan="4">{{ _('Total para revender') }}</td><td class="ri-num">{{ totales.reventa|currency }}</td></tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <p class="ri-vacio">{{ _('Todavía no tienes productos para revender.') }}</p>
+        {% endif %}
+    </div>
+
+    <div class="ri-panel">
+        <h2>🍞 {{ _('Pan y tortas en vitrina') }}</h2>
+        {% if vitrina %}
+        <div class="ri-envoltura">
+            <table class="ri-tabla">
+                <thead>
+                    <tr>
+                        <th>{{ _('Producto') }}</th>
+                        <th class="ri-num">{{ _('Hay') }}</th>
+                        <th class="ri-num">{{ _('Vale') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in vitrina %}
+                    <tr>
+                        <td>{{ f.nombre }}</td>
+                        <td class="ri-num">{{ f.hay }}</td>
+                        <td class="ri-num">{% if f.sin_costo %}<small>{{ _('Sin costo') }}</small>{% else %}{{ f.valor|currency }}{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr><td colspan="2">{{ _('Total pan y tortas') }}</td><td class="ri-num">{{ totales.vitrina|currency }}</td></tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <p class="ri-vacio">{{ _('Todavía no tienes pan ni tortas en vitrina.') }}</p>
+        {% endif %}
+    </div>
+
+    <p class="ri-pie">{{ _('Generado el') }} {{ generado.strftime('%d/%m/%Y %H:%M') }}</p>
+</div>
+{% endblock %}

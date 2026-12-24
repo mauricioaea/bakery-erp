@@ -433,15 +433,15 @@
                 </div>
 
                 <div class="reporte-card gerencial">
-                    <h3>📦 {{ _('Análisis de Inventarios') }}</h3>
+                    <h3>📦 {{ _('¿Cómo está mi inventario?') }}</h3>
                     <p>
-                        <strong>{{ _('Gestión de stock') }}</strong><br>
-                        {{ _('Rotación, puntos de reorden y optimización de inventarios.') }}
+                        <strong>{{ _('Lo que tienes guardado') }}</strong><br>
+                        {{ _('Cuánta plata tienes en inventario, qué se te está acabando y cuánto hay de cada cosa.') }}
                     </p>
                     <div class="acciones">
-                        <button class="btn btn-success btn-sm" onclick="generarReporte('analisis_inventarios')">
-                            📥 {{ _('Descargar PDF') }}
-                        </button>
+                        <a href="{{ url_for('reporte_inventario') }}" class="btn btn-success btn-sm">
+                            📊 {{ _('Ver Reporte') }}
+                        </a>
                     </div>
                 </div>
             </div>

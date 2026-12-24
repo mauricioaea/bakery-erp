@@ -10300,55 +10300,159 @@ def generar_reporte_ia_predictivo():
 
 # ========================================================== Análisis de Inventarios ===============================================
 
-@app.route('/generar_reporte_analisis_inventarios')
+def _numero_es(valor, decimales=0):
+    """1234.5 -> '1.234,5' (como se escribe en Colombia)"""
+    texto = f"{valor:,.{decimales}f}"
+    if decimales and texto.endswith('.' + '0' * decimales):
+        texto = texto[:-(decimales + 1)]  # 2.0 kg -> 2 kg
+    return texto.replace(',', '#').replace('.', ',').replace('#', '.')
+
+
+def _cantidad_legible(base, unidad_medida):
+    """Los ingredientes se guardan en gramos (o mililitros): 1446 -> '1,4 kg'"""
+    liquido = (unidad_medida or '').strip().lower() in ('litro', 'litros', 'l', 'lt', 'ml', 'mililitro', 'mililitros', 'cc')
+    grande, chica = ('L', 'ml') if liquido else ('kg', 'g')
+    base = max(base or 0, 0)
+    if base >= 1000:
+        valor = base / 1000
+        return f"{_numero_es(valor, 1 if valor < 10 else 0)} {grande}"
+    return f"{_numero_es(base, 0)} {chica}"
+
+
+def _alcanza_texto(dias):
+    if dias is None:
+        return ''
+    if dias < 1:
+        return 'No alcanza para hoy'
+    if dias < 2:
+        return 'Alcanza para 1 día'
+    if dias <= 60:
+        return f'Alcanza para {int(dias)} días'
+    return 'Alcanza para más de 2 meses'
+
+
+@app.route('/reporte_inventario')
 @login_required
 @licencia_premium_requerida()
 @modulo_requerido('reportes')
-@tenant_required 
-def generar_reporte_analisis_inventarios():
-    """Genera reporte de Análisis de Inventarios en PDF - CON FILTRO MULTI-TENANT"""
+@tenant_required
+def reporte_inventario():
+    """¿Cómo está mi inventario? Foto de hoy: plata guardada, lo que se acaba y la lista completa"""
     try:
-        from datetime import datetime
-        
-        # 🔍 OBTENER TENANT ACTUAL
         panaderia_id = obtener_panaderia_actual()
         if not panaderia_id:
             flash('No se pudo determinar la panadería', 'error')
             return redirect(url_for('reportes'))
         
-        fecha_inicio = request.args.get('fecha_inicio')
-        fecha_fin = request.args.get('fecha_fin')
+        hoy = datetime.now()
+        desde = hoy - timedelta(days=30)
         
-        # Validar fechas
-        if not fecha_inicio or not fecha_fin:
-            flash('❌ Debes seleccionar ambas fechas', 'error')
-            return redirect(url_for('reportes'))
+        # ── Ingredientes: lo gastado sale del historial que anota cada producción
+        uso = dict(db.session.query(HistorialInventario.materia_prima_id,
+                                    db.func.sum(HistorialInventario.cantidad_utilizada)).filter(
+            HistorialInventario.panaderia_id == panaderia_id,  # ✅ FILTRO MULTI-TENANT
+            HistorialInventario.tipo_movimiento.in_(('produccion', 'CONSUMO_PRODUCCION')),
+            HistorialInventario.fecha_movimiento >= desde
+        ).group_by(HistorialInventario.materia_prima_id).all())
+        primera = db.session.query(db.func.min(HistorialInventario.fecha_movimiento)).filter(
+            HistorialInventario.panaderia_id == panaderia_id,
+            HistorialInventario.tipo_movimiento.in_(('produccion', 'CONSUMO_PRODUCCION'))
+        ).scalar()
+        # Si la panadería empezó hace poco, se promedia sobre los días que lleva
+        dias_uso = max(1, min(30, (hoy - primera).days + 1)) if primera else 30
         
-        fecha_inicio = datetime.strptime(fecha_inicio, '%Y-%m-%d').date()
-        fecha_fin = datetime.strptime(fecha_fin, '%Y-%m-%d').date()
+        ingredientes = []
+        for mp in MateriaPrima.query.filter_by(panaderia_id=panaderia_id, activo=True).all():
+            stock = max(mp.stock_actual or 0, 0)
+            por_dia = (uso.get(mp.id) or 0) / dias_uso
+            dias = stock / por_dia if por_dia > 0 else None
+            empaques = ''
+            if mp.gramos_por_empaque and mp.gramos_por_empaque > 1 and mp.unidad_compra:
+                n = stock / mp.gramos_por_empaque
+                empaques = f"{_numero_es(n, 1 if n < 10 else 0)} × {mp.unidad_compra}"
+            ingredientes.append({
+                'nombre': mp.nombre,
+                'hay': _cantidad_legible(stock, mp.unidad_medida),
+                'empaques': empaques,
+                'minimo': _cantidad_legible(mp.stock_minimo, mp.unidad_medida),
+                'bajo': stock <= (mp.stock_minimo or 0),
+                'alcanza': _alcanza_texto(dias),
+                'dias': dias,
+                'valor': stock * (mp.costo_promedio or 0),
+            })
         
-        if fecha_inicio > fecha_fin:
-            flash('❌ La fecha de inicio no puede ser mayor a la fecha fin', 'error')
-            return redirect(url_for('reportes'))
+        # ── Productos para revender: lo vendido en los últimos 30 días
+        vendidos = dict(db.session.query(DetalleVenta.producto_externo_id,
+                                         db.func.sum(DetalleVenta.cantidad)).join(Venta).filter(
+            Venta.panaderia_id == panaderia_id,  # ✅ FILTRO MULTI-TENANT
+            Venta.estado == 'COMPLETADA',
+            Venta.fecha_hora >= desde,
+            DetalleVenta.producto_externo_id.isnot(None)
+        ).group_by(DetalleVenta.producto_externo_id).all())
+        reventa = []
+        for p in ProductoExterno.query.filter_by(panaderia_id=panaderia_id, activo=True).all():
+            stock = max(p.stock_actual or 0, 0)
+            por_dia = (vendidos.get(p.id) or 0) / 30
+            dias = stock / por_dia if por_dia > 0 else None
+            reventa.append({
+                'nombre': p.nombre,
+                'hay': f"{_numero_es(stock)} und",
+                'minimo': f"{_numero_es(p.stock_minimo or 0)} und",
+                'bajo': stock <= (p.stock_minimo or 0),
+                'alcanza': _alcanza_texto(dias),
+                'dias': dias,
+                'valor': stock * (p.precio_compra or 0),
+            })
         
-        # ✅ PASAR panaderia_id a la función
-        generador = GeneradorReportes()
-        pdf_buffer = generador.generar_reporte_analisis_inventarios(panaderia_id, fecha_inicio, fecha_fin)
+        # ── Pan y tortas en vitrina (qué producir lo dice "¿Qué debo producir?")
+        vitrina = []
+        for p in Producto.query.filter_by(panaderia_id=panaderia_id, activo=True, tipo_producto='produccion').all():
+            stock = max(p.stock_actual or 0, 0)
+            if p.torta_id and not stock:
+                continue  # Porciones agotadas: salen de partir la torta
+            vitrina.append({
+                'nombre': p.nombre,
+                'hay': f"{_numero_es(stock)} und",
+                'sin_costo': not p.costo_real,
+                'valor': stock * (p.costo_real or 0),
+            })
         
-        nombre_archivo = f"analisis_inventarios_{fecha_inicio}_a_{fecha_fin}.pdf"
+        orden = lambda f: sin_tildes(f['nombre'])
+        for lista in (ingredientes, reventa, vitrina):
+            lista.sort(key=orden)
         
-        return Response(
-            pdf_buffer.getvalue(),
-            mimetype='application/pdf',
-            headers={
-                'Content-Disposition': f'attachment; filename={nombre_archivo}'
-            }
-        )
+        se_acaba = [dict(f, tipo='Ingrediente') for f in ingredientes if f['bajo']] + \
+                   [dict(f, tipo='Para revender') for f in reventa if f['bajo']]
+        se_acaba.sort(key=lambda f: (f['dias'] if f['dias'] is not None else 9999, orden(f)))
         
+        totales = {
+            'ingredientes': sum(f['valor'] for f in ingredientes),
+            'reventa': sum(f['valor'] for f in reventa),
+            'vitrina': sum(f['valor'] for f in vitrina),
+        }
+        totales['todo'] = sum(totales.values())
+        
+        return render_template('reporte_inventario.html',
+                             ingredientes=ingredientes,
+                             reventa=reventa,
+                             vitrina=vitrina,
+                             se_acaba=se_acaba,
+                             totales=totales,
+                             dias_uso=dias_uso,
+                             generado=hoy)
     except Exception as e:
-        logger.info(f"Error al generar análisis de inventarios: {str(e)}")
-        flash(f'❌ Error al generar análisis de inventarios: {str(e)}', 'error')
+        logger.error(f"❌ Error en reporte_inventario: {e}")
+        import traceback
+        traceback.print_exc()
+        flash('Error al abrir el reporte de inventario', 'error')
         return redirect(url_for('reportes'))
+
+
+@app.route('/generar_reporte_analisis_inventarios')
+@login_required
+def generar_reporte_analisis_inventarios():
+    """El PDF viejo se reemplazó por la pantalla ¿Cómo está mi inventario?"""
+    return redirect(url_for('reporte_inventario'))
 
 @app.route('/generar_reporte_tesoreria_unificado')
 @login_required
