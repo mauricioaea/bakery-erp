@@ -259,7 +259,7 @@ class GeneradorReportes:
             }
         return {'nombre': 'Panaderia', 'nit': 'N/A', 'direccion': '', 'ciudad': '', 'telefono': '', 'regimen': ''}
 
-    def _encabezado_fiscal(self, panaderia_id, titulo, fecha_inicio, fecha_fin, prefijo):
+    def _encabezado_fiscal(self, panaderia_id, titulo, fecha_inicio, fecha_fin, prefijo, linea_fecha=None):
         """Encabezado formal: razón social, NIT, dirección, título, período, consecutivo y emisión."""
         f = self._datos_fiscales(panaderia_id)
         ahora = datetime.now()
@@ -286,8 +286,10 @@ class GeneradorReportes:
         out.append(Paragraph("_" * 70, e_meta))
         out.append(Spacer(1, 15))
         out.append(Paragraph(titulo, e_titulo))
-        out.append(Paragraph(_("Período: %(ini)s a %(fin)s") % {
-            'ini': fecha_inicio.strftime('%d/%m/%Y'), 'fin': fecha_fin.strftime('%d/%m/%Y')}, e_periodo))
+        if linea_fecha is None:
+            linea_fecha = _("Período: %(ini)s a %(fin)s") % {
+                'ini': fecha_inicio.strftime('%d/%m/%Y'), 'fin': fecha_fin.strftime('%d/%m/%Y')}
+        out.append(Paragraph(linea_fecha, e_periodo))
         out.append(Paragraph(_("Consecutivo: %(val)s") % {'val': ahora.strftime(prefijo + '-%Y%m%d-%H%M')}, e_meta))
         out.append(Paragraph(_("Emitido: %(fecha)s") % {'fecha': ahora.strftime('%d/%m/%Y %H:%M')}, e_meta))
         out.append(Spacer(1, 20))
@@ -439,616 +441,167 @@ class GeneradorReportes:
         buffer.seek(0)
         return buffer
 
-    def generar_reporte_flujo_caja(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Genera reporte de Flujo de Caja - CON FILTRO MULTI-TENANT"""
-        buffer = BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1*inch)
-        elements = []
-
-        elements.append(Paragraph(self.nombre_empresa, self.estilo_titulo))
-        elements.append(Paragraph(_("REPORTE DE FLUJO DE CAJA"), self.estilo_titulo))
-        elements.append(Paragraph(_("Período: %(inicio)s a %(fin)s") % {'inicio': fecha_inicio, 'fin': fecha_fin}, self.styles['Normal']))
-        elements.append(Spacer(1, 20))
-
-        # ✅ FILTRAR POR TENANT
-        flujo_data = self._obtener_flujo_caja_periodo(panaderia_id, fecha_inicio, fecha_fin)
-
-        if not flujo_data:
-            elements.append(Paragraph(_("No hay datos de flujo de caja para el período seleccionado."), self.styles['Normal']))
-        else:
-            data = [[_('Fecha'), _('Ingresos'), _('Gastos'), _('Flujo Neto'), _('Saldo Acumulado')]]
-            saldo_acumulado = 0
-
-            for fecha, ingresos, gastos in flujo_data:
-                flujo_neto = ingresos - gastos
-                saldo_acumulado += flujo_neto
-                data.append([
-                    fecha.strftime('%d/%m/%Y'),
-                    f"${ingresos:,.0f}" if ingresos > 0 else "$0",
-                    f"${gastos:,.0f}" if gastos > 0 else "$0",
-                    f"${flujo_neto:,.0f}",
-                    f"${saldo_acumulado:,.0f}"
-                ])
-
-            total_ingresos = sum(item[1] for item in flujo_data)
-            total_gastos = sum(item[2] for item in flujo_data)
-            data.append([
-                _('TOTALES'),
-                f"${total_ingresos:,.0f}",
-                f"${total_gastos:,.0f}",
-                f"${total_ingresos - total_gastos:,.0f}",
-                f"${saldo_acumulado:,.0f}"
-            ])
-
-            tabla = Table(data, colWidths=[1.2*inch, 1.2*inch, 1.2*inch, 1.2*inch, 1.5*inch])
-            tabla.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, -1), 8),
-                ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
-                ('BACKGROUND', (0, 1), (-1, -2), colors.HexColor('#f8f9fa')),
-                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#2c3e50')),
-                ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, -1), (-1, -1), 9),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ]))
-            elements.append(tabla)
-
-            # Análisis
-            elements.append(Spacer(1, 20))
-            elements.append(Paragraph(_("ANÁLISIS DE FLUJO DE CAJA"), self.estilo_subtitulo))
-
-            promedio_diario = (total_ingresos - total_gastos) / len(flujo_data) if flujo_data else 0
-            dias_positivos = sum(1 for _, ingresos, gastos in flujo_data if ingresos - gastos > 0)
-            porcentaje_positivos = (dias_positivos / len(flujo_data) * 100) if flujo_data else 0
-
-            # ── i18n: labels extraídos de la f-string (DT-37 F4 parte 2) ──
-            lbl_flujo_neto = _('Flujo neto total:')
-            lbl_promedio = _('Promedio diario:')
-            lbl_dias_pos = _('Días con flujo positivo:')
-            lbl_de = _('de')
-            lbl_saldo_final = _('Saldo final del período:')
-            
-            analisis_texto = f"""
-            <b>{lbl_flujo_neto}</b> ${total_ingresos - total_gastos:,.0f}<br/>
-            <b>{lbl_promedio}</b> ${promedio_diario:,.0f}<br/>
-            <b>{lbl_dias_pos}</b> {dias_positivos} {lbl_de} {len(flujo_data)} ({porcentaje_positivos:.1f}%)<br/>
-            <b>{lbl_saldo_final}</b> ${saldo_acumulado:,.0f}
-            """
-            elements.append(Paragraph(analisis_texto, self.styles['Normal']))
-
-        # Pie de página
-        elements.append(Spacer(1, 30))
-        elements.append(Paragraph(_("Generado el: %(fecha)s") % {'fecha': datetime.now().strftime('%d/%m/%Y %H:%M')}, 
-                                ParagraphStyle('Footer', parent=self.styles['Normal'], fontSize=8, textColor=colors.gray)))
-
-        doc.build(elements)
-        buffer.seek(0)
-        return buffer
-    
-    def _obtener_ingresos_periodo(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Obtiene ingresos combinando ventas directas y registros diarios - CON FILTRO MULTI-TENANT"""
-        try:
-            from datetime import datetime
-            
-            if isinstance(fecha_inicio, str):
-                fecha_inicio = datetime.strptime(fecha_inicio, '%Y-%m-%d').date()
-            if isinstance(fecha_fin, str):
-                fecha_fin = datetime.strptime(fecha_fin, '%Y-%m-%d').date()
-            
-            print(f"🔍 BUSCANDO INGRESOS ENTRE: {fecha_inicio} Y {fecha_fin}")
-            print(f"🔍 PANADERÍA ID: {panaderia_id}")
-            
-            # ✅ FILTRAR POR TENANT
-            registros_cierre = RegistroDiario.query.filter(
-                RegistroDiario.fecha.between(fecha_inicio, fecha_fin),
-                RegistroDiario.panaderia_id == panaderia_id
-            ).all()
-            
-            print(f"📊 REGISTROS DE CIERRE ENCONTRADOS: {len(registros_cierre)}")
-            
-            total_efectivo_cierre = 0
-            total_transferencias_cierre = 0
-            
-            for registro in registros_cierre:
-                efectivo = registro.efectivo or 0
-                transferencias = registro.transferencias or 0
-                
-                total_efectivo_cierre += efectivo
-                total_transferencias_cierre += transferencias
-            
-            total_cierre = total_efectivo_cierre + total_transferencias_cierre
-            
-            # ✅ FILTRAR VENTAS POR TENANT
-            ventas_normales = Venta.query.filter(
-                Venta.fecha_hora.between(fecha_inicio, fecha_fin),
-                Venta.es_donacion == False,
-                Venta.panaderia_id == panaderia_id,
-                Venta.estado == 'COMPLETADA'  # 🆕 Excluir anuladas
-            ).all()
-            
-            ventas_efectivo = 0
-            ventas_transferencia = 0
-            total_ventas_directas = 0
-            
-            for venta in ventas_normales:
-                total_ventas_directas += venta.total or 0
-                if venta.metodo_pago == 'efectivo':
-                    ventas_efectivo += venta.total or 0
-                elif venta.metodo_pago == 'transferencia':
-                    ventas_transferencia += venta.total or 0
-            
-            # ✅ ESTRATEGIA: Priorizar cierres de caja
-            if total_cierre > 0:
-                efectivo_final = total_efectivo_cierre
-                transferencias_final = total_transferencias_cierre
-                total_ventas_final = total_cierre
-                fuente_datos = "Cierres de Caja"
-            else:
-                efectivo_final = ventas_efectivo
-                transferencias_final = ventas_transferencia
-                total_ventas_final = total_ventas_directas
-                fuente_datos = "Ventas Directas"
-            
-            # ✅ FILTRAR DONACIONES POR TENANT
-            ventas_donaciones = Venta.query.filter(
-                Venta.fecha_hora.between(fecha_inicio, fecha_fin),
-                Venta.es_donacion == True,
-                Venta.panaderia_id == panaderia_id,
-                Venta.estado == 'COMPLETADA'  # 🆕 Excluir anuladas
-            ).all()
-            
-            total_donaciones = sum(v.total for v in ventas_donaciones) if ventas_donaciones else 0
-            
-            ingresos = {
-            'Ventas Normales': total_ventas_final,
-            }
-            
-            # Solo incluir donaciones si hay alguna
-            if total_donaciones > 0:
-                ingresos['Donaciones'] = total_donaciones
-            
-            print(f"✅ INGRESOS CALCULADOS EXITOSAMENTE:")
-            for concepto, monto in ingresos.items():
-                print(f"   📈 {concepto}: ${monto:,}")
-            
-            return ingresos
-            
-        except Exception as e:
-            print(f"⚠️ Error al obtener ingresos: {str(e)}")
-            import traceback
-            traceback.print_exc()
-            
-            return {
-                'Ventas Normales': 0,
-                'Efectivo': 0,
-                'Transferencias': 0,
-                'Donaciones': 0
-            }
-    
-    def _obtener_gastos_periodo(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Obtiene gastos agrupados por categoría - CON FILTRO MULTI-TENANT"""
-        try:
-            # ✅ FILTRAR POR TENANT
-            pagos = PagoIndividual.query.filter(
-                PagoIndividual.fecha_pago.between(fecha_inicio, fecha_fin),
-                PagoIndividual.panaderia_id == panaderia_id
-            ).all()
-            
-            gastos = {}
-            for pago in pagos:
-                if pago.categoria not in gastos:
-                    gastos[pago.categoria] = 0
-                gastos[pago.categoria] += pago.monto
-            
-            return gastos
-        except Exception as e:
-            print(f"Error al obtener gastos: {e}")
-            return {}
-    
-    def _obtener_bajas_periodo(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Obtiene el total de pérdidas por Bajas de Inventario en el período."""
-        try:
-            from models import BajaInventario
-            # Convertimos fechas si vienen como string
-            if isinstance(fecha_inicio, str):
-                fecha_inicio = datetime.strptime(fecha_inicio, '%Y-%m-%d').date()
-            if isinstance(fecha_fin, str):
-                fecha_fin = datetime.strptime(fecha_fin, '%Y-%m-%d').date()
-
-            # SQLAlchemy 2.0 style
-            total = db.session.query(func.sum(BajaInventario.costo_total)).filter(
-                BajaInventario.panaderia_id == panaderia_id,
-                func.date(BajaInventario.fecha_baja) >= fecha_inicio,
-                func.date(BajaInventario.fecha_baja) <= fecha_fin
-            ).scalar()
-            
-            return float(total or 0)
-        except Exception as e:
-            print(f"Error al obtener bajas: {e}")
-            return 0.0
-    
-    def _obtener_flujo_caja_periodo(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Obtiene datos para flujo de caja diario - CON FILTRO MULTI-TENANT"""
-        try:
-            # ✅ FILTRAR POR TENANT
-            registros = RegistroDiario.query.filter(
-                RegistroDiario.fecha.between(fecha_inicio, fecha_fin),
-                RegistroDiario.panaderia_id == panaderia_id
-            ).order_by(RegistroDiario.fecha).all()
-            
-            flujo_data = []
-            for registro in registros:
-                ingresos = (registro.efectivo or 0) + (registro.transferencias or 0)
-                gastos = registro.total_egresos or 0
-                flujo_data.append((registro.fecha, ingresos, gastos))
-            
-            return flujo_data
-        except Exception as e:
-            print(f"Error al obtener flujo de caja: {e}")
-            return []
-        
     #=======================================libro contable=================================================
-    def generar_reporte_libro_diario(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Genera reporte de Libro Mayor de Caja - CON FILTRO MULTI-TENANT"""
-        buffer = BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1*inch)
-        elements = []
-
-        elements.append(Paragraph(self.nombre_empresa, self.estilo_titulo))
-        elements.append(Paragraph("LIBRO MAYOR DE CAJA", self.estilo_titulo))
-        elements.append(Paragraph(f"Período: {fecha_inicio} a {fecha_fin}", self.styles['Normal']))
-        elements.append(Spacer(1, 15))
-
-        # ✅ FILTRAR POR TENANT
-        movimientos = self._obtener_movimientos_periodo(panaderia_id, fecha_inicio, fecha_fin)
-
-        if not movimientos:
-            elements.append(Paragraph("No hay movimientos de caja para el período seleccionado.", self.styles['Normal']))
-        else:
-            data = [['Fecha', 'Concepto', 'Referencia', 'Ingresos', 'Egresos', 'Saldo']]
-            
-            saldo_acumulado = 0
-            total_ingresos = 0
-            total_egresos = 0
-
-            for movimiento in movimientos:
-                fecha, concepto, referencia, ingresos, egresos, tipo = movimiento
-                
-                saldo_acumulado += ingresos - egresos
-                total_ingresos += ingresos
-                total_egresos += egresos
-
-                data.append([
-                    fecha.strftime('%d/%m/%Y'),
-                    concepto,
-                    referencia or '-',
-                    f"${ingresos:,.0f}" if ingresos > 0 else "$0",
-                    f"${egresos:,.0f}" if egresos > 0 else "$0",
-                    f"${saldo_acumulado:,.0f}"
-                ])
-
-            data.append([
-                'TOTALES',
-                '',
-                '',
-                f"${total_ingresos:,.0f}",
-                f"${total_egresos:,.0f}",
-                f"${saldo_acumulado:,.0f}"
-            ])
-
-            tabla = Table(data, colWidths=[0.8*inch, 2.2*inch, 1.2*inch, 1.0*inch, 1.0*inch, 1.2*inch])
-            tabla.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 8),
-                ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-                ('FONTNAME', (0, 1), (-1, -2), 'Helvetica'),
-                ('FONTSIZE', (0, 1), (-1, -1), 7),
-                ('ALIGN', (0, 1), (2, -1), 'LEFT'),
-                ('ALIGN', (3, 1), (-1, -1), 'RIGHT'),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                ('BACKGROUND', (0, 1), (-1, -2), colors.HexColor('#f8f9fa')),
-                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#34495e')),
-                ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, -1), (-1, -1), 8),
-            ]))
-            
-            elements.append(tabla)
-            elements.append(Spacer(1, 20))
-
-            elements.append(Paragraph("RESUMEN DE CAJA", self.estilo_subtitulo))
-            
-            saldo_caja = total_ingresos - total_egresos
-            
-            resumen_texto = f"""
-            <b>Total Ingresos:</b> ${total_ingresos:,.0f}<br/>
-            <b>Total Egresos:</b> ${total_egresos:,.0f}<br/>
-            <b>Saldo de Caja:</b> ${saldo_caja:,.0f}<br/>
-            <b>Total Movimientos:</b> {len(movimientos)}
-            """
-            elements.append(Paragraph(resumen_texto, self.styles['Normal']))
-
-        elements.append(Spacer(1, 30))
-        elements.append(Paragraph(f"Generado el: {datetime.now().strftime('%d/%m/%Y %H:%M')}", 
-                                ParagraphStyle('Footer', parent=self.styles['Normal'], fontSize=8, textColor=colors.gray)))
-
-        doc.build(elements)
-        buffer.seek(0)
-        return buffer
-
-    def _obtener_movimientos_periodo(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Obtiene movimientos de caja (ingresos y egresos) para el libro mayor de caja - CON FILTRO MULTI-TENANT"""
-        try:
-            movimientos = []
-            
-            from datetime import datetime
-            if isinstance(fecha_inicio, str):
-                fecha_inicio = datetime.strptime(fecha_inicio, '%Y-%m-%d').date()
-            if isinstance(fecha_fin, str):
-                fecha_fin = datetime.strptime(fecha_fin, '%Y-%m-%d').date()
-            
-            print(f"🔍 BUSCANDO MOVIMIENTOS DE CAJA ENTRE: {fecha_inicio} Y {fecha_fin}")
-            print(f"🔍 PANADERÍA ID: {panaderia_id}")
-            
-            # ✅ FILTRAR POR TENANT
-            registros = RegistroDiario.query.filter(
-                RegistroDiario.fecha.between(fecha_inicio, fecha_fin),
-                RegistroDiario.panaderia_id == panaderia_id
-            ).order_by(RegistroDiario.fecha).all()
-            
-            print(f"📊 REGISTROS DE CIERRE ENCONTRADOS: {len(registros)}")
-            
-            for registro in registros:
-                if registro.efectivo and registro.efectivo > 0:
-                    movimientos.append((
-                        registro.fecha,
-                        "VENTAS EN EFECTIVO",
-                        f"CIERRE {registro.fecha}",
-                        registro.efectivo,
-                        0,
-                        'INGRESO'
-                    ))
-                    print(f"   💰 INGRESO EFECTIVO: ${registro.efectivo:,}")
-                
-                if registro.transferencias and registro.transferencias > 0:
-                    movimientos.append((
-                        registro.fecha,
-                        "TRANSFERENCIAS RECIBIDAS",
-                        f"CIERRE {registro.fecha}",
-                        registro.transferencias,
-                        0,
-                        'INGRESO'
-                    ))
-                    print(f"   💰 INGRESO TRANSFERENCIA: ${registro.transferencias:,}")
-                
-                
-            
-            # ✅ FILTRAR PAGOS POR TENANT
-            pagos = PagoIndividual.query.filter(
-                PagoIndividual.fecha_pago.between(fecha_inicio, fecha_fin),
-                PagoIndividual.panaderia_id == panaderia_id
-            ).order_by(PagoIndividual.fecha_pago).all()
-            
-            print(f"📊 PAGOS ENCONTRADOS: {len(pagos)}")
-            
-            for pago in pagos:
-                categoria_formateada = pago.categoria.replace('_', ' ').title()
-                
-                movimientos.append((
-                    pago.fecha_pago,
-                    f"PAGO - {categoria_formateada}",
-                    pago.referencia or pago.numero_factura or f"PAGO#{pago.id}",
-                    0,
-                    pago.monto,
-                    'EGRESO'
-                ))
-                print(f"   💸 EGRESO {categoria_formateada}: ${pago.monto:,}")
-            
-            movimientos.sort(key=lambda x: x[0])
-            
-            print(f"✅ TOTAL MOVIMIENTOS DE CAJA GENERADOS: {len(movimientos)}")
-            
-            total_ingresos = sum(m[3] for m in movimientos)
-            total_egresos = sum(m[4] for m in movimientos)
-            saldo_caja = total_ingresos - total_egresos
-            
-            print(f"📊 TOTAL INGRESOS: ${total_ingresos:,}")
-            print(f"📊 TOTAL EGRESOS: ${total_egresos:,}") 
-            print(f"📊 SALDO DE CAJA: ${saldo_caja:,}")
-            
-            return movimientos
-            
-        except Exception as e:
-            print(f"❌ ERROR al obtener movimientos de caja: {e}")
-            import traceback
-            traceback.print_exc()
-            return []
-
     #==========================================Conciliacion Bancaria=========================================================
     def generar_reporte_conciliacion_bancaria(self, fecha_corte, saldo_extracto):
-        """Genera reporte de Conciliación Bancaria - CORREGIDO MULTI-TENANT"""
+        """Conciliación bancaria a una fecha de corte - CON FILTRO MULTI-TENANT.
+
+        Cómo se forma el saldo según libros (ver mover_saldo_banco en app.py):
+        - Transferencias: suman al guardar el cierre de caja.
+        - Consignaciones de efectivo: suman cuando se confirman (CONCILIADO).
+        - Pagos: restan al registrarse.
+        Por eso las consignaciones REGISTRADO (no transferencias) son partida
+        conciliatoria, y las transferencias REGISTRADO no (ya están en el saldo).
+        """
         try:
+            panaderia_id = current_user.panaderia_id
             buffer = BytesIO()
-            doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1*inch)
-            elements = []
+            doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=0.8*inch, bottomMargin=0.8*inch)
+            m = self._m
+            corte_txt = fecha_corte.strftime('%d/%m/%Y')
+            elements = self._encabezado_fiscal(
+                panaderia_id, _("CONCILIACIÓN BANCARIA"), fecha_corte, fecha_corte, 'CB',
+                linea_fecha=_("Fecha de corte: %(fecha)s") % {'fecha': corte_txt})
+            hasta = datetime.combine(fecha_corte + timedelta(days=1), datetime.min.time())
 
-            # Encabezado
-            elements.append(Paragraph(self.nombre_empresa, self.estilo_titulo))
-            elements.append(Paragraph(_("CONCILIACIÓN BANCARIA"), self.estilo_titulo))
-            elements.append(Paragraph(_("Fecha de Corte: %(fecha)s") % {'fecha': fecha_corte}, self.styles['Normal']))
-            elements.append(Spacer(1, 20))
-
-            # Obtener saldo del sistema - ✅ CORREGIDO: Añadido filtro panaderia_id
-            saldo_sistema_obj = SaldoBanco.query.filter(
-                SaldoBanco.fecha_actualizacion <= fecha_corte,
-                SaldoBanco.panaderia_id == current_user.panaderia_id  # ✅ NUEVO FILTRO MULTI-TENANT
+            # Saldo según libros al cierre del día de corte
+            saldo_obj = SaldoBanco.query.filter(
+                SaldoBanco.panaderia_id == panaderia_id,
+                SaldoBanco.fecha_actualizacion < hasta
             ).order_by(SaldoBanco.fecha_actualizacion.desc()).first()
-            
-            saldo_sistema = saldo_sistema_obj.saldo_actual if saldo_sistema_obj else 0
+            saldo_libros = (saldo_obj.saldo_actual or 0) if saldo_obj else 0
 
-            # Obtener movimientos no conciliados
-            depositos_pendientes = self._obtener_depositos_pendientes(fecha_corte)
+            # Consignaciones registradas y aún no confirmadas
+            registrados = DepositoBancario.query.filter(
+                DepositoBancario.panaderia_id == panaderia_id,
+                DepositoBancario.estado == 'REGISTRADO',
+                DepositoBancario.fecha_deposito < hasta
+            ).order_by(DepositoBancario.fecha_deposito).all()
+            pendientes, transferencias = [], []
+            for d in registrados:
+                es_transferencia = (d.metodo_deposito or '').strip().lower() == 'transferencia'
+                (transferencias if es_transferencia else pendientes).append(d)
+
+            def fecha_de(d):
+                f = d.fecha_deposito
+                return f.date() if isinstance(f, datetime) else f
+
+            total_pendientes = sum(d.monto or 0 for d in pendientes)
+            saldo_libros_ajustado = saldo_libros + total_pendientes
             cheques_pendientes = self._obtener_cheques_pendientes(fecha_corte)
+            total_cheques = sum(c['monto'] for c in cheques_pendientes)
+            saldo_extracto_ajustado = saldo_extracto - total_cheques
+            diferencia = saldo_extracto_ajustado - saldo_libros_ajustado
+            conciliada = abs(diferencia) <= 1
 
-            # 1. TABLA DE COMPARACIÓN DE SALDOS
-            elements.append(Paragraph(_("COMPARACIÓN DE SALDOS"), self.estilo_subtitulo))
-            
-            data_comparacion = [
-                [_('Concepto'), _('Monto')],
-                [_('Saldo según Extracto Bancario'), f"${saldo_extracto:,.0f}"],
-                [_('Saldo según Sistema'), f"${saldo_sistema:,.0f}"],
-                [_('Diferencia a Conciliar'), f"${saldo_extracto - saldo_sistema:,.0f}"]
+            def monto_signo(v):
+                return m(v) if v >= 0 else self._neg(v)
+
+            # 1. Conciliación
+            elements.append(Paragraph(_("CONCILIACIÓN"), self.estilo_subtitulo))
+            filas = [
+                [_('Saldo según libros al %(f)s') % {'f': corte_txt}, monto_signo(saldo_libros)],
+                [_('Más: consignaciones registradas pendientes de confirmar'), m(total_pendientes)],
+                [_('SALDO EN LIBROS AJUSTADO'), monto_signo(saldo_libros_ajustado)],
+                [_('Saldo según extracto bancario al %(f)s') % {'f': corte_txt}, monto_signo(saldo_extracto)],
             ]
-            
-            tabla_comparacion = Table(data_comparacion, colWidths=[4*inch, 2*inch])
-            tabla_comparacion.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-                ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, -1), 10),
-                ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
-                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#e74c3c') if abs(saldo_extracto - saldo_sistema) > 1 else colors.HexColor('#27ae60')),
-                ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-            ]))
-            elements.append(tabla_comparacion)
-            elements.append(Spacer(1, 20))
-
-            # 2. DEPÓSITOS EN TRÁNSITO
-            total_depositos = 0
-            if depositos_pendientes:
-                elements.append(Paragraph(_("DEPÓSITOS EN TRÁNSITO"), self.estilo_subtitulo))
-                data_depositos = [[_('Fecha'), _('Descripción'), _('Referencia'), _('Monto')]]
-                
-                for deposito in depositos_pendientes:
-                    data_depositos.append([
-                        deposito['fecha'].strftime('%d/%m/%Y'),
-                        deposito['descripcion'],
-                        deposito['referencia'],
-                        f"${deposito['monto']:,.0f}"
-                    ])
-                    total_depositos += deposito['monto']
-                
-                data_depositos.append([_('TOTAL DEPÓSITOS EN TRÁNSITO'), '', '', f"${total_depositos:,.0f}"])
-                
-                tabla_depositos = Table(data_depositos, colWidths=[1*inch, 2*inch, 1.5*inch, 1*inch])
-                tabla_depositos.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#27ae60')),
-                    ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                    ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-                    ('ALIGN', (3, 0), (3, -1), 'RIGHT'),
-                    ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                    ('FONTSIZE', (0, 0), (-1, -1), 8),
-                    ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#229954')),
-                    ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-                    ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-                    ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                ]))
-                elements.append(tabla_depositos)
-                elements.append(Spacer(1, 15))
-
-            # 3. CHEQUES PENDIENTES DE COBRO
-            total_cheques = 0
             if cheques_pendientes:
-                elements.append(Paragraph(_("CHEQUES PENDIENTES DE COBRO"), self.estilo_subtitulo))
-                data_cheques = [[_('Fecha'), _('Beneficiario'), _('N° Cheque'), _('Monto')]]
-                
-                for cheque in cheques_pendientes:
-                    data_cheques.append([
-                        cheque['fecha'].strftime('%d/%m/%Y'),
-                        cheque['beneficiario'],
-                        cheque['numero_cheque'],
-                        f"${cheque['monto']:,.0f}"
+                filas.append([_('Menos: cheques girados pendientes de cobro'), self._neg(total_cheques)])
+            filas.append([_('SALDO SEGÚN EXTRACTO AJUSTADO'), monto_signo(saldo_extracto_ajustado)])
+            filas.append([_('DIFERENCIA'), monto_signo(diferencia)])
+            tabla = Table(filas, colWidths=[4.3*inch, 1.9*inch])
+            fila_libros = 2
+            fila_extracto = len(filas) - 2
+            tabla.setStyle(TableStyle([
+                ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+                ('FONTSIZE', (0, 0), (-1, -1), 10),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('FONTNAME', (0, fila_libros), (-1, fila_libros), 'Helvetica-Bold'),
+                ('BACKGROUND', (0, fila_libros), (-1, fila_libros), colors.HexColor('#ecf0f1')),
+                ('FONTNAME', (0, fila_extracto), (-1, fila_extracto), 'Helvetica-Bold'),
+                ('BACKGROUND', (0, fila_extracto), (-1, fila_extracto), colors.HexColor('#ecf0f1')),
+                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#1e7e44') if conciliada else colors.HexColor('#a93226')),
+                ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
+                ('LINEBELOW', (0, 0), (-1, -2), 0.25, colors.HexColor('#dddddd')),
+            ]))
+            elements.append(tabla)
+            elements.append(Spacer(1, 8))
+            estado = _('CONCILIADA') if conciliada else _('CON DIFERENCIA POR CONCILIAR')
+            elements.append(Paragraph('<b>' + _('Estado:') + '</b> ' + estado, self.styles['Normal']))
+            elements.append(Spacer(1, 18))
+
+            # 2. Detalle de consignaciones pendientes
+            dias_transito = 5
+            if pendientes:
+                elements.append(Paragraph(_("CONSIGNACIONES REGISTRADAS PENDIENTES DE CONFIRMAR"), self.estilo_subtitulo))
+                estilo_celda = ParagraphStyle('CeldaCB', parent=self.styles['Normal'], fontSize=8, leading=9)
+                data = [[_('Fecha'), _('Medio / descripción'), _('Referencia'), _('Días'), _('Monto'), _('Situación')]]
+                for d in pendientes:
+                    f = fecha_de(d)
+                    dias = (fecha_corte - f).days
+                    descripcion = d.descripcion or (d.metodo_deposito or _('Consignación')).capitalize()
+                    data.append([
+                        f.strftime('%d/%m/%Y'),
+                        Paragraph(descripcion, estilo_celda),
+                        d.referencia or f'DEP#{d.id}',
+                        str(dias),
+                        m(d.monto),
+                        _('En tránsito') if dias <= dias_transito else _('Verificar en extracto'),
                     ])
-                    total_cheques += cheque['monto']
-                
-                data_cheques.append([_('TOTAL CHEQUES PENDIENTES'), '', '', f"${total_cheques:,.0f}"])
-                
-                tabla_cheques = Table(data_cheques, colWidths=[1*inch, 2*inch, 1.5*inch, 1*inch])
-                tabla_cheques.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e74c3c')),
+                data.append([_('TOTAL'), '', '', '', m(total_pendientes), ''])
+                t = Table(data, colWidths=[0.8*inch, 1.9*inch, 1.0*inch, 0.5*inch, 1.0*inch, 1.2*inch], repeatRows=1)
+                t.setStyle(TableStyle([
+                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
                     ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                    ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-                    ('ALIGN', (3, 0), (3, -1), 'RIGHT'),
                     ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
                     ('FONTSIZE', (0, 0), (-1, -1), 8),
-                    ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#c0392b')),
-                    ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-                    ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                    ('ALIGN', (3, 0), (4, -1), 'RIGHT'),
+                    ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                     ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+                    ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                    ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#ecf0f1')),
                 ]))
-                elements.append(tabla_cheques)
+                elements.append(t)
                 elements.append(Spacer(1, 15))
 
-            # 4. RESUMEN DE CONCILIACIÓN
-            elements.append(Paragraph(_("RESUMEN DE CONCILIACIÓN"), self.estilo_subtitulo))
-            
-            saldo_conciliado = saldo_sistema + total_depositos - total_cheques
-            diferencia_final = saldo_extracto - saldo_conciliado
-            conciliacion_exitosa = abs(diferencia_final) <= 1
+            # 3. Cheques pendientes (cuando exista el módulo de cheques)
+            if cheques_pendientes:
+                elements.append(Paragraph(_("CHEQUES GIRADOS PENDIENTES DE COBRO"), self.estilo_subtitulo))
+                data = [[_('Fecha'), _('Beneficiario'), _('N° Cheque'), _('Monto')]]
+                for c in cheques_pendientes:
+                    data.append([c['fecha'].strftime('%d/%m/%Y'), c['beneficiario'], c['numero_cheque'], m(c['monto'])])
+                data.append([_('TOTAL'), '', '', m(total_cheques)])
+                t = Table(data, colWidths=[1*inch, 2.4*inch, 1.4*inch, 1.4*inch])
+                t.setStyle(TableStyle([
+                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
+                    ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                    ('FONTSIZE', (0, 0), (-1, -1), 8),
+                    ('ALIGN', (3, 0), (3, -1), 'RIGHT'),
+                    ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+                    ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                ]))
+                elements.append(t)
+                elements.append(Spacer(1, 15))
 
-            data_resumen = [
-                [_('Saldo según Sistema'), f"${saldo_sistema:,.0f}"],
-                [_('(+) Depósitos en Tránsito'), f"${total_depositos:,.0f}"],
-                [_('(-) Cheques Pendientes'), f"-${total_cheques:,.0f}"],
-                [_('SALDO CONCILIADO'), f"${saldo_conciliado:,.0f}"],
-                [_('Saldo según Extracto'), f"${saldo_extracto:,.0f}"],
-                [_('DIFERENCIA FINAL'), f"${diferencia_final:,.0f}"]
+            # 4. Notas
+            estilo_nota = ParagraphStyle('NotaCB', parent=self.styles['Normal'], fontSize=8,
+                                         textColor=colors.HexColor('#444444'), spaceAfter=3)
+            elements.append(Paragraph(_("NOTAS A LA CONCILIACIÓN"), self.estilo_subtitulo))
+            notas = [
+                _('El saldo según libros incluye las transferencias de los cierres de caja, las consignaciones de efectivo confirmadas y los pagos registrados.'),
+                _('Las consignaciones de efectivo se incorporan al saldo según libros cuando se confirman en Gestión Financiera; mientras tanto se presentan como partida conciliatoria.'),
+                _('Consignaciones con más de %(d)s días: verificar si ya aparecen en el extracto y, en ese caso, confirmarlas en Gestión Financiera.') % {'d': dias_transito},
             ]
-            
-            tabla_resumen = Table(data_resumen, colWidths=[3*inch, 2*inch])
-            tabla_resumen.setStyle(TableStyle([
-                ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-                ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
-                ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-                ('FONTSIZE', (0, 0), (-1, -1), 10),
-                ('FONTNAME', (0, 3), (-1, 3), 'Helvetica-Bold'),
-                ('FONTNAME', (0, 5), (-1, 5), 'Helvetica-Bold'),
-                ('BACKGROUND', (0, 5), (-1, 5), colors.HexColor('#27ae60') if conciliacion_exitosa else colors.HexColor('#e74c3c')),
-                ('TEXTCOLOR', (0, 5), (-1, 5), colors.white),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-            ]))
-            elements.append(tabla_resumen)
-            
-            # Estado de la conciliación
-            elements.append(Spacer(1, 15))
-            
-            # ── i18n: labels extraídos de la f-string (DT-37 F4 parte 3) ──
-            lbl_estado_conc = _('Estado de la Conciliación:')
-            lbl_conc_exitosa = _('CONCILIACIÓN EXITOSA')
-            lbl_conc_pendiente = _('CONCILIACIÓN PENDIENTE')
-            lbl_fecha_gen = _('Fecha de generación:')
-            lbl_preparado_por = _('Preparado por:')
-            
-            color_estado = 'green' if conciliacion_exitosa else 'red'
-            texto_estado = lbl_conc_exitosa if conciliacion_exitosa else lbl_conc_pendiente
-            sistema_nombre = "Sistema de Gestión Panadería-POS"
-            
-            estado_texto = f"""
-            <b>{lbl_estado_conc}</b> <font color="{color_estado}">{texto_estado}</font><br/>
-            <b>{lbl_fecha_gen}</b> {datetime.now().strftime('%d/%m/%Y %H:%M')}<br/>
-            <b>{lbl_preparado_por}</b> {sistema_nombre}
-            """
-            elements.append(Paragraph(estado_texto, self.styles['Normal']))
+            if transferencias:
+                notas.append(_('Transferencias registradas como depósito (%(n)s, por %(x)s): ya están incluidas en el saldo según libros a través del cierre de caja; no constituyen partida conciliatoria.') % {
+                    'n': len(transferencias), 'x': m(sum(d.monto or 0 for d in transferencias))})
+            if not conciliada:
+                notas.append(_('La diferencia puede corresponder a consignaciones aún no abonadas por el banco, comisiones bancarias o GMF (4x1000) no registrados, o errores de registro.'))
+            for i, nota in enumerate(notas, 1):
+                elements.append(Paragraph(f'{i}. ' + nota, estilo_nota))
 
-            # Pie de página
-            elements.append(Spacer(1, 30))
-            elements.append(Paragraph(_("Documento para fines de auditoría interna"), 
-                                    ParagraphStyle('Footer', parent=self.styles['Normal'], fontSize=8, textColor=colors.gray)))
-
-            # Construir el documento
+            elements += self._pie_formal()
             doc.build(elements)
             buffer.seek(0)
             return buffer
@@ -1062,43 +615,6 @@ class GeneradorReportes:
             doc.build(elements)
             error_buffer.seek(0)
             return error_buffer
-
-    def _obtener_depositos_pendientes(self, fecha_corte):
-        """Obtiene depósitos bancarios en tránsito (no conciliados) - ACTUALIZADO CON NUEVO MODELO"""
-        try:
-            # Buscar depósitos no conciliados hasta la fecha de corte
-            depositos = DepositoBancario.query.filter(
-                DepositoBancario.fecha_deposito <= fecha_corte,
-                DepositoBancario.estado == 'REGISTRADO',
-                DepositoBancario.panaderia_id == current_user.panaderia_id
-            ).order_by(DepositoBancario.fecha_deposito).all()
-            
-            depositos_lista = []
-            for deposito in depositos:
-                # Determinar descripción automática si no hay
-                descripcion = deposito.descripcion
-                if not descripcion:
-                    descripcion = f"Depósito {deposito.metodo_deposito or 'bancario'}"
-                    if deposito.cuenta_bancaria:
-                        descripcion += f" - Cuenta: {deposito.cuenta_bancaria}"
-                
-                depositos_lista.append({
-                    'id': deposito.id,
-                    'fecha': deposito.fecha_deposito,
-                    'descripcion': descripcion,
-                    'referencia': deposito.referencia or f'DEP#{deposito.id}',
-                    'monto': deposito.monto,
-                    'cuenta_bancaria': deposito.cuenta_bancaria,
-                    'metodo_deposito': deposito.metodo_deposito,
-                    'estado': deposito.estado
-                })
-            
-            print(f"📊 Depósitos pendientes encontrados: {len(depositos_lista)}")
-            return depositos_lista
-            
-        except Exception as e:
-            print(f"❌ Error al obtener depósitos pendientes: {e}")
-            return []
 
     def _obtener_cheques_pendientes(self, fecha_corte):
         """Obtiene cheques pendientes de cobro"""
@@ -1170,197 +686,156 @@ class GeneradorReportes:
 
 #====================================== Análisis de Gastos por Categoría========================================================
     def generar_reporte_analisis_gastos(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Genera reporte de Análisis de Gastos por Categoría CON GRÁFICOS - CON FILTRO MULTI-TENANT"""
+        """Análisis de gastos por categoría - CON FILTRO MULTI-TENANT.
+        Usa los mismos gastos del Estado de Resultados (gastos operacionales
+        y otros gastos), para que los totales cuadren entre ambos reportes."""
         try:
-            print(f"🎯 Generando análisis de gastos para {fecha_inicio} a {fecha_fin}")
-            print(f"🔍 PANADERÍA ID: {panaderia_id}")
-            
             buffer = BytesIO()
-            doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1*inch)
-            elements = []
+            doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=0.8*inch, bottomMargin=0.8*inch)
+            m = self._m
+            elements = self._encabezado_fiscal(panaderia_id, _("ANÁLISIS DE GASTOS POR CATEGORÍA"),
+                                               fecha_inicio, fecha_fin, 'AG')
+            estilo_nota = ParagraphStyle('NotaAG', parent=self.styles['Normal'], fontSize=8,
+                                         textColor=colors.HexColor('#444444'), spaceAfter=3)
 
-            # Encabezado
-            elements.append(Paragraph(self.nombre_empresa, self.estilo_titulo))
-            elements.append(Paragraph(_("ANÁLISIS DE GASTOS POR CATEGORÍA"), self.estilo_titulo))
-            elements.append(Paragraph(_("Período: %(inicio)s a %(fin)s") % {'inicio': fecha_inicio, 'fin': fecha_fin}, self.styles['Normal']))
-            elements.append(Spacer(1, 20))
+            datos = self._datos_contables_periodo(panaderia_id, fecha_inicio, fecha_fin)
+            gastos = dict(datos['gastos_negocio'])
+            if datos['bajas'] > 0:
+                gastos[_('Pérdida por baja de inventario')] = datos['bajas']
+            if datos['costo_donaciones'] > 0:
+                gastos[_('Costo de donaciones y consumo interno')] = datos['costo_donaciones']
 
-            # ✅ FILTRAR POR TENANT
-            gastos_por_categoria = self._obtener_gastos_por_categoria(panaderia_id, fecha_inicio, fecha_fin)
-            
-            if not gastos_por_categoria:
-                elements.append(Paragraph(_("No hay datos de gastos para el período seleccionado."), self.styles['Normal']))
+            nota_proveedores = None
+            if datos['pagos_proveedores'] > 0:
+                nota_proveedores = _('Pagos a proveedores de materias primas por %(x)s: no se incluyen, porque corresponden a compras de inventario que se reconocen en el costo de ventas.') % {'x': m(datos['pagos_proveedores'])}
+
+            if not gastos:
+                elements.append(Paragraph(_("No se registraron gastos en el período seleccionado."), self.styles['Normal']))
+                if nota_proveedores:
+                    elements.append(Spacer(1, 10))
+                    elements.append(Paragraph(nota_proveedores, estilo_nota))
+                elements += self._pie_formal()
                 doc.build(elements)
                 buffer.seek(0)
                 return buffer
 
-            total_gastos = sum(gastos_por_categoria.values())
-            categorias_ordenadas = sorted(gastos_por_categoria.items(), key=lambda x: x[1], reverse=True)
+            total_gastos = sum(gastos.values())
+            ordenadas = sorted(gastos.items(), key=lambda x: x[1], reverse=True)
+
+            def pct(v, base):
+                return f"{(v / base * 100):.1f}%".replace('.', ',') if base else 'N/A'
 
             # Gráficos
             try:
                 import matplotlib.pyplot as plt
                 from matplotlib.figure import Figure
                 import numpy as np
-                
+                from reportlab.platypus import Image
+
                 fig = Figure(figsize=(10, 8))
                 ax1 = fig.add_subplot(211)
-                
-                if len(categorias_ordenadas) > 6:
-                    top_categorias = categorias_ordenadas[:6]
-                    otros_monto = sum(monto for _, monto in categorias_ordenadas[6:])
-                    labels = [cat[0].replace('_', ' ').title() for cat in top_categorias] + [_('Otros')]
-                    valores = [cat[1] for cat in top_categorias] + [otros_monto]
-                    explode = [0.05] * len(top_categorias) + [0]
+                if len(ordenadas) > 6:
+                    principales = ordenadas[:6]
+                    etiquetas = [n for n, _v in principales] + [_('Otros')]
+                    valores = [v for _n, v in principales] + [sum(v for _n, v in ordenadas[6:])]
                 else:
-                    labels = [cat[0].replace('_', ' ').title() for cat in categorias_ordenadas]
-                    valores = [cat[1] for cat in categorias_ordenadas]
-                    explode = [0.05] * len(categorias_ordenadas)
-                
-                colors_plt = plt.cm.Set3(np.linspace(0, 1, len(labels)))
-                
-                wedges, texts, autotexts = ax1.pie(
-                    valores, 
-                    labels=labels, 
-                    autopct='%1.1f%%', 
-                    startangle=90,
-                    explode=explode,
-                    colors=colors_plt,
-                    shadow=True
-                )
-                ax1.set_title(_('Distribución de Gastos por Categoría'), fontsize=14, fontweight='bold', pad=20)
-                
-                for autotext in autotexts:
-                    autotext.set_color('darkblue')
-                    autotext.set_fontweight('bold')
-                    autotext.set_fontsize(9)
-                
+                    etiquetas = [n for n, _v in ordenadas]
+                    valores = [v for _n, v in ordenadas]
+                colores = plt.cm.Set3(np.linspace(0, 1, len(etiquetas)))
+                _w, _t, autotexts = ax1.pie(
+                    valores, labels=etiquetas,
+                    autopct=lambda p: f'{p:.1f}%'.replace('.', ','),
+                    startangle=90, explode=[0.03] * len(etiquetas), colors=colores)
+                ax1.set_title(_('Participación por categoría'), fontsize=14, fontweight='bold', pad=20)
+                for a in autotexts:
+                    a.set_color('#1a2a3a')
+                    a.set_fontweight('bold')
+                    a.set_fontsize(9)
+
                 ax2 = fig.add_subplot(212)
-                top_10 = categorias_ordenadas[:10]
-                categorias_barras = [cat[0].replace('_', ' ').title() for cat in top_10]
-                montos_barras = [cat[1] for cat in top_10]
-                
-                y_pos = np.arange(len(categorias_barras))
-                colors_barras = plt.cm.viridis(np.linspace(0, 1, len(categorias_barras)))
-                bars = ax2.barh(y_pos, montos_barras, color=colors_barras)
-                ax2.set_yticks(y_pos)
-                ax2.set_yticklabels(categorias_barras, fontsize=9)
-                ax2.set_xlabel(_('Monto ($)'), fontweight='bold')
-                ax2.set_title(_('Top 10 Categorías por Monto Gastado'), fontsize=12, fontweight='bold', pad=10)
-                
-                for bar, monto in zip(bars, montos_barras):
-                    width = bar.get_width()
-                    ax2.text(width + (max(montos_barras) * 0.01), bar.get_y() + bar.get_height()/2,
-                            f'${monto:,.0f}', ha='left', va='center', fontsize=8, fontweight='bold')
-                
+                top = ordenadas[:10]
+                nombres = [n for n, _v in top]
+                montos = [v for _n, v in top]
+                y = np.arange(len(nombres))
+                barras = ax2.barh(y, montos, color=plt.cm.viridis(np.linspace(0, 1, len(nombres))))
+                ax2.set_yticks(y)
+                ax2.set_yticklabels(nombres, fontsize=9)
+                ax2.invert_yaxis()
+                ax2.set_xlabel(_('Monto'), fontweight='bold')
+                ax2.set_xlim(0, max(montos) * 1.2)
+                ax2.set_title(_('Gastos por categoría'), fontsize=12, fontweight='bold', pad=10)
+                ax2.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _p: f'{v:,.0f}'.replace(',', '.')))
+                for barra, monto in zip(barras, montos):
+                    ax2.text(barra.get_width() + max(montos) * 0.01, barra.get_y() + barra.get_height() / 2,
+                             m(monto), ha='left', va='center', fontsize=8, fontweight='bold')
                 fig.tight_layout(pad=3.0)
-                
-                graphic_buffer = BytesIO()
-                fig.savefig(graphic_buffer, format='png', dpi=150, bbox_inches='tight', 
-                        facecolor='#f8f9fa', edgecolor='none')
-                graphic_buffer.seek(0)
-                
-                from reportlab.platypus import Image
-                elements.append(Paragraph(_("ANÁLISIS VISUAL DE GASTOS"), self.estilo_subtitulo))
-                elements.append(Image(graphic_buffer, width=6.5*inch, height=5*inch))
+
+                imagen = BytesIO()
+                fig.savefig(imagen, format='png', dpi=150, bbox_inches='tight', facecolor='white', edgecolor='none')
+                imagen.seek(0)
+                elements.append(Image(imagen, width=6.5*inch, height=5*inch))
                 elements.append(Spacer(1, 15))
-                
-                print("✅ Gráficos de matplotlib generados exitosamente")
-                
-            except ImportError:
-                print("⚠️ matplotlib no disponible. Generando reporte sin gráficos.")
             except Exception as e:
                 print(f"⚠️ Error al generar gráfico: {e}. Continuando sin gráfico.")
 
-            # Tabla detallada
-            elements.append(Paragraph(_("DISTRIBUCIÓN DETALLADA DE GASTOS"), self.estilo_subtitulo))
-            
-            data_gastos = [[_('Categoría'), _('Monto'), _('Porcentaje')]]
-            
-            for categoria, monto in categorias_ordenadas:
-                porcentaje = (monto / total_gastos * 100) if total_gastos > 0 else 0
-                data_gastos.append([
-                    categoria.replace('_', ' ').title(),
-                    f"${monto:,.0f}",
-                    f"{porcentaje:.1f}%"
-                ])
-            
-            data_gastos.append([
-                _('TOTAL GASTOS'),
-                f"${total_gastos:,.0f}",
-                '100%'
-            ])
-            
-            from reportlab.lib import colors as rl_colors
-            
-            tabla_gastos = Table(data_gastos, colWidths=[3*inch, 1.5*inch, 1.5*inch])
-            tabla_gastos.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), rl_colors.HexColor('#e74c3c')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), rl_colors.white),
-                ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-                ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+            # Detalle
+            elements.append(Paragraph(_("DETALLE POR CATEGORÍA"), self.estilo_subtitulo))
+            data = [[_('Categoría'), _('Monto'), _('Participación')]]
+            for nombre, monto in ordenadas:
+                data.append([nombre, m(monto), pct(monto, total_gastos)])
+            data.append([_('TOTAL GASTOS'), m(total_gastos), '100%'])
+            t = Table(data, colWidths=[3.4*inch, 1.6*inch, 1.2*inch])
+            t.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
                 ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
                 ('FONTSIZE', (0, 0), (-1, -1), 9),
-                ('BACKGROUND', (0, -1), (-1, -1), rl_colors.HexColor('#c0392b')),
-                ('TEXTCOLOR', (0, -1), (-1, -1), rl_colors.white),
-                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-                ('GRID', (0, 0), (-1, -1), 0.5, rl_colors.grey),
+                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#ecf0f1')),
             ]))
-            elements.append(tabla_gastos)
-            elements.append(Spacer(1, 20))
+            elements.append(t)
+            elements.append(Spacer(1, 18))
 
-            # Análisis detallado
-            elements.append(Paragraph(_("ANÁLISIS DETALLADO"), self.estilo_subtitulo))
-            
-            categoria_mayor = categorias_ordenadas[0] if categorias_ordenadas else ('N/A', 0)
-            top_3 = categorias_ordenadas[:3]
-            porcentaje_top_3 = sum(monto for _, monto in top_3) / total_gastos * 100 if total_gastos > 0 else 0
-            
-            gasto_promedio = total_gastos / len(gastos_por_categoria) if gastos_por_categoria else 0
-            porcentaje_mayor = (categoria_mayor[1] / total_gastos * 100) if total_gastos > 0 else 0
-            
-            # ── i18n: labels extraídos de la f-string (DT-37 F4 parte 4) ──
-            lbl_total_gastos = _('Total de Gastos Analizados:')
-            lbl_cat_mayor = _('Categoría con Mayor Gasto:')
-            lbl_dominancia = _('Dominancia de Categoría Principal:')
-            lbl_del_total = _('del total')
-            lbl_top3 = _('Porcentaje de Top 3 Categorías:')
-            lbl_num_cat = _('Número de Categorías:')
-            lbl_gasto_prom = _('Gasto Promedio por Categoría:')
-            
-            analisis_texto = f"""
-            <b>{lbl_total_gastos}</b> ${total_gastos:,.0f}<br/>
-            <b>{lbl_cat_mayor}</b> {categoria_mayor[0].replace('_', ' ').title()} (${categoria_mayor[1]:,.0f})<br/>
-            <b>{lbl_dominancia}</b> {porcentaje_mayor:.1f}% {lbl_del_total}<br/>
-            <b>{lbl_top3}</b> {porcentaje_top_3:.1f}% {lbl_del_total}<br/>
-            <b>{lbl_num_cat}</b> {len(gastos_por_categoria)}<br/>
-            <b>{lbl_gasto_prom}</b> ${gasto_promedio:,.0f}
-            """
-            elements.append(Paragraph(analisis_texto, self.styles['Normal']))
-            elements.append(Spacer(1, 15))
+            # Indicadores
+            elements.append(Paragraph(_("INDICADORES"), self.estilo_subtitulo))
+            ventas = datos['total_ventas']
+            mayor = ordenadas[0]
+            top3 = sum(v for _n, v in ordenadas[:3])
+            indicadores = [
+                [_('Total de gastos'), m(total_gastos)],
+                [_('Ventas netas del período'), m(ventas)],
+                [_('Gastos sobre ventas netas'), pct(total_gastos, ventas)],
+                [_('Categoría de mayor participación'), f"{mayor[0]} ({pct(mayor[1], total_gastos)})"],
+                [_('Participación de las 3 categorías principales'), pct(top3, total_gastos)],
+            ]
+            ti = Table(indicadores, colWidths=[3.4*inch, 2.8*inch])
+            ti.setStyle(TableStyle([('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+                                    ('FONTSIZE', (0, 0), (-1, -1), 9.5),
+                                    ('LINEBELOW', (0, 0), (-1, -1), 0.25, colors.HexColor('#dddddd'))]))
+            elements.append(ti)
 
-            # Recomendaciones
-            elements.append(Paragraph(_("RECOMENDACIONES ESTRATÉGICAS"), self.estilo_subtitulo))
-            
-            recomendaciones = self._generar_recomendaciones_gastos(gastos_por_categoria, total_gastos)
-            for recomendacion in recomendaciones:
-                elements.append(Paragraph(f"• {recomendacion}", self.styles['Normal']))
+            # Notas
+            elements.append(Spacer(1, 16))
+            elements.append(Paragraph(_("NOTAS"), self.estilo_subtitulo))
+            notas = [_('Incluye los gastos operacionales y los otros gastos del Estado de Resultados del mismo período; los totales coinciden con ese reporte.')]
+            if nota_proveedores:
+                notas.append(nota_proveedores)
+            for i, nota in enumerate(notas, 1):
+                elements.append(Paragraph(f'{i}. ' + nota, estilo_nota))
 
-            elements.append(Spacer(1, 30))
-            elements.append(Paragraph(_("Generado el: %(fecha)s") % {'fecha': datetime.now().strftime('%d/%m/%Y %H:%M')}, 
-                                    ParagraphStyle('Footer', parent=self.styles['Normal'], fontSize=8, textColor=rl_colors.gray)))
-
+            elements += self._pie_formal()
             doc.build(elements)
             buffer.seek(0)
-            print(f"✅ Análisis de gastos con gráficos generado exitosamente. Tamaño: {buffer.getbuffer().nbytes} bytes")
             return buffer
 
         except Exception as e:
             print(f"❌ Error en generar_reporte_analisis_gastos: {str(e)}")
             import traceback
             traceback.print_exc()
-            
+
             error_buffer = BytesIO()
             c = canvas.Canvas(error_buffer, pagesize=A4)
             c.drawString(100, 800, _("ERROR AL GENERAR REPORTE DE GASTOS"))
@@ -1370,237 +845,8 @@ class GeneradorReportes:
             error_buffer.seek(0)
             return error_buffer
 
-    def _obtener_gastos_por_categoria(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Obtiene gastos agrupados por categoría - CON FILTRO MULTI-TENANT"""
-        try:
-            # ✅ FILTRAR POR TENANT
-            from models import PagoIndividual
-            
-            pagos = PagoIndividual.query.filter(
-                PagoIndividual.fecha_pago.between(fecha_inicio, fecha_fin),
-                PagoIndividual.panaderia_id == panaderia_id
-            ).all()
-            
-            gastos = {}
-            for pago in pagos:
-                categoria = pago.categoria or 'Otros'
-                gastos[categoria] = gastos.get(categoria, 0) + pago.monto
-            
-            # ✅ INYECCIÓN: Agregar Bajas de Inventario como categoría de gasto
-            # El gráfico de torta y la tabla la mostrarán automáticamente.
-            try:
-                total_bajas = self._obtener_bajas_periodo(panaderia_id, fecha_inicio, fecha_fin)
-                if total_bajas > 0:
-                    categoria_bajas = _("Pérdidas por Baja de Inventario")
-                    gastos[categoria_bajas] = gastos.get(categoria_bajas, 0) + total_bajas
-            except Exception as e_bajas:
-                print(f"Error al agregar bajas a gastos por categoría: {e_bajas}")
-            
-            return gastos
-        except Exception as e:
-            print(f"Error al obtener gastos por categoría: {e}")
-            return {}
-
-    def _generar_recomendaciones_gastos(self, gastos_por_categoria, total_gastos):
-            """Genera recomendaciones inteligentes basadas en los gastos"""
-            recomendaciones = []
-            
-            if not gastos_por_categoria:
-                return [_("No hay suficientes datos para generar recomendaciones.")]
-            
-            # Encontrar la categoría con mayor gasto
-            categoria_mayor = max(gastos_por_categoria.items(), key=lambda x: x[1])
-            porcentaje_mayor = (categoria_mayor[1] / total_gastos * 100) if total_gastos > 0 else 0
-            
-            # Recomendación basada en la categoría con mayor gasto
-            if porcentaje_mayor > 50:
-                recomendaciones.append(_("La categoría '%(cat)s' representa el %(pct).1f%% de tus gastos totales. Considera optimizar esta área.") % {'cat': categoria_mayor[0].replace('_', ' ').title(), 'pct': porcentaje_mayor})
-            
-            # Recomendación si hay muchas categorías con montos similares
-            if len(gastos_por_categoria) >= 5:
-                recomendaciones.append(_("Tus gastos están distribuidos en múltiples categorías. Esto indica una buena diversificación."))
-            
-            # Recomendación general de análisis
-            if total_gastos > 1000000:  # Si los gastos superan 1 millón
-                recomendaciones.append(_("Tus gastos totales son significativos. Recomendamos revisar contratos y negociar mejores términos con proveedores."))
-            
-            # Recomendación de categorías específicas
-            categorias_altas = {cat: monto for cat, monto in gastos_por_categoria.items() if monto > total_gastos * 0.2}
-            for cat, monto in categorias_altas.items():
-                if cat not in [categoria_mayor[0]]:
-                    porcentaje = (monto / total_gastos * 100)
-                    recomendaciones.append(_("La categoría '%(cat)s' representa el %(pct).1f%% de tus gastos. Vale la pena revisarla.") % {'cat': cat.replace('_', ' ').title(), 'pct': porcentaje})
-            
-            if not recomendaciones:
-                recomendaciones.append(_("Tus gastos parecen estar bien distribuidos. Continúa con el monitoreo regular."))
-            
-            return recomendaciones[:4]  # Máximo 4 recomendaciones
-        
-        
-    def _agregar_analisis_flujo_tesoreria(self, elements, datos):
-        """Agrega el análisis de flujo al reporte"""
-        metricas = datos['metricas']
-        
-        _positivo = _('positivo') if metricas['flujo_neto_total'] >= 0 else _('negativo')
-        _pct_dias = (metricas['dias_positivos']/metricas['dias_analizados']*100) if metricas['dias_analizados'] > 0 else 0
-        analisis_texto = _(
-            "<b>Análisis de Flujo:</b><br/>"
-            "- El flujo neto del período es <b>%(estado)s</b>.<br/>"
-            "- El %(pct)s%% de los días tuvo flujo positivo.<br/>"
-            "- El saldo de caja final es de <b>$%(saldo)s</b>."
-        ) % {
-            'estado': _positivo,
-            'pct': f"{_pct_dias:.1f}",
-            'saldo': f"{metricas['saldo_final']:,.0f}",
-        }
-        elements.append(Paragraph(analisis_texto, self.styles['Normal']))
-
-    def _agregar_detalle_movimientos_tesoreria(self, elements, datos):
-        """Agrega el detalle de movimientos al reporte"""
-        movimientos = datos['movimientos']
-        
-        if not movimientos:
-            elements.append(Paragraph(_("No hay movimientos para mostrar."), self.styles['Normal']))
-            return
-
-        # Crear tabla de movimientos
-        data = [[_('Fecha'), _('Concepto'), _('Referencia'), _('Ingresos'), _('Egresos'), _('Saldo')]]
-        saldo_acumulado = 0
-
-        for movimiento in movimientos:
-            fecha, concepto, referencia, ingresos, egresos, tipo = movimiento
-            saldo_acumulado += ingresos - egresos
-            data.append([
-                fecha.strftime('%d/%m/%Y'),
-                concepto,
-                referencia or '-',
-                f"${ingresos:,.0f}" if ingresos > 0 else "$0",
-                f"${egresos:,.0f}" if egresos > 0 else "$0",
-                f"${saldo_acumulado:,.0f}"
-            ])
-
-        # Totales (fuera del for, una sola vez)
-        total_ingresos = sum(mov[3] for mov in movimientos)
-        total_egresos = sum(mov[4] for mov in movimientos)
-        data.append([
-            _('TOTALES'), '', '', 
-            f"${total_ingresos:,.0f}", 
-            f"${total_egresos:,.0f}", 
-            f"${saldo_acumulado:,.0f}"
-        ])
-
-        # Crear y agregar tabla (fuera del for, una sola vez)
-        tabla = Table(data, colWidths=[0.8*inch, 2.2*inch, 1.2*inch, 1.0*inch, 1.0*inch, 1.2*inch])
-        tabla.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, 0), 8),
-            ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-            ('FONTNAME', (0, 1), (-1, -2), 'Helvetica'),
-            ('FONTSIZE', (0, 1), (-1, -1), 7),
-            ('ALIGN', (0, 1), (2, -1), 'LEFT'),
-            ('ALIGN', (3, 1), (-1, -1), 'RIGHT'),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-            ('BACKGROUND', (0, 1), (-1, -2), colors.HexColor('#f8f9fa')),
-            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#34495e')),
-            ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, -1), (-1, -1), 8),
-        ]))
-        elements.append(tabla)
-
-    def _agregar_recomendaciones_tesoreria(self, elements, datos):
-        """Agrega recomendaciones estratégicas basadas en el análisis"""
-        metricas = datos['metricas']
-        recomendaciones = []
-
-        # Análisis de saldo
-        if metricas['saldo_final'] < 0:
-            recomendaciones.append("• " + _("<b>Atención:</b> Saldo negativo detectado. Se recomienda revisar gastos operativos y considerar ajustes en el flujo de efectivo."))
-        elif metricas['saldo_final'] < 100000:  # Umbral ajustable según tu negocio
-            recomendaciones.append("• " + _("<b>Monitoreo:</b> Saldo bajo identificado. Se sugiere vigilancia cercana del flujo de caja en los próximos días."))
-
-        # Análisis de consistencia de flujo
-        if metricas['dias_analizados'] > 0:
-            porcentaje_positivo = (metricas['dias_positivos'] / metricas['dias_analizados']) * 100
-            if porcentaje_positivo < 50:
-                recomendaciones.append("• " + _("<b>Oportunidad:</b> Menos de la mitad de los días muestran flujo positivo. Evaluar estrategias para mejorar la consistencia de ingresos."))
-            elif porcentaje_positivo > 80:
-                recomendaciones.append("• " + _("<b>Fortalecimiento:</b> Alta consistencia en flujos positivos. Considerar oportunidades de reinversión o crecimiento."))
-
-        # Recomendación general basada en el volumen
-        if metricas['total_movimientos'] < 10:
-            recomendaciones.append("• " + _("<b>Observación:</b> Baja actividad transaccional en el período. Validar completitud de registros."))
-        
-        # Mensaje final positivo si no hay alertas críticas
-        if not recomendaciones:
-            recomendaciones.append("• " + _("<b>Estabilidad:</b> La posición de tesorería se mantiene estable. Continuar con las prácticas actuales de gestión."))
-
-        # Agregar todas las recomendaciones
-        for rec in recomendaciones:
-            elements.append(Paragraph(rec, self.styles['Normal']))
-
         # ========================================== NUEVAS FUNCIONES PARA REPORTE UNIFICADO DE TESORERÍA ===========================================
 
-    def _obtener_datos_tesoreria_combinados(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Obtiene datos combinados de tesorería - CON FILTRO MULTI-TENANT"""
-        try:
-            # ✅ FILTRAR POR TENANT
-            movimientos = self._obtener_movimientos_periodo(panaderia_id, fecha_inicio, fecha_fin)
-            flujo_data = self._obtener_flujo_caja_periodo(panaderia_id, fecha_inicio, fecha_fin)
-            
-            # Calcular totales
-            total_ingresos = sum(m[3] for m in movimientos) if movimientos else 0
-            total_egresos = sum(m[4] for m in movimientos) if movimientos else 0
-            saldo_final = total_ingresos - total_egresos
-            
-            return {
-                'movimientos': movimientos,
-                'flujo_data': flujo_data,
-                'total_ingresos': total_ingresos,
-                'total_egresos': total_egresos,
-                'saldo_final': saldo_final,
-                'total_movimientos': len(movimientos) if movimientos else 0
-            }
-        except Exception as e:
-            print(f"Error al obtener datos de tesorería: {e}")
-            return {
-                'movimientos': [],
-                'flujo_data': [],
-                'total_ingresos': 0,
-                'total_egresos': 0,
-                'saldo_final': 0,
-                'total_movimientos': 0
-            }
-
-    def _agregar_resumen_ejecutivo_tesoreria(self, elements, datos):
-        """Agrega el resumen ejecutivo al reporte"""
-        metricas = datos['metricas']
-        
-        _pct_dias_pos = (metricas['dias_positivos']/metricas['dias_analizados']*100) if metricas['dias_analizados'] > 0 else 0
-        resumen_texto = _(
-            "<b>Total Ingresos:</b> $%(ingresos)s<br/>"
-            "<b>Total Egresos:</b> $%(egresos)s<br/>"
-            "<b>Saldo Final:</b> $%(saldo)s<br/>"
-            "<b>Flujo Neto Total:</b> $%(flujo)s<br/>"
-            "<b>Días Analizados:</b> %(dias)s<br/>"
-            "<b>Días con Flujo Positivo:</b> %(dias_pos)s (%(pct_pos)s%%)<br/>"
-            "<b>Total Movimientos:</b> %(total_mov)s"
-        ) % {
-            'ingresos': f"{metricas['total_ingresos']:,.0f}",
-            'egresos': f"{metricas['total_egresos']:,.0f}",
-            'saldo': f"{metricas['saldo_final']:,.0f}",
-            'flujo': f"{metricas['flujo_neto_total']:,.0f}",
-            'dias': metricas['dias_analizados'],
-            'dias_pos': metricas['dias_positivos'],
-            'pct_pos': f"{_pct_dias_pos:.1f}",
-            'total_mov': metricas['total_movimientos'],
-        }
-        elements.append(Paragraph(resumen_texto, self.styles['Normal']))
-
-    
     def _generar_reporte_error(self, mensaje):
         """Genera un PDF de error mínimo"""
         buffer = BytesIO()
