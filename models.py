@@ -2506,6 +2506,7 @@ class DepositoBancario(db.Model):
             'monto': self.monto,
             'descripcion': self.descripcion,
             'referencia': self.referencia,
+            'banco': self.banco,
             'cuenta_bancaria': self.cuenta_bancaria,
             'metodo_deposito': self.metodo_deposito,
             'estado': self.estado,

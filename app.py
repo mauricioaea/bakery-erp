@@ -10546,6 +10546,7 @@ def editar_deposito_bancario(deposito_id):
             hoy = date.today()
             if fecha_deposito > hoy:
                 return jsonify({'success': False, 'error': 'No se pueden registrar depósitos con fecha futura. La fecha debe ser hoy o anterior.'}), 400
+            deposito.fecha_deposito = fecha_deposito
         if 'monto' in data:
             monto = float(data['monto'])
             if not monto > 0:
@@ -10555,6 +10556,8 @@ def editar_deposito_bancario(deposito_id):
             deposito.descripcion = data['descripcion']
         if 'referencia' in data:
             deposito.referencia = data['referencia']
+        if 'banco' in data:
+            deposito.banco = data['banco']
         if 'cuenta_bancaria' in data:
             deposito.cuenta_bancaria = data['cuenta_bancaria']
         if 'metodo_deposito' in data:

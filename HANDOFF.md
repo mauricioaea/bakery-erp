@@ -66,7 +66,7 @@
 ### 📋 Próximos pasos
 
 1. **Producción (servidor):** correr `python _migrar_tenants.py` (sin la tabla `documentos_emitidos` los 6 reportes contables fallan) y diagnosticar `tenant_1` antes de limpiarlo allá.
-2. **DTs MEDIAS antes de Docker** (sección 7): fecha UTC con `toISOString()`, editar depósito sin banco, `ConfiguracionProduccion` sin `panaderia_id`, llaves foráneas de `tenant_1`.
+2. **DTs MEDIAS antes de Docker** (sección 7): llaves foráneas de `tenant_1`; al montar Docker, zona horaria del servidor.
 3. **Fase G — Dockerización** (~22-32 h).
 4. **Features en espera (decisión de Mauricio):** factura electrónica (plan fases 0-4, proveedor intercambiable), encargos con abono, paso "Decorar"/nombre de Toppings.
 ▲▲▲ FIN DE LA SECCIÓN 1 ▲▲▲
@@ -283,6 +283,9 @@ c36bbca docs: HANDOFF v9.13 + bitacora sesion 8 Nov (F3 logging cerrada)
 Cerradas del 18 al 26 Dic:
 
 Prioridad	DT	Descripción	Commit
+✅ MEDIA	DT-MEDIA-fecha-UTC-toISOString	fechaLocalISO() en static/js/fecha-local.js (layout + POS); 29 usos cambiados.	5f62131
+✅ MEDIA	DT-MEDIA-editar-deposito-fecha-banco	Editar depósito guarda fecha y banco; to_dict() devuelve el banco y el modal lo muestra.	(este commit)
+✅ MEDIA	DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id	Rutas huérfanas /configurar_stock y /api/configuracion_stock retiradas con su template.	663d4e6, 971269c
 ✅ ALTA	Botones sin funcionar (extra_js)	reportes.html, mi_perfil.html y ventas_del_dia.html ponían su JS en un bloque que layout_erp.html no tiene (desde 8f663f0).	1cf4467
 ✅ ALTA	Gestión de Clientes accesible	Rutas de tenants exclusivas de super_admin.	070ee88
 ✅ MEDIA	DT-MEDIA-Migrar-produccion_diaria	En layout con clases pd-*.	30f3988
@@ -356,7 +359,7 @@ Prioridad	DT	Descripción	Estimación
 🟢 BAJA | DT-BAJA-i18n-templates-externos | `dashboard_externos.html` y otros no tienen `{{ _() }}` en sus cadenas. | ~30 min |
 🟢 BAJA | DT-BAJA-Auditar-permisos-personalizados | Auditar `permisos_requeridos()` en `app.py` para confirmar que prioriza `permisos_usuario` sobre el rol. | ~30 min |
 🟢 BAJA | DT-BAJA-Banner-demo-tapa-offcanvas | El banner amarillo del demo (solo en tenant_27) tapa el offcanvas del carrito móvil. | ~15 min |
-🟢 BAJA | DT-BAJA-Auditar-configurar_stock | Confirmado huérfano: `/configurar_stock/<id>` (`app.py:6314`) + `configurar_stock.html` solo se abren por URL; `produccion_diaria` usa `configurar_stock_producto`. Retirar con aprobación. | ~15 min |
+✅ | ~~DT-BAJA-Auditar-configurar_stock~~ (retirada 663d4e6, 971269c) | Confirmado huérfano: `/configurar_stock/<id>` (`app.py:6314`) + `configurar_stock.html` solo se abren por URL; `produccion_diaria` usa `configurar_stock_producto`. Retirar con aprobación. | ~15 min |
 🟢 BAJA | DT-Fase E-6 | Mojibake en commit messages (usar VS Code para guardar el _commit_msg.txt en UTF-8). | ~5 min |
 🟢 BAJA	DT-Fase E-6	Mojibake en commit messages (CMD).	~5 min
 🟢 BAJA	DT-nueva-BAJA-F2.6	Post-Docker: auditar WSGI basicConfig.	~30 min
@@ -367,8 +370,8 @@ Prioridad	DT	Descripción	Estimación
 🆕 DTs nuevas (10-18 Dic) — con sesión objetivo
 | Prioridad | DT | Descripción | Estimación | Sesión objetivo |
 |---|---|---|---|---|
-| 🟡 MEDIA | DT-MEDIA-fecha-UTC-toISOString | `new Date().toISOString()` devuelve la fecha UTC: desde las 7 p. m. en Colombia propone el día siguiente. 10 archivos (templates + `static/js`). | ~1-2 h | Antes de Docker |
-| 🟡 MEDIA | DT-MEDIA-editar-deposito-fecha-banco | Editar un depósito no guarda el banco; `to_dict()` tampoco lo devuelve (la fecha ya se guarda, `app.py` ~10604; volver a probar). | ~45 min | Antes de Docker |
+| ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-fecha-UTC-toISOString~~ (cerrada 5f62131) | `new Date().toISOString()` devuelve la fecha UTC: desde las 7 p. m. en Colombia propone el día siguiente. 10 archivos (templates + `static/js`). | ~1-2 h | Antes de Docker |
+| ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-editar-deposito-fecha-banco~~ (cerrada) | Editar un depósito no guarda el banco; `to_dict()` tampoco lo devuelve (la fecha ya se guarda, `app.py` ~10604; volver a probar). | ~45 min | Antes de Docker |
 | 🟡 MEDIA | DT-MEDIA-tenant_1-integridad | BD local limpia el 26 Dic (ver sección 3). Falta: (1) diagnosticar y limpiar tenant_1 en el servidor de producción; (2) tenant_1 tiene solo 9 llaves foráneas frente a 74-77 de los demás tenants. | ~1-2 h | Antes de Docker |
 | 🟢 BAJA | DT-BAJA-Semillas-fijo | "Panadería Semillas" escrito fijo en `gestion_financiera.html:375` y `static/js/pos-moderno.js:31`. Quitar también "Volver al Dashboard" (`gestion_financiera.html:377`). | ~10 min | Fase G-Responsive |
 | 🟢 BAJA | DT-BAJA-api-cierre_diario | `static/js/pos-moderno.js` (líneas 1585 y 1691) llama a `/api/cierre_diario/...`, que no existe. | ~20 min | Fase G-Responsive |
@@ -380,7 +383,8 @@ Prioridad	DT	Descripción	Estimación
 | Prioridad | DT | Descripción | Estimación | Sesión objetivo |
 |---|---|---|---|---|
 | 🔴 ALTA | DT-ALTA-migrar-produccion | En el servidor de producción correr `python _migrar_tenants.py` tras desplegar: sin `documentos_emitidos` los 6 reportes contables (ER, TES, CB, AG, HP, HD) fallan. Luego `_test_tenant_schema.py` por tenant. | ~15 min | Al desplegar |
-| 🟡 MEDIA | DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id | `ConfiguracionProduccion(receta_id=...)` sin `panaderia_id` (NOT NULL) en `configurar_stock` (`app.py` ~6327) y `api_configuracion_stock` (~6427): probable 500 con receta sin configuración. Probar en tenant de pruebas antes de corregir. | ~30 min | Antes de Docker |
+| ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id~~ (cerrada 971269c) | `ConfiguracionProduccion(receta_id=...)` sin `panaderia_id` (NOT NULL) en `configurar_stock` (`app.py` ~6327) y `api_configuracion_stock` (~6427): probable 500 con receta sin configuración. Probar en tenant de pruebas antes de corregir. | ~30 min | Antes de Docker |
+| 🟡 MEDIA | DT-MEDIA-zona-horaria-servidor | El servidor usa su hora local (`date.today()`, `datetime.now()`), p. ej. al rechazar depósitos con fecha futura y en los reportes. En Docker el contenedor arranca en UTC: fijar `TZ=America/Bogota` (o zona por tenant para multi-país). | ~1 h | Fase G — Docker |
 | 🟢 BAJA | DT-BAJA-calcular_precio_receta | `/api/calcular_precio_receta` (`app.py` ~5199) y `Receta.calcular_precio_venta` (`models.py` ~1115) sin uso, con la fórmula vieja 45/45. Retirar con aprobación. | ~20 min | Limpieza |
 | 🟢 BAJA | DT-BAJA-filtro-round | `app.py` ~7700 define un filtro Jinja `round` propio que pisa el estándar (`1.8|round|int` da 1). | ~30 min | Limpieza |
 | 🟢 BAJA | DT-BAJA-unidad-stock-ingredientes | El stock de ingredientes se guarda en gramos/ml aunque `unidad_medida` diga kg/litro/unidad. Funciona, pero confunde al leer la BD. | ~1 h (diagnóstico) | Post-lanzamiento |
@@ -634,7 +638,7 @@ DTs BAJAS C/E (16 Nov)	✅ 16 Nov — C-3-resto implementada como feature (34b44
 ...
 | **DT críticas abiertas** | 0 |
 | **DT altas abiertas** | 1 (migrar-produccion: correr `_migrar_tenants.py` al desplegar) |
-| **DT medias abiertas** | 5 (IVA-por-producto, fecha-UTC-toISOString, editar-deposito-banco, tenant_1-integridad en producción, ConfiguracionProduccion-sin-panaderia_id) |
+| **DT medias abiertas** | 3 (IVA-por-producto, tenant_1-integridad en producción, zona-horaria-servidor para Docker) |
 | **DT bajas abiertas** | ver sección 7 (11 nuevas del 18-26 Dic). |
 | **Siguiente tarea** | DTs MEDIAS antes de Docker (sección 1, próximos pasos). |
 | **Working tree** | limpio. |
@@ -661,7 +665,7 @@ Dockerización	Fase G, ~22-32 h (post Fase F parte 2)
 📞 Cómo continuar en un chat nuevo
 Pegar este archivo como contexto inicial con esta instrucción:
 
-"Soy Mauricio, desarrollador de PanaderíaPro (Bakery ERP). Adjunto el HANDOFF.md v9.27 con el contexto actual. Por favor actúa como instructor guiando paso a paso, con la metodología del HANDOFF: un paso a la vez, diagnóstico antes de modificar, soluciones de raíz, verificación con psql/PowerShell Select-String, commit tras cada fix verificado. Al insertar bloques, muéstrame ANTES → DESPUÉS con número de línea exacto. Tú me das LUZ VERDE cuando los cambios estén 100% validados. Yo aplico los cambios en mi editor. "Primera tarea: **DTs MEDIAS antes de Docker** (sección 7): empezar por DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id. Empieza con un diagnóstico sin tocar nada y pídeme aprobación antes de cualquier cambio. El working tree está limpio."
+"Soy Mauricio, desarrollador de PanaderíaPro (Bakery ERP). Adjunto el HANDOFF.md v9.27 con el contexto actual. Por favor actúa como instructor guiando paso a paso, con la metodología del HANDOFF: un paso a la vez, diagnóstico antes de modificar, soluciones de raíz, verificación con psql/PowerShell Select-String, commit tras cada fix verificado. Al insertar bloques, muéstrame ANTES → DESPUÉS con número de línea exacto. Tú me das LUZ VERDE cuando los cambios estén 100% validados. Yo aplico los cambios en mi editor. "Primera tarea: **DTs MEDIAS antes de Docker** (sección 7): empezar por las llaves foráneas de tenant_1 (DT-MEDIA-tenant_1-integridad). Empieza con un diagnóstico sin tocar nada y pídeme aprobación antes de cualquier cambio. El working tree está limpio."
 ▲▲▲ FIN DE LA SECCIÓN 12 ▲▲▲
 
 ▼▼▼ INICIO DE LA SECCIÓN 13 (AQUÍ SE ACTUALIZA EL ROADMAP) ▼▼▼
