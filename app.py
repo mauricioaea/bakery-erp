@@ -6310,45 +6310,6 @@ def calcular_ventas_ultima_semana(nombre_receta):
         logger.info(f"Error calculando ventas semana: {e}")
         return 0
     
-# ✅ NUEVO: Ruta para configurar stock mínimo por receta
-@app.route('/configurar_stock/<int:receta_id>', methods=['GET', 'POST'])
-@login_required
-@modulo_requerido('produccion')
-@tenant_required
-def configurar_stock(receta_id):
-    """Configurar stock objetivo y parámetros para una receta"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    receta = Receta.query.filter_by(id=receta_id, panaderia_id=current_user.panaderia_id).first_or_404()
-    config = ConfiguracionProduccion.query.filter_by(receta_id=receta_id, panaderia_id=current_user.panaderia_id).first()
-    
-    if not config:
-        config = ConfiguracionProduccion(receta_id=receta_id)
-        db.session.add(config)
-        db.session.commit()
-    
-    if request.method == 'POST':
-        try:
-            config.stock_objetivo = int(request.form['stock_objetivo'])
-            config.porcentaje_critico = float(request.form['porcentaje_critico'])
-            config.porcentaje_bajo = float(request.form['porcentaje_bajo'])
-            config.porcentaje_medio = float(request.form['porcentaje_medio'])
-            config.tendencia_ventas = float(request.form.get('tendencia_ventas', 1.0))
-            config.fecha_actualizacion = datetime.now()
-            
-            db.session.commit()
-            flash(f'✅ Configuración de stock para "{receta.nombre}" actualizada', 'success')
-            return redirect(url_for('produccion_diaria'))
-            
-        except Exception as e:
-            flash(f'❌ Error al actualizar configuración: {str(e)}', 'error')
-    
-    return render_template('configurar_stock.html', receta=receta, config=config)
-
-# ✅ NUEVO: API para obtener configuración de stock
-
-
 @app.route('/api/historial_produccion')
 @login_required
 @modulo_requerido('produccion')
@@ -6413,29 +6374,6 @@ def api_historial_produccion():
         
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
-@app.route('/api/configuracion_stock/<int:receta_id>')
-@login_required
-@modulo_requerido('produccion')
-@tenant_required
-def api_configuracion_stock(receta_id):
-    """API para obtener configuración de stock de una receta"""
-    if 'user_id' not in session:
-        return jsonify({'error': 'No autorizado'}), 401
-    
-    config = ConfiguracionProduccion.query.filter_by(receta_id=receta_id, panaderia_id=current_user.panaderia_id).first()
-    if not config:
-        config = ConfiguracionProduccion(receta_id=receta_id)
-        db.session.add(config)
-        db.session.commit()
-    
-    return jsonify({
-        'stock_objetivo': config.stock_objetivo,
-        'porcentaje_critico': config.porcentaje_critico,
-        'porcentaje_bajo': config.porcentaje_bajo,
-        'porcentaje_medio': config.porcentaje_medio,
-        'tendencia_ventas': config.tendencia_ventas
-    })
-
 @app.route('/produccion/ordenar_produccion', methods=['POST'])
 @permisos_requeridos('produccion', 'gestionar')
 @login_required
