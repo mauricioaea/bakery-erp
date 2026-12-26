@@ -3808,7 +3808,7 @@ def exportar_xml_venta(venta_id):
         # Verificar que existan detalles
         if not detalles:
             flash('❌ No hay detalles de venta para generar el XML', 'error')
-            return redirect(request.referrer or url_for('ventas'))
+            return redirect(request.referrer or url_for('punto_venta'))
         
         # Obtener configuración del sistema
         config = obtener_configuracion_sistema()
@@ -3818,7 +3818,7 @@ def exportar_xml_venta(venta_id):
         
         if not xml_content:
             flash('❌ No se pudo generar el contenido XML', 'error')
-            return redirect(request.referrer or url_for('ventas'))
+            return redirect(request.referrer or url_for('punto_venta'))
         
         # 🆕 CREAR RESPUESTA CON HEADERS CORRECTOS PARA XML
         response = make_response(xml_content)
@@ -3832,7 +3832,7 @@ def exportar_xml_venta(venta_id):
         
     except Exception as e:
         flash(f'❌ Error generando XML: {str(e)}', 'error')
-        return redirect(request.referrer or url_for('ventas'))
+        return redirect(request.referrer or url_for('punto_venta'))
 
 # Función temporal para debug del XML
 @app.route('/api/debug-xml/<int:venta_id>')
@@ -3890,7 +3890,7 @@ def imprimir_factura_electronica(venta_id):
         # Verificar si es factura electrónica
         if venta.tipo_documento != 'ELECTRONICA':
             flash('⚠️ Esta venta no es una factura electrónica', 'warning')
-            return redirect(request.referrer or url_for('ventas'))
+            return redirect(request.referrer or url_for('punto_venta'))
         
         return render_template(
             'factura_electronica.html',
@@ -3903,7 +3903,7 @@ def imprimir_factura_electronica(venta_id):
         
     except Exception as e:
         flash(f'❌ Error generando factura: {str(e)}', 'error')
-        return redirect(request.referrer or url_for('ventas'))
+        return redirect(request.referrer or url_for('punto_venta'))
     
 @app.route('/recibo-pos/<int:venta_id>')
 @login_required
@@ -4983,124 +4983,6 @@ def detalle_receta(id):
     # ✅ CORREGIDO: Asegurar que la receta pertenezca al tenant actual
     receta = Receta.query.filter_by(id=id, panaderia_id=current_user.panaderia_id).first_or_404()
     return render_template('detalle_receta.html', receta=receta)
-
-@app.route('/producir_receta/<int:id>', methods=['GET', 'POST'])
-@login_required
-@permisos_requeridos('recetas', 'gestionar')
-@tenant_required  # ✅ NUEVO: Decorador multi-tenant
-def producir_receta(id):
-    """Producción de una receta - cálculo de ingredientes"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    # ✅ CORREGIDO: Asegurar que la receta pertenezca al tenant actual
-    receta = Receta.query.filter_by(id=id, panaderia_id=current_user.panaderia_id).first_or_404()
-    
-    if request.method == 'POST':
-        try:
-            cantidad = int(request.form['cantidad'])
-            
-                        # Verificar stock disponible (ingredientes + toppings)
-            ingredientes_insuficientes = []
-            for ingrediente in receta.ingredientes:
-                cantidad_necesaria = (ingrediente.cantidad_gramos / receta.unidades_obtenidas) * cantidad
-                if ingrediente.materia_prima.stock_actual < cantidad_necesaria:
-                    ingredientes_insuficientes.append({
-                        'nombre': ingrediente.materia_prima.nombre,
-                        'necesario': cantidad_necesaria,
-                        'disponible': ingrediente.materia_prima.stock_actual,
-                        'unidad': ingrediente.materia_prima.unidad_medida
-                    })
-            
-            # ✅ NUEVO: Validar stock de toppings
-            toppings_insuficientes = []
-            for topping in receta.toppings.filter_by(activo=True).all():
-                if topping.materia_prima_id:
-                    materia_prima_topping = topping.materia_prima
-                    if materia_prima_topping:
-                        # ✅ CORREGIDO (Opción A): gramos por lote × (cantidad_producir / unidades_obtenidas_receta).
-                        # Ejemplo: receta de 26 unidades, orden de 52 unidades → 450g × (52/26) = 900g.
-                        factor_escala = (cantidad / receta.unidades_obtenidas) if receta.unidades_obtenidas > 0 else 0
-                        cantidad_necesaria_topping = topping.cantidad_por_unidad * factor_escala
-                        if materia_prima_topping.stock_actual < cantidad_necesaria_topping:
-                            toppings_insuficientes.append({
-                                'nombre': materia_prima_topping.nombre,
-                                'necesario': cantidad_necesaria_topping,
-                                'disponible': materia_prima_topping.stock_actual,
-                                'unidad': materia_prima_topping.unidad_medida
-                            })
-            
-            if ingredientes_insuficientes or toppings_insuficientes:
-                return render_template('produccion.html', 
-                                     receta=receta,
-                                     cantidad=cantidad,
-                                     ingredientes_insuficientes=ingredientes_insuficientes,
-                                     toppings_insuficientes=toppings_insuficientes)
-            
-            # Crear registro de producción
-            orden_produccion = OrdenProduccion(
-                receta_id=receta.id,
-                cantidad_producir=cantidad,
-                estado='confirmada',
-                usuario_id=session['user_id'],
-                fecha_inicio=datetime.now(),
-                panaderia_id=current_user.panaderia_id  # ✅ NUEVO: Asignar panaderia_id
-            )
-            db.session.add(orden_produccion)
-            db.session.flush()  # Para obtener el ID
-            
-                        # Descontar ingredientes del inventario y registrar en historial
-            for ingrediente in receta.ingredientes:
-                cantidad_necesaria = (ingrediente.cantidad_gramos / receta.unidades_obtenidas) * cantidad
-                
-                # Actualizar stock
-                ingrediente.materia_prima.stock_actual -= cantidad_necesaria
-                
-                # Registrar en historial de inventario
-                movimiento = HistorialInventario(
-                    materia_prima_id=ingrediente.materia_prima.id,
-                    orden_produccion_id=orden_produccion.id,
-                    cantidad_utilizada=cantidad_necesaria,
-                    tipo_movimiento='produccion',
-                    panaderia_id=current_user.panaderia_id
-                )
-                db.session.add(movimiento)
-
-            # ✅ NUEVO: Descontar toppings del inventario y registrar en historial
-            for topping in receta.toppings.filter_by(activo=True).all():
-                if topping.materia_prima_id:
-                    materia_prima_topping = topping.materia_prima
-                    if materia_prima_topping:
-                        # ✅ CORREGIDO (Opción A): gramos por lote × factor de escala.
-                        # Ejemplo: receta de 26 unidades, orden de 52 unidades → 450g × (52/26) = 900g.
-                        factor_escala = (cantidad / receta.unidades_obtenidas) if receta.unidades_obtenidas > 0 else 0
-                        cantidad_necesaria_topping = topping.cantidad_por_unidad * factor_escala
-                        
-                        # Actualizar stock
-                        materia_prima_topping.stock_actual -= cantidad_necesaria_topping
-                        
-                        # Registrar en historial de inventario
-                        movimiento_topping = HistorialInventario(
-                            materia_prima_id=materia_prima_topping.id,
-                            orden_produccion_id=orden_produccion.id,
-                            cantidad_utilizada=cantidad_necesaria_topping,
-                            tipo_movimiento='produccion',
-                            panaderia_id=current_user.panaderia_id
-                        )
-                        db.session.add(movimiento_topping)
-            
-            db.session.commit()
-            flash(f'✅ Producción de {cantidad} unidades confirmada. Ingredientes descontados del inventario.', 'success')
-            return redirect(url_for('recetas'))
-            
-        except Exception as e:
-            db.session.rollback()
-            flash(f'❌ Error al procesar la producción: {str(e)}', 'error')
-            return redirect(url_for('producir_receta', id=id))
-    
-    # GET request - mostrar formulario de producción
-    cantidad = request.args.get('cantidad', receta.unidades_obtenidas, type=int)
-    return render_template('produccion.html', receta=receta, cantidad=cantidad)
 
 @app.route('/api/calcular_ingredientes/<int:id>')
 @login_required
@@ -7252,7 +7134,7 @@ def imprimir_factura(factura_id):
         
     except Exception as e:
         flash(f'❌ Error generando documento: {str(e)}', 'error')
-        return redirect(request.referrer or url_for('ventas'))
+        return redirect(request.referrer or url_for('punto_venta'))
     
 # En app.py - NUEVAS RUTAS PARA PRODUCTOS EXTERNOS
 
