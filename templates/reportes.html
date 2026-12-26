@@ -252,8 +252,8 @@
                 <div class="reporte-card unificado">
                     <h3>📋 {{ _('Reporte Unificado de Tesorería') }}</h3>
                     <p>
-                        <strong>{{ _('Integración de Estados Financieros') }}</strong><br>
-                        {{ _('Combina el Libro Mayor con el Estado de Flujos de Efectivo para análisis completo de liquidez.') }}
+                        <strong>{{ _('Flujo de efectivo del período') }}</strong><br>
+                        {{ _('Ingresos por ventas, egresos por compras de inventario y gastos operacionales, y flujo neto de caja.') }}
                     </p>
                     <div class="acciones">
                         <button class="btn btn-purple btn-sm w-100" onclick="generarReporteConsolidado()">
@@ -270,7 +270,7 @@
                     <h3>📈 {{ _('Estado de Resultados') }}</h3>
                     <p>
                         <strong>{{ _('Pérdidas y Ganancias') }}</strong><br>
-                        {{ _('Muestra ingresos, gastos y resultado neto del período. Esencial para declaraciones de impuestos.') }}
+                        {{ _('Ventas netas, costo de ventas, utilidad bruta, gastos operacionales y resultado del período. Base para la preparación de declaraciones tributarias.') }}
                     </p>
                     <div class="acciones">
                         <button class="btn btn-primary btn-sm" onclick="generarReporte('estado_resultados')">
@@ -284,7 +284,7 @@
                     <h3>🏦 {{ _('Conciliación Bancaria') }}</h3>
                     <p>
                         <strong>{{ _('Conciliación de Saldos') }}</strong><br>
-                        {{ _('Compara saldos del sistema con extractos bancarios. Esencial para auditorías.') }}
+                        {{ _('Compara el saldo en libros con el extracto bancario e identifica las partidas conciliatorias.') }}
                     </p>
                     <div class="acciones">
                         <button class="btn btn-primary btn-sm" onclick="abrirModalConciliacion()">
@@ -296,8 +296,8 @@
                 <div class="reporte-card contable">
                     <h3>📊 {{ _('Análisis de Gastos') }}</h3>
                     <p>
-                        <strong>{{ _('Distribución de Costos') }}</strong><br>
-                        {{ _('Gráficos y análisis de gastos por categoría. Identifica áreas de optimización.') }}
+                        <strong>{{ _('Distribución de gastos') }}</strong><br>
+                        {{ _('Gastos operacionales por categoría, con su participación porcentual en el total.') }}
                     </p>
                     <div class="acciones">
                         <button class="btn btn-primary btn-sm" onclick="generarReporte('analisis_gastos')">

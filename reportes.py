@@ -77,206 +77,368 @@ class GeneradorReportes:
         
         return "PANADERIA - POS"  # Fallback
     
+    # =========================================================================
+    # DATOS DEL PERÍODO — una sola fuente para Estado de Resultados y Tesorería
+    # =========================================================================
+    # Regla contable: cada hecho se cuenta UNA vez en cada reporte.
+    #  - Estado de Resultados (¿gané o perdí?): las compras van a la bodega,
+    #    no son gasto; se cuentan cuando se vende (costo de lo vendido).
+    #  - Tesorería (¿cuánta plata entró y salió?): las compras sí son salida
+    #    de plata; las bajas y donaciones no, porque no sacan plata de la caja.
+    #  - Los pagos a proveedores de mercancía (MATERIAS_PRIMAS, o 'insumos'
+    #    en datos antiguos) se muestran, pero no se suman en ninguno de los
+    #    dos: esa compra ya está contada en la bodega.
+
+    CATEGORIAS_PROVEEDOR = {'MATERIAS_PRIMAS', 'INSUMOS'}
+
+    CATEGORIAS_PAGO = {
+        'MATERIAS_PRIMAS': 'Proveedores - Materias Primas',
+        'SERVICIOS_PUBLICOS': 'Servicios Públicos',
+        'NOMINA': 'Nómina y Salarios',
+        'ALQUILER': 'Alquiler del Local',
+        'SERVICIOS_EXTERNOS': 'Servicios Externos',
+        'MANTENIMIENTO': 'Mantenimiento y Reparaciones',
+        'IMPUESTOS': 'Impuestos y Tributos',
+        'GASTOS_ADMINISTRATIVOS': 'Gastos Administrativos',
+        'INVERSIONES': 'Inversiones y Mejoras',
+        'OTROS': 'Otros Gastos',
+    }
+
+    def _nombre_categoria(self, categoria):
+        if not categoria:
+            return _('Sin categoría')
+        return _(self.CATEGORIAS_PAGO.get(categoria, categoria.replace('_', ' ').capitalize()))
+
+    def _m(self, valor):
+        """Monto con el formato de moneda del tenant ($12.779.200)."""
+        try:
+            from flask import current_app
+            texto = current_app.jinja_env.filters['currency'](abs(valor or 0))
+        except Exception:
+            texto = '$' + f"{abs(valor or 0):,.0f}".replace(',', '.')
+        return ('-' + texto) if (valor or 0) < 0 else texto
+
+    def _costo_unitario_detalle(self, detalle):
+        """Costo de una unidad vendida: receta (o costo guardado) del producto,
+        o precio de compra si es de reventa. 0 si no se conoce."""
+        if detalle.producto:
+            return detalle.producto.costo_real or 0
+        if detalle.producto_externo:
+            return detalle.producto_externo.precio_compra or 0
+        return 0
+
+    def _datos_contables_periodo(self, panaderia_id, fecha_inicio, fecha_fin):
+        """Reúne en un solo lugar todo lo que necesitan ambos reportes."""
+        from models import BajaInventario, HistorialCompra, CompraExterna
+
+        ini = datetime.combine(fecha_inicio, datetime.min.time())
+        fin = datetime.combine(fecha_fin, datetime.max.time())
+
+        ventas = Venta.query.filter(
+            Venta.panaderia_id == panaderia_id,
+            Venta.fecha_hora >= ini,
+            Venta.fecha_hora <= fin,
+            Venta.estado == 'COMPLETADA'
+        ).all()
+        ventas_normales = [v for v in ventas if not v.es_donacion]
+        donaciones = [v for v in ventas if v.es_donacion]
+
+        total_ventas = sum(v.total or 0 for v in ventas_normales)
+
+        # Costo de lo vendido (con el costo actual de cada producto)
+        costo_vendido = 0
+        vendido_sin_costo = {}
+        for v in ventas_normales:
+            for d in v.detalles:
+                costo = self._costo_unitario_detalle(d)
+                costo_vendido += costo * (d.cantidad or 0)
+                if not costo:
+                    nombre = (d.producto.nombre if d.producto else
+                              d.producto_externo.nombre if d.producto_externo else _('Producto sin identificar'))
+                    vendido_sin_costo[nombre] = vendido_sin_costo.get(nombre, 0) + (d.subtotal or 0)
+
+        # Costo de lo regalado (misma regla que ya usaba Tesorería)
+        consumo_por_producto = {}
+        costo_donaciones = 0
+        unidades_donadas = 0
+        for v in donaciones:
+            for d in v.detalles:
+                if d.producto:
+                    nombre = d.producto.nombre
+                    costo_unit = d.producto.costo_real or (d.producto.precio_venta or 0) * 0.3
+                elif d.producto_externo:
+                    nombre = d.producto_externo.nombre
+                    costo_unit = d.producto_externo.precio_compra or 0
+                else:
+                    nombre = _('Producto sin identificar')
+                    costo_unit = 0
+                info = consumo_por_producto.setdefault(nombre, {'cantidad': 0, 'costo_unitario': costo_unit, 'costo_total': 0})
+                info['cantidad'] += d.cantidad
+                info['costo_total'] += costo_unit * d.cantidad
+                costo_donaciones += costo_unit * d.cantidad
+                unidades_donadas += d.cantidad
+
+        # Pagos registrados (Gestión Financiera)
+        pagos = PagoIndividual.query.filter(
+            PagoIndividual.panaderia_id == panaderia_id,
+            PagoIndividual.fecha_pago >= fecha_inicio,
+            PagoIndividual.fecha_pago <= fecha_fin
+        ).all()
+        gastos_negocio = {}
+        pagos_proveedores = 0
+        for p in pagos:
+            if (p.categoria or '').strip().upper() in self.CATEGORIAS_PROVEEDOR:
+                pagos_proveedores += p.monto or 0
+            else:
+                nombre = self._nombre_categoria(p.categoria)
+                gastos_negocio[nombre] = gastos_negocio.get(nombre, 0) + (p.monto or 0)
+
+        # Bajas de inventario
+        bajas = db.session.query(func.sum(BajaInventario.costo_total)).filter(
+            BajaInventario.panaderia_id == panaderia_id,
+            func.date(BajaInventario.fecha_baja) >= fecha_inicio,
+            func.date(BajaInventario.fecha_baja) <= fecha_fin
+        ).scalar() or 0
+
+        # Compras (entran a la bodega)
+        compras_ingredientes = db.session.query(func.sum(HistorialCompra.precio_total)).filter(
+            HistorialCompra.panaderia_id == panaderia_id,
+            HistorialCompra.fecha_compra >= ini,
+            HistorialCompra.fecha_compra <= fin
+        ).scalar() or 0
+        compras_reventa = db.session.query(func.sum(CompraExterna.total)).filter(
+            CompraExterna.panaderia_id == panaderia_id,
+            CompraExterna.fecha_compra >= ini,
+            CompraExterna.fecha_compra <= fin
+        ).scalar() or 0
+
+        return {
+            'ventas_normales': ventas_normales,
+            'total_ventas': total_ventas,
+            'recibos': len(ventas_normales),
+            'costo_vendido': costo_vendido,
+            'vendido_sin_costo': vendido_sin_costo,
+            'consumo_por_producto': consumo_por_producto,
+            'costo_donaciones': costo_donaciones,
+            'unidades_donadas': unidades_donadas,
+            'gastos_negocio': gastos_negocio,
+            'total_gastos_negocio': sum(gastos_negocio.values()),
+            'pagos_proveedores': pagos_proveedores,
+            'bajas': float(bajas),
+            'compras_ingredientes': float(compras_ingredientes),
+            'compras_reventa': float(compras_reventa),
+        }
+
+    # =========================================================================
+    # ENCABEZADO FISCAL Y PIE FORMAL — compartidos por los reportes contables
+    # =========================================================================
+
+    def _datos_fiscales(self, panaderia_id):
+        """Razón social, NIT y contacto del tenant.
+        Fuente principal: ConfiguracionSistema; respaldo: ConfiguracionPanaderia."""
+        from models import ConfiguracionSistema
+        config_sis = ConfiguracionSistema.query.filter_by(panaderia_id=panaderia_id).first()
+        if config_sis and config_sis.nombre_empresa:
+            return {
+                'nombre': config_sis.nombre_empresa,
+                'nit': config_sis.nit_empresa or 'N/A',
+                'direccion': config_sis.direccion_empresa or '',
+                'ciudad': config_sis.ciudad_empresa or '',
+                'telefono': config_sis.telefono_empresa or '',
+                'regimen': config_sis.regimen_empresa or '',
+            }
+        config_pan = ConfiguracionPanaderia.query.filter_by(panaderia_id=panaderia_id).first()
+        if config_pan:
+            return {
+                'nombre': config_pan.nombre_panaderia or 'Panaderia',
+                'nit': config_pan.nit or 'N/A',
+                'direccion': config_pan.direccion or '',
+                'ciudad': '',
+                'telefono': config_pan.telefono_contacto or '',
+                'regimen': '',
+            }
+        return {'nombre': 'Panaderia', 'nit': 'N/A', 'direccion': '', 'ciudad': '', 'telefono': '', 'regimen': ''}
+
+    def _encabezado_fiscal(self, panaderia_id, titulo, fecha_inicio, fecha_fin, prefijo):
+        """Encabezado formal: razón social, NIT, dirección, título, período, consecutivo y emisión."""
+        f = self._datos_fiscales(panaderia_id)
+        ahora = datetime.now()
+        e_negrita = ParagraphStyle('EncNegrita', parent=self.styles['Normal'], fontSize=13,
+                                   alignment=1, spaceAfter=4, fontName='Helvetica-Bold')
+        e_normal = ParagraphStyle('EncNormal', parent=self.styles['Normal'], fontSize=10,
+                                  alignment=1, spaceAfter=2)
+        e_meta = ParagraphStyle('EncMeta', parent=self.styles['Normal'], fontSize=9, alignment=1,
+                                spaceAfter=2, textColor=colors.HexColor('#555555'))
+        e_titulo = ParagraphStyle('EncTitulo', parent=self.styles['Heading1'], fontSize=16,
+                                  alignment=1, spaceAfter=8)
+        e_periodo = ParagraphStyle('EncPeriodo', parent=self.styles['Normal'], fontSize=10, alignment=1)
+
+        out = [Paragraph(f['nombre'], e_negrita)]
+        linea_nit = f"NIT: {f['nit']}"
+        if f['regimen']:
+            linea_nit += f" | {_('Régimen')}: {f['regimen']}"
+        out.append(Paragraph(linea_nit, e_normal))
+        if f['direccion']:
+            out.append(Paragraph(f['direccion'] + (f", {f['ciudad']}" if f['ciudad'] else ''), e_normal))
+        if f['telefono']:
+            out.append(Paragraph(f"{_('Teléfono')}: {f['telefono']}", e_normal))
+        out.append(Spacer(1, 10))
+        out.append(Paragraph("_" * 70, e_meta))
+        out.append(Spacer(1, 15))
+        out.append(Paragraph(titulo, e_titulo))
+        out.append(Paragraph(_("Período: %(ini)s a %(fin)s") % {
+            'ini': fecha_inicio.strftime('%d/%m/%Y'), 'fin': fecha_fin.strftime('%d/%m/%Y')}, e_periodo))
+        out.append(Paragraph(_("Consecutivo: %(val)s") % {'val': ahora.strftime(prefijo + '-%Y%m%d-%H%M')}, e_meta))
+        out.append(Paragraph(_("Emitido: %(fecha)s") % {'fecha': ahora.strftime('%d/%m/%Y %H:%M')}, e_meta))
+        out.append(Spacer(1, 20))
+        return out
+
+    def _pie_formal(self):
+        """Firmas del representante legal y del contador, y aclaración del alcance."""
+        p_firma = ParagraphStyle('PieFirma', parent=self.styles['Normal'], fontSize=9,
+                                 alignment=1, textColor=colors.HexColor('#333333'))
+        p_aclara = ParagraphStyle('PieAclara', parent=self.styles['Normal'], fontSize=7.5,
+                                  alignment=1, textColor=colors.HexColor('#777777'))
+        linea = "_" * 34
+        firmas = Table([
+            [Paragraph(linea, p_firma), Paragraph(linea, p_firma)],
+            [Paragraph(_("Representante legal"), p_firma), Paragraph(_("Contador público"), p_firma)],
+            [Paragraph(_("C.C."), p_firma), Paragraph(_("T.P. ____________"), p_firma)],
+        ], colWidths=[3.1*inch, 3.1*inch])
+        firmas.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                                    ('TOPPADDING', (0, 0), (-1, -1), 1),
+                                    ('BOTTOMPADDING', (0, 0), (-1, -1), 1)]))
+        return [
+            Spacer(1, 40),
+            firmas,
+            Spacer(1, 18),
+            Paragraph(_("Informe de gestión generado por el sistema a partir de los registros de la panadería. "
+                        "No sustituye los estados financieros certificados."), p_aclara),
+        ]
+
+    def _neg(self, valor):
+        """Valor restado, en formato contable: ($300.158)."""
+        return '(' + self._m(abs(valor or 0)) + ')'
+
     def generar_reporte_estado_resultados(self, panaderia_id, fecha_inicio, fecha_fin):
-        """Genera reporte de Estado de Resultados (Pérdidas y Ganancias) - CON FILTRO MULTI-TENANT"""
+        """Estado de Resultados (Pérdidas y Ganancias) del período - CON FILTRO MULTI-TENANT"""
         buffer = BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1*inch)
-        elements = []
-        
-        # Encabezado
-        elements.append(Paragraph(self.nombre_empresa, self.estilo_titulo))
-        elements.append(Paragraph(_("ESTADO DE RESULTADOS"), self.estilo_titulo))
-        elements.append(Paragraph(_("Período: %(inicio)s a %(fin)s") % {'inicio': fecha_inicio, 'fin': fecha_fin}, self.styles['Normal']))
-        elements.append(Spacer(1, 20))
-        
-        # ✅ FILTRAR POR TENANT
-        ingresos = self._obtener_ingresos_periodo(panaderia_id, fecha_inicio, fecha_fin)
-        gastos = self._obtener_gastos_periodo(panaderia_id, fecha_inicio, fecha_fin)
-        
-        total_ingresos = sum(ingresos.values()) if ingresos else 0
-        total_gastos_base = sum(gastos.values()) if gastos else 0
-        
-        # ✅ INYECCIÓN: Sumar Bajas de Inventario a los gastos
-        total_bajas = self._obtener_bajas_periodo(panaderia_id, fecha_inicio, fecha_fin)
-        total_gastos = total_gastos_base + total_bajas
-        
-        if total_ingresos == 0 and total_gastos == 0:
-            elements.append(Paragraph("📊 " + _('SIN DATOS PARA EL PERÍODO'), self.estilo_subtitulo))
-            elements.append(Paragraph(_("No se encontraron registros de ingresos o gastos para las fechas seleccionadas."), self.styles['Normal']))
-            elements.append(Spacer(1, 15))
-            elements.append(Paragraph("💡 " + _('Recomendaciones:'), self.styles['Normal']))
-            elements.append(Paragraph("• " + _('Verifique que las fechas sean correctas'), self.styles['Normal']))
-            elements.append(Paragraph("• " + _('Confirme que existan ventas registradas en el período'), self.styles['Normal']))
-            elements.append(Paragraph("• " + _('Verifique los cierres de caja del período'), self.styles['Normal']))
-            
-            elements.append(Spacer(1, 30))
-            elements.append(Paragraph(_("Generado el: %(fecha)s") % {'fecha': datetime.now().strftime('%d/%m/%Y %H:%M')}, 
-                                    ParagraphStyle('Footer', parent=self.styles['Normal'], fontSize=8, textColor=colors.gray)))
-            
+        doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=0.8*inch, bottomMargin=0.8*inch)
+        elements = self._encabezado_fiscal(panaderia_id, _("ESTADO DE RESULTADOS"), fecha_inicio, fecha_fin, 'ER')
+        m, neg = self._m, self._neg
+
+        datos = self._datos_contables_periodo(panaderia_id, fecha_inicio, fecha_fin)
+        ventas = datos['total_ventas']
+        costo_ventas = datos['costo_vendido']
+        utilidad_bruta = ventas - costo_ventas
+        gastos_op = datos['total_gastos_negocio']
+        utilidad_operacional = utilidad_bruta - gastos_op
+        otros_gastos = datos['bajas'] + datos['costo_donaciones']
+        resultado = utilidad_operacional - otros_gastos
+
+        estilo_nota = ParagraphStyle('NotaER', parent=self.styles['Normal'], fontSize=8,
+                                     textColor=colors.HexColor('#444444'), spaceAfter=3)
+
+        if not any([ventas, gastos_op, otros_gastos, datos['pagos_proveedores']]):
+            elements.append(Paragraph(_('SIN MOVIMIENTOS EN EL PERÍODO'), self.estilo_subtitulo))
+            elements.append(Paragraph(_("No se encontraron ventas, gastos ni pérdidas registradas en las fechas seleccionadas."), self.styles['Normal']))
+            elements += self._pie_formal()
             doc.build(elements)
             buffer.seek(0)
             return buffer
-        
-        # Tabla de Ingresos
-        elements.append(Paragraph(_("INGRESOS"), self.estilo_subtitulo))
-        data_ingresos = [[_('Concepto'), _('Monto')]]
-        total_ingresos = 0
-        
-        for concepto, monto in ingresos.items():
-            if monto > 0:
-                data_ingresos.append([concepto, f"${monto:,.0f}"])
-                total_ingresos += monto
-        
-        data_ingresos.append([_('TOTAL INGRESOS'), f"${total_ingresos:,.0f}"])
-        
-        tabla_ingresos = Table(data_ingresos, colWidths=[4*inch, 2*inch])
-        tabla_ingresos.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#3498db')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 10),
-            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
-            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#2ecc71')),
-            ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, -1), (-1, -1), 11),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ]))
-        elements.append(tabla_ingresos)
-        elements.append(Spacer(1, 20))
-        
-        # Tabla de Gastos
-        elements.append(Paragraph(_("GASTOS"), self.estilo_subtitulo))
-        data_gastos = [[_('Concepto'), _('Monto')]]
-        # ⚠️ NO re-inicializar total_gastos aquí. Ya viene calculado
-        # con la suma de gastos base + bajas (línea ~95).
 
-        for categoria, monto in gastos.items():
-            if monto > 0:
-                categoria_formateada = categoria.replace('_', ' ').title()
-                data_gastos.append([categoria_formateada, f"${monto:,.0f}"])
-        
-        # ✅ INYECCIÓN: Mostrar la línea de Bajas si hay pérdidas
-        if total_bajas > 0:
-            concepto_bajas = _("Pérdidas por Baja de Inventario")
-            data_gastos.append([concepto_bajas, f"${total_bajas:,.0f}"])
-        
-        # Usamos total_gastos (que ya incluye las bajas) para el TOTAL
-        data_gastos.append([_('TOTAL GASTOS'), f"${total_gastos:,.0f}"])
-        
-        tabla_gastos = Table(data_gastos, colWidths=[4*inch, 2*inch])
-        tabla_gastos.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e74c3c')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        def monto_resultado(v):
+            return m(v) if v >= 0 else neg(v)
+
+        filas = []        # (texto, monto, tipo)  tipo: 'titulo' | 'linea' | 'subtotal' | 'total'
+        filas.append((_('INGRESOS OPERACIONALES'), '', 'titulo'))
+        filas.append(('   ' + _('Ventas netas'), m(ventas), 'linea'))
+        filas.append((_('Menos: COSTO DE VENTAS'), '', 'titulo'))
+        filas.append(('   ' + _('Costo de los productos vendidos'), neg(costo_ventas), 'linea'))
+        filas.append((_('UTILIDAD BRUTA'), monto_resultado(utilidad_bruta), 'subtotal'))
+        filas.append((_('Menos: GASTOS OPERACIONALES'), '', 'titulo'))
+        if datos['gastos_negocio']:
+            for nombre, monto in sorted(datos['gastos_negocio'].items(), key=lambda x: x[1], reverse=True):
+                filas.append(('   ' + nombre, neg(monto), 'linea'))
+        else:
+            filas.append(('   ' + _('Sin gastos operacionales registrados'), m(0), 'linea'))
+        filas.append((_('UTILIDAD OPERACIONAL') if utilidad_operacional >= 0 else _('PÉRDIDA OPERACIONAL'),
+                      monto_resultado(utilidad_operacional), 'subtotal'))
+        filas.append((_('Menos: OTROS GASTOS'), '', 'titulo'))
+        filas.append(('   ' + _('Pérdida por baja de inventario'), neg(datos['bajas']), 'linea'))
+        filas.append(('   ' + _('Costo de donaciones y consumo interno'), neg(datos['costo_donaciones']), 'linea'))
+        filas.append((_('UTILIDAD ANTES DE IMPUESTOS') if resultado >= 0 else _('PÉRDIDA ANTES DE IMPUESTOS'),
+                      monto_resultado(resultado), 'total'))
+
+        tabla = Table([[f[0], f[1]] for f in filas], colWidths=[4.3*inch, 1.9*inch])
+        estilo = [
             ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (-1, -1), 10),
-            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
-            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#c0392b')),
-            ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, -1), (-1, -1), 11),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ]))
-        elements.append(tabla_gastos)
-        elements.append(Spacer(1, 20))
-        
-        # Resultado Neto
-        resultado_neto = total_ingresos - total_gastos
-        color_resultado = colors.HexColor('#27ae60') if resultado_neto >= 0 else colors.HexColor('#c0392b')
-        
-        data_resultado = [[_('RESULTADO NETO DEL PERÍODO'), f"${resultado_neto:,.0f}"]]
-        tabla_resultado = Table(data_resultado, colWidths=[4*inch, 2*inch])
-        tabla_resultado.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), color_resultado),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
-            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 12),
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ]))
-        elements.append(tabla_resultado)
-        
-        # Análisis de Rentabilidad
-        elements.append(Spacer(1, 30))
-        elements.append(Paragraph(_("ANÁLISIS DE RENTABILIDAD"), self.estilo_subtitulo))
-        
-        if total_ingresos > 0:
-            margen_ganancia = (resultado_neto / total_ingresos * 100)
-            relacion_gastos_ingresos = (total_gastos / total_ingresos * 100)
-        else:
-            margen_ganancia = 0
-            relacion_gastos_ingresos = 0
-        
-        # ── i18n: labels extraídos de la f-string (DT-37 F4 fix) ──
-        # pybabel NO extrae _() dentro de f-strings → moverlos fuera
-        lbl_margen = _('Margen de Ganancia Neto:')
-        lbl_relacion = _('Relación Gastos/Ingresos:')
-        lbl_rentabilidad = _('Rentabilidad:')
-        lbl_positiva = _('POSITIVA')
-        lbl_negativa = _('NEGATIVA')
-        lbl_dias = _('Días del período:')
-        lbl_dias_unidad = _('días')
-        lbl_ingresos_prom = _('Ingresos promedio por día:')
-        
-        analisis_texto = f"""
-        <b>{lbl_margen}</b> {margen_ganancia:.1f}%<br/>
-        <b>{lbl_relacion}</b> {relacion_gastos_ingresos:.1f}%<br/>
-        <b>{lbl_rentabilidad}</b> {'<font color="green">' + lbl_positiva + '</font>' if resultado_neto >= 0 else '<font color="red">' + lbl_negativa + '</font>'}<br/>
-        <b>{lbl_dias}</b> {(fecha_fin - fecha_inicio).days + 1} {lbl_dias_unidad}<br/>
-        <b>{lbl_ingresos_prom}</b> ${(total_ingresos / ((fecha_fin - fecha_inicio).days + 1)):,.0f}
-        """
-        elements.append(Paragraph(analisis_texto, self.styles['Normal']))
-        
-        # Recomendaciones
-        elements.append(Spacer(1, 20))
-        elements.append(Paragraph(_("RECOMENDACIONES"), self.estilo_subtitulo))
-        
-        # ── i18n: labels extraídos de las f-strings (DT-37 F4 fix) ──
-        rec_alerta_lbl = _('Alerta de Pérdidas:')
-        rec_alerta_msg = _('Se recomienda revisar gastos operativos')
-        rec_gastos_lbl = _('Gastos Elevados:')
-        rec_gastos_msg = _('Considerar optimización de costos')
-        rec_alta_lbl = _('Alta Rentabilidad:')
-        rec_alta_msg = _('Buen desempeño financiero')
-        rec_moderada_lbl = _('Rentabilidad Moderada:')
-        rec_moderada_msg = _('Oportunidad de mejora')
-        rec_baja_lbl = _('Rentabilidad Baja:')
-        rec_baja_msg = _('Evaluar estrategias de crecimiento')
-        rec_estable_lbl = _('Estable:')
-        rec_estable_msg = _('Mantener estrategias actuales')
-        
-        recomendaciones = []
-        if resultado_neto < 0:
-            recomendaciones.append(f"🔴 <b>{rec_alerta_lbl}</b> {rec_alerta_msg}")
-            if total_gastos > total_ingresos * 2:
-                recomendaciones.append(f"🔴 <b>{rec_gastos_lbl}</b> {rec_gastos_msg}")
-        elif margen_ganancia > 20:
-            recomendaciones.append(f"🟢 <b>{rec_alta_lbl}</b> {rec_alta_msg}")
-        elif margen_ganancia > 10:
-            recomendaciones.append(f"🟡 <b>{rec_moderada_lbl}</b> {rec_moderada_msg}")
-        else:
-            recomendaciones.append(f"🟡 <b>{rec_baja_lbl}</b> {rec_baja_msg}")
-        
-        if not recomendaciones:
-            recomendaciones.append(f"⚪ <b>{rec_estable_lbl}</b> {rec_estable_msg}")
-        
-        for recomendacion in recomendaciones:
-            elements.append(Paragraph(recomendacion, self.styles['Normal']))
-        
-        # Pie de página
-        elements.append(Spacer(1, 30))
-        elements.append(Paragraph(_("Generado el: %(fecha)s") % {'fecha': datetime.now().strftime('%d/%m/%Y %H:%M')}, 
-                                ParagraphStyle('Footer', parent=self.styles['Normal'], fontSize=8, textColor=colors.gray)))
-        
+            ('LINEBELOW', (0, -1), (-1, -1), 1, colors.HexColor('#2c3e50')),
+        ]
+        color_total = colors.HexColor('#1e7e44') if resultado >= 0 else colors.HexColor('#a93226')
+        for i, f in enumerate(filas):
+            if f[2] == 'titulo':
+                estilo += [('FONTNAME', (0, i), (-1, i), 'Helvetica-Bold'),
+                           ('TEXTCOLOR', (0, i), (-1, i), colors.HexColor('#34495e')),
+                           ('TOPPADDING', (0, i), (-1, i), 8)]
+            elif f[2] == 'subtotal':
+                estilo += [('FONTNAME', (0, i), (-1, i), 'Helvetica-Bold'),
+                           ('BACKGROUND', (0, i), (-1, i), colors.HexColor('#ecf0f1')),
+                           ('LINEABOVE', (0, i), (-1, i), 0.5, colors.grey)]
+            elif f[2] == 'total':
+                estilo += [('FONTNAME', (0, i), (-1, i), 'Helvetica-Bold'),
+                           ('FONTSIZE', (0, i), (-1, i), 11),
+                           ('BACKGROUND', (0, i), (-1, i), color_total),
+                           ('TEXTCOLOR', (0, i), (-1, i), colors.white),
+                           ('TOPPADDING', (0, i), (-1, i), 7),
+                           ('BOTTOMPADDING', (0, i), (-1, i), 7)]
+        tabla.setStyle(TableStyle(estilo))
+        elements.append(tabla)
+        elements.append(Spacer(1, 18))
+
+        # Indicadores
+        elements.append(Paragraph(_("INDICADORES"), self.estilo_subtitulo))
+        dias = (fecha_fin - fecha_inicio).days + 1
+
+        def pct(v):
+            return (f"{(v / ventas * 100):.1f}%".replace('.', ',')) if ventas else 'N/A'
+        indicadores = [
+            [_('Margen bruto'), pct(utilidad_bruta)],
+            [_('Margen operacional'), pct(utilidad_operacional)],
+            [_('Margen antes de impuestos'), pct(resultado)],
+            [_('Número de transacciones de venta'), f"{datos['recibos']:,}".replace(',', '.')],
+            [_('Venta promedio diaria (%(d)s días)') % {'d': dias}, m(ventas / dias)],
+        ]
+        t_ind = Table(indicadores, colWidths=[4.3*inch, 1.9*inch])
+        t_ind.setStyle(TableStyle([('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+                                   ('FONTSIZE', (0, 0), (-1, -1), 9.5),
+                                   ('LINEBELOW', (0, 0), (-1, -1), 0.25, colors.HexColor('#dddddd'))]))
+        elements.append(t_ind)
+
+        # Notas
+        elements.append(Spacer(1, 16))
+        elements.append(Paragraph(_("NOTAS AL ESTADO DE RESULTADOS"), self.estilo_subtitulo))
+        notas = [
+            _('Las compras de materias primas y de mercancía se registran como inventario y se reconocen en el costo de ventas cuando el producto se vende.'),
+            _('El costo de ventas se calcula con el costo estándar vigente de cada receta o producto.'),
+        ]
+        if datos['pagos_proveedores'] > 0:
+            notas.append(_('Pagos a proveedores de materias primas por %(x)s: no se registran como gasto, para evitar doble registro con el costo de ventas.') % {'x': m(datos['pagos_proveedores'])})
+        if datos['vendido_sin_costo']:
+            nombres = ', '.join(sorted(datos['vendido_sin_costo'].keys())[:5])
+            notas.append(_('Productos sin costo registrado, incluidos con costo cero: %(n)s.') % {'n': nombres})
+        notas.append(_('Las ventas excluyen las anuladas; las donaciones no se reconocen como ingreso.'))
+        notas.append(_('Para el movimiento de efectivo del período, ver el Reporte de Tesorería.'))
+        for i, nota in enumerate(notas, 1):
+            elements.append(Paragraph(f'{i}. ' + nota, estilo_nota))
+
+        elements += self._pie_formal()
         doc.build(elements)
         buffer.seek(0)
         return buffer
-    
+
     def generar_reporte_flujo_caja(self, panaderia_id, fecha_inicio, fecha_fin):
         """Genera reporte de Flujo de Caja - CON FILTRO MULTI-TENANT"""
         buffer = BytesIO()
@@ -1488,69 +1650,13 @@ class GeneradorReportes:
             total_ingresos = sum(v.total or 0 for v in ventas_normales)
 
             # =============================================
-            # 2. CARGAR DATOS FISCALES DEL TENANT
+            # 3. DATOS COMPARTIDOS CON EL ESTADO DE RESULTADOS
             # =============================================
-            # Fuente principal: ConfiguracionSistema (lo que el usuario configura en /configuracion/facturacion)
-            # Fallback: ConfiguracionPanaderia (para tenants legacy)
-            from models import ConfiguracionSistema, ConfiguracionPanaderia
-
-            config_sis = ConfiguracionSistema.query.filter_by(panaderia_id=panaderia_id).first()
-            config_pan = None
-            if not config_sis or not config_sis.nombre_empresa:
-                config_pan = ConfiguracionPanaderia.query.filter_by(panaderia_id=panaderia_id).first()
-
-            if config_sis and config_sis.nombre_empresa:
-                nombre_empresa = config_sis.nombre_empresa
-                nit_empresa = config_sis.nit_empresa or 'N/A'
-                direccion_empresa = config_sis.direccion_empresa or ''
-                ciudad_empresa = config_sis.ciudad_empresa or ''
-                telefono_empresa = config_sis.telefono_empresa or ''
-                regimen_empresa = config_sis.regimen_empresa or ''
-            elif config_pan:
-                nombre_empresa = config_pan.nombre_panaderia or 'Panaderia'
-                nit_empresa = config_pan.nit or 'N/A'
-                direccion_empresa = config_pan.direccion or ''
-                ciudad_empresa = ''
-                telefono_empresa = config_pan.telefono_contacto or ''
-                regimen_empresa = ''
-            else:
-                nombre_empresa = 'Panaderia'
-                nit_empresa = 'N/A'
-                direccion_empresa = ''
-                ciudad_empresa = ''
-                telefono_empresa = ''
-                regimen_empresa = ''
-
-            # =============================================
-            # 3. CALCULAR CONSUMO INTERNO / DONACIONES (costo de produccion)
-            # =============================================
-            consumo_por_producto = {}
-            total_costo_consumo = 0
-            total_unidades_consumo = 0
-
-            for venta_don in donaciones_ventas:
-                for detalle in venta_don.detalles:
-                    if detalle.producto:
-                        nombre_prod = detalle.producto.nombre
-                        costo_unit = detalle.producto.costo_real or (detalle.producto.precio_venta or 0) * 0.3
-                    elif detalle.producto_externo:
-                        nombre_prod = detalle.producto_externo.nombre
-                        costo_unit = detalle.producto_externo.precio_compra or 0
-                    else:
-                        nombre_prod = 'Producto sin identificar'
-                        costo_unit = 0
-
-                    costo_total = costo_unit * detalle.cantidad
-                    if nombre_prod not in consumo_por_producto:
-                        consumo_por_producto[nombre_prod] = {
-                            'cantidad': 0,
-                            'costo_unitario': costo_unit,
-                            'costo_total': 0
-                        }
-                    consumo_por_producto[nombre_prod]['cantidad'] += detalle.cantidad
-                    consumo_por_producto[nombre_prod]['costo_total'] += costo_total
-                    total_costo_consumo += costo_total
-                    total_unidades_consumo += detalle.cantidad
+            datos = self._datos_contables_periodo(panaderia_id, fecha_inicio, fecha_fin)
+            m = self._m
+            consumo_por_producto = datos['consumo_por_producto']
+            total_costo_consumo = datos['costo_donaciones']
+            total_unidades_consumo = datos['unidades_donadas']
 
             # =============================================
             # 4. AGRUPAR INGRESOS POR DIA
@@ -1563,86 +1669,22 @@ class GeneradorReportes:
             # =============================================
             # 5. ENCABEZADO FISCAL DEL TENANT
             # =============================================
-            _ahora = _dt_now.now()
-            _consecutivo = _ahora.strftime('TES-%Y%m%d-%H%M')
-
-            header_bold_style = ParagraphStyle(
-                'HeaderBoldStyle',
-                parent=styles['Normal'],
-                fontSize=13,
-                alignment=1,
-                spaceAfter=4,
-                fontName='Helvetica-Bold'
-            )
-            header_style = ParagraphStyle(
-                'HeaderStyle',
-                parent=styles['Normal'],
-                fontSize=10,
-                alignment=1,
-                spaceAfter=2
-            )
-            meta_style = ParagraphStyle(
-                'MetaStyle',
-                parent=styles['Normal'],
-                fontSize=9,
-                alignment=1,
-                spaceAfter=2,
-                textColor=colors.HexColor('#555555')
-            )
-            title_style = ParagraphStyle(
-                'TitleStyle',
-                parent=styles['Heading1'],
-                fontSize=16,
-                alignment=1,
-                spaceAfter=8
-            )
-
-            # Encabezado del tenant
-            story.append(Paragraph(nombre_empresa, header_bold_style))
-            _nit_linea = f"NIT: {nit_empresa}"
-            if regimen_empresa:
-                _nit_linea += f" | Regimen: {regimen_empresa}"
-            story.append(Paragraph(_nit_linea, header_style))
-            if direccion_empresa:
-                _dir_linea = direccion_empresa
-                if ciudad_empresa:
-                    _dir_linea += f", {ciudad_empresa}"
-                story.append(Paragraph(_dir_linea, header_style))
-            if telefono_empresa:
-                story.append(Paragraph(f"Telefono: {telefono_empresa}", header_style))
-
-            story.append(Spacer(1, 10))
-            story.append(Paragraph("_" * 70, meta_style))
-            story.append(Spacer(1, 15))
-
-            # Titulo del reporte
-            story.append(Paragraph(_("REPORTE UNIFICADO DE TESORERIA"), title_style))
-            _periodo_str = _("Periodo: %(ini)s a %(fin)s") % {'ini': fecha_inicio.strftime('%d/%m/%Y'), 'fin': fecha_fin.strftime('%d/%m/%Y')}
-            story.append(Paragraph(_periodo_str, styles['Normal']))
-            story.append(Paragraph(_("Consecutivo: %(val)s") % {'val': _consecutivo}, meta_style))
-            _emitido_str = _("Emitido: %(fecha)s") % {'fecha': _ahora.strftime('%d/%m/%Y %H:%M')}
-            story.append(Paragraph(_emitido_str, meta_style))
-            story.append(Spacer(1, 20))
+            story += self._encabezado_fiscal(panaderia_id, _("REPORTE UNIFICADO DE TESORERÍA"),
+                                             fecha_inicio, fecha_fin, 'TES')
             
-            # 2. OBTENER GASTOS (de PagoIndividual)
-            gastos = PagoIndividual.query.filter_by(panaderia_id=panaderia_id).filter(
-                PagoIndividual.fecha_pago >= fecha_inicio,
-                PagoIndividual.fecha_pago <= fecha_fin
-            ).all()
-            
-            # Clasificar gastos por categoría
-            gastos_por_categoria = {}
-            total_gastos = 0
-            for g in gastos:
-                categoria = g.categoria or 'Sin categoría'
-                if categoria not in gastos_por_categoria:
-                    gastos_por_categoria[categoria] = 0
-                gastos_por_categoria[categoria] += g.monto
-                total_gastos += g.monto
-            
-            # 3. CALCULAR FLUJO NETO Y UTILIDAD
+            # SALIDAS DE PLATA: compras (una sola vez) + pagos del negocio.
+            # Los pagos MATERIAS_PRIMAS no se suman: esa compra ya está contada.
+            salidas = []
+            if datos['compras_ingredientes'] > 0:
+                salidas.append((_('Compras de materias primas'), datos['compras_ingredientes']))
+            if datos['compras_reventa'] > 0:
+                salidas.append((_('Compras de mercancía para la venta'), datos['compras_reventa']))
+            for nombre, monto in sorted(datos['gastos_negocio'].items(), key=lambda x: x[1], reverse=True):
+                salidas.append((nombre, monto))
+            total_gastos = sum(monto for _n, monto in salidas)
+
+            # Lo que quedó en caja (no es la ganancia: eso lo dice el Estado de Resultados)
             flujo_neto = total_ingresos - total_gastos
-            utilidad_neta = flujo_neto  # La utilidad neta es el flujo neto
             
             # =============================================
             # 1. INGRESOS OPERACIONALES
@@ -1653,9 +1695,9 @@ class GeneradorReportes:
             cantidad_ventas = len(ventas_normales)
             datos_ingresos = [
                 [_('Concepto'), _('Monto')],
-                [_('Ventas del periodo'), f'${total_ingresos:,.0f}'],
-                [_('Cantidad de transacciones'), f'{cantidad_ventas}'],
-                [_('TOTAL INGRESOS OPERACIONALES'), f'${total_ingresos:,.0f}']
+                [_('Ventas netas del período'), m(total_ingresos)],
+                [_('Número de transacciones de venta'), f'{cantidad_ventas:,}'.replace(',', '.')],
+                [_('TOTAL INGRESOS OPERACIONALES'), m(total_ingresos)]
             ]
 
             tabla_ingresos = Table(datos_ingresos, colWidths=[250, 150])
@@ -1682,14 +1724,14 @@ class GeneradorReportes:
                 ingresos_por_metodo[metodo] = ingresos_por_metodo.get(metodo, 0) + (v.total or 0)
 
             if ingresos_por_metodo:
-                story.append(Paragraph(_("2. INGRESOS POR METODO DE PAGO"), styles['Heading2']))
+                story.append(Paragraph(_("2. INGRESOS POR MÉTODO DE PAGO"), styles['Heading2']))
                 story.append(Spacer(1, 10))
 
-                datos_metodos = [[_('Metodo'), _('Monto'), _('Porcentaje')]]
+                datos_metodos = [[_('Método'), _('Monto'), _('Porcentaje')]]
                 for metodo, monto in sorted(ingresos_por_metodo.items(), key=lambda x: x[1], reverse=True):
                     pct = (monto / total_ingresos * 100) if total_ingresos > 0 else 0
-                    datos_metodos.append([metodo, f'${monto:,.0f}', f'{pct:.1f}%'])
-                datos_metodos.append([_('TOTAL'), f'${total_ingresos:,.0f}', '100%'])
+                    datos_metodos.append([metodo, m(monto), f'{pct:.1f}%'.replace('.', ',')])
+                datos_metodos.append([_('TOTAL'), m(total_ingresos), '100%'])
 
                 tabla_metodos = Table(datos_metodos, colWidths=[150, 150, 100])
                 tabla_metodos.setStyle(TableStyle([
@@ -1709,7 +1751,7 @@ class GeneradorReportes:
             # =============================================
             # 3. CONSUMO INTERNO / DONACIONES
             # =============================================
-            story.append(Paragraph(_("3. CONSUMO INTERNO / DONACIONES"), styles['Heading2']))
+            story.append(Paragraph(_("3. CONSUMO INTERNO Y DONACIONES"), styles['Heading2']))
             story.append(Spacer(1, 10))
 
             if consumo_por_producto:
@@ -1720,14 +1762,14 @@ class GeneradorReportes:
                     datos_consumo.append([
                         nombre_prod[:30],
                         str(info['cantidad']),
-                        f"${info['costo_unitario']:,.2f}",
-                        f"${info['costo_total']:,.0f}"
+                        m(info['costo_unitario']),
+                        m(info['costo_total'])
                     ])
                 datos_consumo.append([
                     _('TOTAL COSTO CONSUMO'),
                     str(total_unidades_consumo),
                     '',
-                    f'${total_costo_consumo:,.0f}'
+                    m(total_costo_consumo)
                 ])
 
                 tabla_consumo = Table(datos_consumo, colWidths=[200, 60, 90, 90])
@@ -1744,7 +1786,7 @@ class GeneradorReportes:
                 ]))
                 story.append(tabla_consumo)
             else:
-                story.append(Paragraph(_("Sin consumo interno ni donaciones en el periodo."), styles['Normal']))
+                story.append(Paragraph(_("Sin consumo interno ni donaciones en el período."), styles['Normal']))
 
             story.append(Spacer(1, 8))
 
@@ -1758,9 +1800,9 @@ class GeneradorReportes:
                 spaceAfter=2
             )
             nota_texto = _(
-                "<b>Nota:</b> El consumo interno y las donaciones no generan ingresos. "
-                "El costo de produccion se deduce del inventario y se registra como gasto operativo. "
-                "Consultar con su asesor tributario local para el tratamiento fiscal aplicable en su pais."
+                "<b>Nota:</b> El consumo interno y las donaciones no generan ingresos ni egresos de efectivo, "
+                "por lo que no se incluyen en los egresos. Su costo se reconoce como otros gastos en el Estado de Resultados. "
+                "Consultar con su asesor tributario local para el tratamiento fiscal aplicable en su país."
             )
             story.append(Paragraph(nota_texto, nota_style))
             story.append(Spacer(1, 20))
@@ -1768,13 +1810,15 @@ class GeneradorReportes:
             # =============================================
             # 4. GASTOS DEL PERIODO
             # =============================================
-            story.append(Paragraph(_("4. GASTOS DEL PERIODO"), styles['Heading2']))
+            story.append(Paragraph(_("4. EGRESOS DE EFECTIVO DEL PERÍODO"), styles['Heading2']))
             story.append(Spacer(1, 10))
 
-            datos_gastos = [[_('Categoria'), _('Monto')]]
-            for cat, monto in sorted(gastos_por_categoria.items(), key=lambda x: x[1], reverse=True):
-                datos_gastos.append([str(cat), f'${monto:,.0f}'])
-            datos_gastos.append([_('TOTAL GASTOS'), f'${total_gastos:,.0f}'])
+            datos_gastos = [[_('Concepto'), _('Monto')]]
+            for nombre, monto in salidas:
+                datos_gastos.append([nombre, m(monto)])
+            if not salidas:
+                datos_gastos.append([_('Sin egresos registrados'), m(0)])
+            datos_gastos.append([_('TOTAL EGRESOS DE EFECTIVO'), m(total_gastos)])
 
             tabla_gastos = Table(datos_gastos, colWidths=[250, 150])
             tabla_gastos.setStyle(TableStyle([
@@ -1789,6 +1833,12 @@ class GeneradorReportes:
                 ('GRID', (0, 0), (-1, -1), 1, colors.black)
             ]))
             story.append(tabla_gastos)
+            story.append(Spacer(1, 6))
+            if datos['pagos_proveedores'] > 0:
+                story.append(Paragraph(_(
+                    "<b>Pagos registrados a proveedores de materias primas:</b> %(x)s. No se incluyen en los egresos "
+                    "para evitar doble registro con las compras de inventario."
+                ) % {'x': m(datos['pagos_proveedores'])}, nota_style))
             story.append(Spacer(1, 20))
 
             # =============================================
@@ -1797,17 +1847,13 @@ class GeneradorReportes:
             story.append(Paragraph(_("5. RESUMEN EJECUTIVO"), styles['Heading2']))
             story.append(Spacer(1, 10))
 
+            _etiqueta_caja = _('Flujo neto de efectivo del período')
             datos_resumen = [
                 [_('Concepto'), _('Monto')],
-                [_('Total Ingresos'), f'${total_ingresos:,.0f}'],
-                [_('Total Gastos'), f'${total_gastos:,.0f}'],
-                [_('Flujo Neto'), f'${flujo_neto:,.0f}']
+                [_('Total ingresos de efectivo'), m(total_ingresos)],
+                [_('Total egresos de efectivo'), m(total_gastos)],
+                [_etiqueta_caja, m(flujo_neto) if flujo_neto >= 0 else self._neg(flujo_neto)],
             ]
-
-            if utilidad_neta < 0:
-                datos_resumen.append([_('Utilidad Neta del Periodo'), _('$%(val)s (PERDIDA)') % {'val': f'{utilidad_neta:,.0f}'}])
-            else:
-                datos_resumen.append([_('Utilidad Neta del Periodo'), f'${utilidad_neta:,.0f}'])
 
             tabla_resumen = Table(datos_resumen, colWidths=[200, 200])
 
@@ -1818,20 +1864,19 @@ class GeneradorReportes:
                 ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
                 ('FONTSIZE', (0, 0), (-1, 0), 12),
                 ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
-                ('GRID', (0, 0), (-1, -1), 1, colors.black)
+                ('GRID', (0, 0), (-1, -1), 1, colors.black),
+                ('BACKGROUND', (0, 3), (-1, 3), colors.pink if flujo_neto < 0 else colors.lightgreen),
+                ('TEXTCOLOR', (0, 3), (-1, 3), colors.black),
+                ('FONTNAME', (0, 3), (-1, 3), 'Helvetica-Bold'),
             ]
-
-            if utilidad_neta < 0:
-                estilo_tabla.append(('BACKGROUND', (0, 4), (-1, 4), colors.pink))
-                estilo_tabla.append(('TEXTCOLOR', (0, 4), (-1, 4), colors.black))
-                estilo_tabla.append(('FONTNAME', (0, 4), (-1, 4), 'Helvetica-Bold'))
-            else:
-                estilo_tabla.append(('BACKGROUND', (0, 4), (-1, 4), colors.lightgreen))
-                estilo_tabla.append(('TEXTCOLOR', (0, 4), (-1, 4), colors.black))
-                estilo_tabla.append(('FONTNAME', (0, 4), (-1, 4), 'Helvetica-Bold'))
 
             tabla_resumen.setStyle(TableStyle(estilo_tabla))
             story.append(tabla_resumen)
+            story.append(Spacer(1, 6))
+            story.append(Paragraph(_(
+                "El flujo neto de efectivo no equivale a la utilidad del período. "
+                "Para el resultado del período, ver el Estado de Resultados."
+            ), nota_style))
             story.append(Spacer(1, 20))
 
             # =============================================
@@ -1845,11 +1890,11 @@ class GeneradorReportes:
                 for fecha_dia in sorted(ingresos_por_dia.keys()):
                     datos_detalle.append([
                         fecha_dia.strftime('%d/%m/%Y'),
-                        f'${ingresos_por_dia[fecha_dia]:,.0f}'
+                        m(ingresos_por_dia[fecha_dia])
                     ])
             else:
-                datos_detalle.append([_('Sin ingresos en el periodo'), '$0'])
-            datos_detalle.append([_('TOTAL'), f'${total_ingresos:,.0f}'])
+                datos_detalle.append([_('Sin ingresos en el período'), m(0)])
+            datos_detalle.append([_('TOTAL'), m(total_ingresos)])
 
             tabla_detalle = Table(datos_detalle, colWidths=[150, 150])
             tabla_detalle.setStyle(TableStyle([
@@ -1866,19 +1911,7 @@ class GeneradorReportes:
             story.append(tabla_detalle)
             story.append(Spacer(1, 40))
 
-            # =============================================
-            # FIRMA DEL RESPONSABLE
-            # =============================================
-            firma_style = ParagraphStyle(
-                'FirmaStyle',
-                parent=styles['Normal'],
-                fontSize=9,
-                alignment=1,
-                spaceAfter=2,
-                textColor=colors.HexColor('#555555')
-            )
-            story.append(Paragraph("_" * 40, firma_style))
-            story.append(Paragraph(_("Firma del responsable"), firma_style))
+            story += self._pie_formal()
 
             # Build PDF
             doc.build(story)
