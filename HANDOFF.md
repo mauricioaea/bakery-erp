@@ -1,7 +1,7 @@
-# 🗂️ CONTEXTO MAESTRO — PanaderíaPro (Bakery ERP) — v9.26
+# 🗂️ CONTEXTO MAESTRO — PanaderíaPro (Bakery ERP) — v9.27
 
-**Última actualización:** 18 de Diciembre, 2026
-**Último commit:** `37e0d4f` (fix(seguridad): no escribir contraseñas en texto plano en el log)
+**Última actualización:** 26 de Diciembre, 2026
+**Último commit:** `02befcb` (fix(pos): url_for punto_venta y retiro de la ruta producir_receta)
 **HANDOFF anterior:** `HANDOFF_v9.5.md` (histórico congelado, ver raíz del proyecto)
 **Bitácoras históricas:** `bitacora/2026-10-sesiones.md`, `bitacora/2026-11-sesiones.md`, `bitacora/2026-12-sesiones.md`
 **Tenants de prueba:** `bitacora/tenants_prueba.md` (incluye `tenant_31` y `tenant_34`)
@@ -9,6 +9,7 @@
 ---
 
 ▼▼▼ INICIO DEL BLOQUE DE SESIONES (AQUÍ SE AGREGA LA SESIÓN NUEVA ARRIBA DEL TODO) ▼▼▼
+**Sesión 18-26 Dic:** **Fase G-Responsive cerrada (todos los templates en el layout) + Recetas, Producción/tortas y Reportes rehechos con cifras reales + sección Contable profesional.** Gestión de Clientes exclusiva de super_admin (`070ee88`). CSS aislado en ~20 pantallas y flash duplicados fuera (`0c1219b`). Recetas: precio real = precio del POS, utilidad deseada, toppings al producir, merma/punto de equilibrio corregidos (`8f6a18d`…`12e2387`). Producción: moldes, partir tortas en porciones, varios tamaños, vitrina por categorías, `produccion_diaria` en el layout (`ae54ceb`…`ddff91e`). Reportes operativos sin textos de IA falsos y con cifras reales: ¿Qué debo producir?, ventas por período, activos, ¿Cómo está mi inventario? (`f2ceb3f`…`131930d`). Botones que no funcionaban por `{% block extra_js %}` inexistente en el layout (`1cf4467`). Contable: Estado de Resultados, Tesorería, Conciliación y Análisis de Gastos con lenguaje de contador, encabezado fiscal, firmas y consecutivo real por panadería (`b7c1e18`, `9112036`, `c771e03`); Flujo de Caja y Libro Diario retirados. Historiales de pagos/depósitos profesionales, anulados no suman (`48de118`). `url_for('ventas')` corregido y `/producir_receta` retirada (`4c64005`, `02befcb`). tenant_1 limpiado en la BD local (377 registros, con respaldo). ⚠️ En producción: correr `python _migrar_tenants.py`. Detalle: `bitacora/2026-12-sesiones.md` (Sesión 3).
 **Sesión 10-18 Dic:** **Saldo bancario + contadores de ID + contraseñas en el log.** Eliminada la pantalla legacy `control_diario` (`347938c`). Repetir un cierre de caja ya no duplica el saldo: se corrige por la diferencia (`ff7c2a0`). Nueva regla: las transferencias del cierre suman al instante, el efectivo suma al **conciliar su depósito**, los pagos restan al instante; `mover_saldo_banco()` es el único punto que toca el saldo (`ce94bae`). 22 contadores de ID atrasados en `tenant_1` corregidos con migración para todos los tenants (`32754cd`). Las contraseñas ya no se escriben en el log (8 líneas) y las 42 que había en `logs/panaderia.log` se reemplazaron por `[OCULTA]` (`37e0d4f`). 11 DTs nuevas anotadas (sección 7). Detalle: `bitacora/2026-12-sesiones.md` (Sesión 2).
 **Sesión 10 Dic:** **Migración Módulo Activos Fijos + Financiero (Fase G).** Se migraron a `layout_erp.html`: `activos_fijos`, `lista_activos`, `editar_activo`, `registrar_activo`, `detalle_mantenimiento` y `gestion_financiera`. Se reactivó el CSRF (`WTF_CSRF_ENABLED = True`) y se restauró `csrf-auto-inject.js` en `_csrf_head.html` (los formularios y fetch ahora envían el token). Fix del buscador de activos (ahora busca en todos los activos, no solo en 6). Fix del formulario de registro (faltaba `metodo_pago`). Se eliminaron botones "Volver al Dashboard" innecesarios. **DT-BAJA:** `control_diario.html` quedó sin migrar (huérfano, no usado en `app.py`), pendiente de diagnosticar/borrar. Commits: `79cb903` y `9435a15`.
 **Sesión 1 Dic:** **Cierre Fase G-Responsive (parcial) + fixes POS + Login.** 
@@ -55,7 +56,7 @@
 ## 1️⃣ Información general y próximos pasos
 
 - **Nombre:** PanaderíaPro (bakery-erp) — **Repo:** https://github.com/mauricioaea/bakery-erp
-- **Estado:** v1.9.4 — **11/11 módulos completos (100%)** + i18n PDF/HTML 100% + Features Toppings, Anulación POS, Baja de Inventario y Commit 2 (rediseño Productos Populares) 100%.
+- **Estado:** v1.9.4 — **11/11 módulos completos (100%)** + i18n PDF/HTML 100% + Features Toppings, Anulación POS, Baja de Inventario, Commit 2 (rediseño Productos Populares), Tortas y porciones, y Reportes contables profesionales 100%.
 - **Arquitectura:** Multi-tenant con PostgreSQL (un schema por tenant).
 - **Seguridad:** Producción-ready (CSRF con tokens firmados + Origin/Referer). ✅ CRÍTICA-1 resuelta. ✅ CRÍTICA-2 resuelta (`d32a7f3`).
 - **Observabilidad:** logger con rotación + `LOG_LEVEL` configurable vía `.env`. ✅ DT-nueva-MEDIA-logging-ruido cerrada al 100% (4 fases).
@@ -64,9 +65,10 @@
 
 ### 📋 Próximos pasos
 
-1. **Fase G-Responsive (Parte 5):** migrar `dashboard.html` y los otros 8 templates pendientes (`produccion_diaria.html` al final). Ver sección 11.
-2. **DTs MEDIAS antes de Docker** (sección 7): fecha UTC con `toISOString()`, conciliación sin el día de corte, editar depósito sin fecha/banco, integridad de `tenant_1`.
+1. **Producción (servidor):** correr `python _migrar_tenants.py` (sin la tabla `documentos_emitidos` los 6 reportes contables fallan) y diagnosticar `tenant_1` antes de limpiarlo allá.
+2. **DTs MEDIAS antes de Docker** (sección 7): fecha UTC con `toISOString()`, editar depósito sin banco, `ConfiguracionProduccion` sin `panaderia_id`, llaves foráneas de `tenant_1`.
 3. **Fase G — Dockerización** (~22-32 h).
+4. **Features en espera (decisión de Mauricio):** factura electrónica (plan fases 0-4, proveedor intercambiable), encargos con abono, paso "Decorar"/nombre de Toppings.
 ▲▲▲ FIN DE LA SECCIÓN 1 ▲▲▲
 
 ---
@@ -79,7 +81,7 @@
 - **Frontend:** HTML5/CSS3, JS vanilla, Bootstrap 5.1.3, Chart.js, Font Awesome 6.
 
 **Archivos clave**
-- `app.py` (~13.250 líneas), `models.py` (~3.233), `reportes.py` (~3.600), `seed_demo.py` + `seeds/`.
+- `app.py` (~13.840 líneas), `models.py` (~3.500), `reportes.py` (~1.540, solo reportes contables vigentes), `seed_demo.py` + `seeds/`.
 - Multi-tenant: `middleware_saas.py`, `tenant_decorators.py`, `tenant_context.py`, `security_utils.py`.
 - `migrations/sql/` — scripts SQL versionados.
 - `db/schema_tenant_canonical.sql` — **NUEVO** (Fase F): fuente única de verdad del DDL de un tenant (migración progresiva).
@@ -95,7 +97,7 @@
 
 | ID | Nombre | Subdominio | Plan | Licencia | Estado | Notas |
 |----|--------|-----------|------|----------|--------|-------|
-| 1 | Panadería Principal | principal | basico | local | Producción | Plantilla multi-tenant. `base_datos=tenant_1` (saneado `d32a7f3`). |
+| 1 | Panadería Principal | principal | basico | local | Producción | Casa de dev_master. **BD local en cero desde el 26 Dic** (377 registros de prueba/otras panaderías borrados; respaldo `../backups_bd/antes_limpieza_tenant1_20261226_0830.dump`). Los tenants nuevos NO copian datos de tenant_1. Producción: pendiente de diagnóstico. |
 | 27 | **Panadería Demo** | panadería_demo | premium | nube_premium | Producción | Demo comercial, `demo2026`. `base_datos=tenant_27` (saneado `d32a7f3`). |
 | 31 | **Diagnóstico Productos Populares** | diagnóstico_producto | basico | nube_basica | **Pruebas** | **Tenant de pruebas** (diagnóstico 5 Nov). Usuario `admin_31`. |
 | 34 | **Test Fase C Fix** | test_fase_c_fix | basico | nube_basica | **Pruebas** | **Tenant virgen** (12 Nov), creado con `crear_tenant_saas()` fixeado. Usuario `admin_34`. |
@@ -140,6 +142,11 @@
 | 11 | Reportes Profesionales | ✅ (i18n 100% + donaciones separadas + rotación <7d + rediseño Productos Populares) |
 
 **Features recientes (AQUÍ SE AGREGA EL COMMIT NUEVO ARRIBA DEL TODO):**
+- **Reportes contables profesionales (24-26 Dic):** `b7c1e18` (Estado de Resultados + Tesorería), `9112036` (Conciliación + Análisis de Gastos; retirados Flujo de Caja y Libro Diario), `48de118` (historiales de pagos y depósitos), `c771e03` (consecutivo real `TIPO-AÑO-000001` por panadería, tabla `documentos_emitidos`). Una sola fuente de cifras: `GeneradorReportes._datos_contables_periodo`. Encabezado con los datos de Configuración → Facturación.
+- **Reportes operativos con cifras reales (19-24 Dic):** `f2ceb3f` (¿Qué debo producir?), `b227c63`/`9709b03` (ventas avanzado), `8005754` (ventas por período; `stock_vitrina` retirado), `4455440`/`b1aff52` (activos), `10b69f8`, `131930d` (¿Cómo está mi inventario?), `1cf4467` (botones rotos + PDFs viejos).
+- **Producción y tortas (20-23 Dic):** `f98afe6`, `ae54ceb` (moldes), `30798c0`/`56ae9f9` (partir tortas en porciones), `7d6989a` (varios tamaños), `073e548`, `27a38da`, `30f3988` (en layout), `bd16ed6`, `ddff91e`.
+- **Recetas (20 Dic):** `aad1dd7`, `8f6a18d` (precio real = POS; el costo nunca cambia el precio solo), `6b8b8e1` (utilidad deseada), `b36addf` (toppings en producción), `b570cde`, `12e2387`.
+- **Seguridad (18 Dic):** `070ee88` — rutas de Gestión de Clientes exclusivas de super_admin.
 - **Seguridad — contraseñas fuera del log (18 Dic):** `37e0d4f`.
 - **BD — contadores de ID de tenant_1 (17 Dic):** `32754cd` (`migrations/sql/2026-12-11_contadores_id.sql`).
 - **Finanzas — saldo bancario (10-11 Dic):** `347938c` (eliminar `control_diario`), `ff7c2a0` (cierre repetido no duplica el saldo), `ce94bae` (efectivo suma al conciliar su depósito).
@@ -164,6 +171,67 @@
 ▼▼▼ INICIO DE LA SECCIÓN 6 ▼▼▼
 ## 6️⃣ Últimos commits (AQUÍ SE AGREGA EL COMMIT NUEVO ARRIBA DEL TODO)
 ```text
+02befcb fix(pos): url_for punto_venta y retiro de la ruta producir_receta
+4c64005 fix(pos): volver al Punto de Venta ante errores; retira /producir_receta
+c771e03 feat(reportes): consecutivo real por panaderia en los reportes contables
+48de118 fix(gestion-financiera): historiales de pagos y depositos profesionales; anulados no suman
+9112036 fix(reportes): Conciliacion y Analisis de Gastos profesionales; retira Flujo de Caja y Libro Diario
+b7c1e18 fix(reportes): Estado de Resultados y Tesoreria con criterio y lenguaje contable
+1cf4467 fix(reportes): botones que no funcionaban, PDFs viejos y textos de IA
+131930d feat(reportes): "Como esta mi inventario?" reemplaza el PDF de inventarios
+10b69f8 fix(reportes): textos honestos, volver a Reportes y palabras claras
+b1aff52 fix(activos): pantalla principal con cifras reales y textos claros
+4455440 feat(activos): reporte con cifras reales y ficha de cada equipo
+8005754 feat(reportes): ventas por periodo con cifras reales
+ddff91e feat(produccion): pantalla de cantidades en vitrina mas simple
+bd16ed6 feat(produccion): reporte de produccion compacto y ejecutivo
+30f3988 feat(produccion): produccion diaria en el diseno general
+ae9f602 fix(produccion): renglon de porciones en el consolidado de vitrina
+27a38da feat(produccion): tarjetas mas limpias, productos sin configurar y consolidado imprimible
+073e548 feat(produccion): vitrina por categorias, resumen y buscador
+7d6989a feat(produccion): varios tamanos de una misma torta
+56ae9f9 feat(produccion): deshacer corte, proyeccion con porciones y busqueda sin tildes
+30798c0 feat(produccion): partir tortas en porciones
+ae54ceb feat(recetas): elegir el molde y cuantos se llenan con la mezcla
+f98afe6 fix(produccion): ordenar desde las alertas, elegir receta y confirmar lo que salio
+12e2387 fix(recetas): validaciones y datos coherentes con el Punto de Venta
+b570cde fix(recetas): unidades, costos y punto de equilibrio correctos
+b36addf fix(produccion): los toppings cuentan al verificar y descontar materias primas
+6b8b8e1 feat(recetas): comparar la utilidad real con la utilidad deseada
+8f6a18d feat(recetas): el precio real de la receta es el que cobra el Punto de Venta
+aad1dd7 fix(crear_receta): costos reales en pantalla y guardado sin perder datos
+83c6530 fix(nuevo_mantenimiento): aislar CSS y guardar con el costo vacio
+000f117 fix(mantenimientos): aislar CSS, estado del activo y tabla en movil
+56249f8 fix(facturacion): no mostrar como valida una factura sin enviar a la DIAN
+2854b28 fix(factura_electronica): aislar CSS, impresion limpia y boton XML
+66d4bb5 fix(ventas_avanzado): barra de aprendizaje de la IA coherente
+9709b03 feat(ventas_avanzado): resumen en una frase y alertas sin repetir
+b227c63 feat(ventas_avanzado): plan de accion con datos reales y desempeno comparado
+f2ceb3f feat(analisis_predictivo): reporte simple, agrupado por accion
+303f27f fix(analisis_predictivo): corregir datos de proyeccion y riesgo
+41dcc4e fix(analisis_predictivo): aislar CSS, graficas, PDF y movil
+3bf9890 fix(ventas_avanzado): corregir datos del reporte
+a7d15b0 fix(ventas_avanzado): aislar CSS, graficas completas, PDF y movil
+859edbc fix(productos_populares): periodo y rotacion segun las fechas elegidas
+faac47d fix(reportes): aislar productos_populares, su grafica y los PDF
+eb74bb5 fix(cierre_caja): PDF sin la barra del sistema y tabla a todo el ancho
+3682c61 fix(responsive): aislar CSS de cierre_caja para no afectar el layout
+0c1219b fix(ui): quitar mensajes flash duplicados en 14 pantallas
+f518ae1 fix(responsive): aislar CSS de proveedores para no afectar el layout
+201cc1d fix(responsive): aislar CSS de editar_proveedor para no afectar el layout
+fa3d2f6 fix(responsive): aislar CSS de agregar_proveedor para no afectar el layout
+5870eb9 fix(responsive): aislar CSS de configurar_stock para no afectar el layout
+51e496f fix(responsive): aislar CSS de recetas para no pintar la barra superior
+2ad20f2 fix(responsive): aislar CSS de editar_materia_prima
+f94b632 fix(responsive): aislar CSS de materias_primas y corregir su estructura
+ac7ebe4 fix(responsive): aislar CSS de licencia_expirada para no romper el layout
+f0e00db fix(responsive): aislar CSS de acceso_denegado para no romper el layout
+b8f1ba3 feat(responsive): migrar agregar_materia_prima a layout_erp
+6bda487 fix(responsive): barra superior en una fila con nombre largo en movil
+5031096 fix(responsive): aislar CSS de suscripcion_vencida para no romper el layout
+070ee88 fix(seguridad): rutas de Gestion de Clientes exclusivas de super_admin
+66d544b feat(responsive): migrar dashboard a layout_erp y colorear avisos por tipo
+115dc90 docs(handoff): HANDOFF v9.26 + bitacora sesion 2 Dic (10-18 Dic)
 37e0d4f fix(seguridad): no escribir contraseñas en texto plano en el log
 32754cd fix(bd): poner al dia los contadores de ID atrasados de tenant_1
 ce94bae fix(finanzas): el efectivo suma al saldo al conciliar su deposito
@@ -212,6 +280,22 @@ c36bbca docs: HANDOFF v9.13 + bitacora sesion 8 Nov (F3 logging cerrada)
 
 7️⃣ Deuda Técnica (DTs)
 ✅ DTs Cerradas (AQUÍ SE AGREGA LA SESIÓN NUEVA ARRIBA DEL TODO)
+Cerradas del 18 al 26 Dic:
+
+Prioridad	DT	Descripción	Commit
+✅ ALTA	Botones sin funcionar (extra_js)	reportes.html, mi_perfil.html y ventas_del_dia.html ponían su JS en un bloque que layout_erp.html no tiene (desde 8f663f0).	1cf4467
+✅ ALTA	Gestión de Clientes accesible	Rutas de tenants exclusivas de super_admin.	070ee88
+✅ MEDIA	DT-MEDIA-Migrar-produccion_diaria	En layout con clases pd-*.	30f3988
+✅ MEDIA	DT-MEDIA-conciliacion-dia-corte	La conciliación incluye el día de corte (< corte + 1 día).	9112036
+✅ MEDIA	DT-MEDIA-tenant_1-integridad (datos, BD local)	377 registros de otras panaderías y de prueba borrados con respaldo. Pendiente: producción y llaves foráneas (ver abajo).	— (datos)
+✅ MEDIA	ER vs Tesorería con ventas distintas	Una sola fuente de cifras para los reportes contables.	b7c1e18
+✅ BAJA	DT-BAJA-url_for-ventas	Los 6 casos vuelven al Punto de Venta.	02befcb
+✅ BAJA	DT-BAJA-Acceso-produccion.html	/producir_receta y produccion.html retirados (sin enlaces, siempre fallaba).	4c64005, 02befcb
+✅ BAJA	DT-BAJA-flash-duplicado	14 pantallas.	0c1219b
+✅ BAJA	DT-BAJA-extra_js-block	Los templates usan {% block scripts %}.	1cf4467
+✅ BAJA	DT-BAJA-Tabla-Mantenimientos	Tabla en móvil.	000f117
+✅ BAJA	Flujo de Caja y Libro Diario rotos	Retirados (rutas + 15 métodos).	9112036
+✅ —	Fase G-Responsive Parte 5	Todos los templates migrados o aislados (dashboard, crear_receta, produccion_diaria, reporte_activos, ventas_periodo…).	66d544b…b1aff52
 Cerradas del 1 al 18 Dic:
 
 Prioridad	DT	Descripción	Commit
@@ -268,15 +352,11 @@ Prioridad	DT	Descripción
 🟡 DTs BAJAS Fase F pendientes (AQUÍ SE AGREGA LO NUEVO DEBAJO)
 Prioridad	DT	Descripción	Estimación
 🟡 MEDIA | DT-MEDIA-IVA-por-producto | El POS maneja IVA 0% global. Para producción fiscal, agregar `tasa_iva` a `ProductoExterno`, migrar BD y actualizar lógica. | ~2-3 h |
-🟡 MEDIA | DT-MEDIA-Migrar-produccion_diaria | `produccion_diaria.html` (60 KB, 1000+ líneas) es standalone. Migrarlo es complejo. | ~2-3 h |
 🟢 BAJA | DT-BAJA-Auditar-factura.html | `templates/factura.html` es sospechoso de huérfano. El `git log` muestra modificaciones recientes. Auditar antes de borrar. | ~15 min |
-🟢 BAJA | DT-BAJA-Acceso-produccion.html | `produccion.html` se accede solo por URL directa (`/producir_receta/<id>`). Verificar si `recetas.html` tiene botón visible. | ~15 min |
-🟢 BAJA | DT-BAJA-extra_js-block | `layout_erp.html` no tiene `{% block extra_js %}`. Agregar el bloque al layout. | ~20 min |
 🟢 BAJA | DT-BAJA-i18n-templates-externos | `dashboard_externos.html` y otros no tienen `{{ _() }}` en sus cadenas. | ~30 min |
 🟢 BAJA | DT-BAJA-Auditar-permisos-personalizados | Auditar `permisos_requeridos()` en `app.py` para confirmar que prioriza `permisos_usuario` sobre el rol. | ~30 min |
 🟢 BAJA | DT-BAJA-Banner-demo-tapa-offcanvas | El banner amarillo del demo (solo en tenant_27) tapa el offcanvas del carrito móvil. | ~15 min |
-🟢 BAJA | DT-BAJA-Tabla-Mantenimientos | La tabla en `mantenimientos.html` se desborda en móvil. Revisar en Fase G. | ~30 min |
-🟢 BAJA | DT-BAJA-Auditar-configurar_stock | Verificar si `configurar_stock.html` es un template huérfano (no referenciado en `app.py`). | ~15 min |
+🟢 BAJA | DT-BAJA-Auditar-configurar_stock | Confirmado huérfano: `/configurar_stock/<id>` (`app.py:6314`) + `configurar_stock.html` solo se abren por URL; `produccion_diaria` usa `configurar_stock_producto`. Retirar con aprobación. | ~15 min |
 🟢 BAJA | DT-Fase E-6 | Mojibake en commit messages (usar VS Code para guardar el _commit_msg.txt en UTF-8). | ~5 min |
 🟢 BAJA	DT-Fase E-6	Mojibake en commit messages (CMD).	~5 min
 🟢 BAJA	DT-nueva-BAJA-F2.6	Post-Docker: auditar WSGI basicConfig.	~30 min
@@ -288,16 +368,29 @@ Prioridad	DT	Descripción	Estimación
 | Prioridad | DT | Descripción | Estimación | Sesión objetivo |
 |---|---|---|---|---|
 | 🟡 MEDIA | DT-MEDIA-fecha-UTC-toISOString | `new Date().toISOString()` devuelve la fecha UTC: desde las 7 p. m. en Colombia propone el día siguiente. 10 archivos (templates + `static/js`). | ~1-2 h | Antes de Docker |
-| 🟡 MEDIA | DT-MEDIA-conciliacion-dia-corte | El reporte de conciliación bancaria no incluye los movimientos del propio día de corte (`SaldoBanco.fecha_actualizacion <= fecha_corte`, `reportes.py:729`). | ~30 min | Antes de Docker |
-| 🟡 MEDIA | DT-MEDIA-editar-deposito-fecha-banco | Editar un depósito no guarda la fecha ni el banco; `to_dict()` tampoco devuelve el banco. | ~45 min | Antes de Docker |
-| 🟡 MEDIA | DT-MEDIA-tenant_1-integridad | `tenant_1` tiene filas de otras panaderías antiguas (panaderia_id 2, 3, 4, 5, 9, 10, 22, 24, 27, 28) y solo 9 llaves foráneas frente a 74-77 de los demás tenants. Diagnosticar antes de llevarlo a producción. No borrar nada sin revisar. | ~1-2 h (diagnóstico) | Antes de Docker |
-| 🟢 BAJA | DT-BAJA-url_for-ventas | `url_for('ventas')` se usa 6 veces y la ruta no existe. | ~15 min | Fase G-Responsive |
-| 🟢 BAJA | DT-BAJA-flash-duplicado | 20 templates que extienden `layout_erp.html` vuelven a mostrar los mensajes flash que ya muestra el layout. | ~30 min | Fase G-Responsive |
+| 🟡 MEDIA | DT-MEDIA-editar-deposito-fecha-banco | Editar un depósito no guarda el banco; `to_dict()` tampoco lo devuelve (la fecha ya se guarda, `app.py` ~10604; volver a probar). | ~45 min | Antes de Docker |
+| 🟡 MEDIA | DT-MEDIA-tenant_1-integridad | BD local limpia el 26 Dic (ver sección 3). Falta: (1) diagnosticar y limpiar tenant_1 en el servidor de producción; (2) tenant_1 tiene solo 9 llaves foráneas frente a 74-77 de los demás tenants. | ~1-2 h | Antes de Docker |
 | 🟢 BAJA | DT-BAJA-Semillas-fijo | "Panadería Semillas" escrito fijo en `gestion_financiera.html:375` y `static/js/pos-moderno.js:31`. Quitar también "Volver al Dashboard" (`gestion_financiera.html:377`). | ~10 min | Fase G-Responsive |
 | 🟢 BAJA | DT-BAJA-api-cierre_diario | `static/js/pos-moderno.js` (líneas 1585 y 1691) llama a `/api/cierre_diario/...`, que no existe. | ~20 min | Fase G-Responsive |
 | 🟢 BAJA | DT-BAJA-reutilizacion-ID-tenant | Al eliminar un tenant, `setval('tenants_id_seq', MAX(id))` (`app.py:12577`) hace que el siguiente reutilice un ID ya usado (pasó con el 35). Verificar que no herede restos. | ~30 min | Antes de Docker |
 | 🟢 BAJA | DT-BAJA-panaderias-sin-contador | En tenant_27, 31 y 34 `panaderias.id` no tiene secuencia (el ID lo pone `crear_tenant_saas`). Confirmar que es intencional. | ~15 min | Antes de Docker |
 | 🟢 BAJA | DT-BAJA-saldo-demo-tenant_27 | tenant_27 tiene 20.000 de más en el saldo por el cierre repetido del 2 Dic (antes del fix). Dato demo. | ~10 min | Al regenerar el demo |
+
+🆕 DTs nuevas (18-26 Dic) — con sesión objetivo
+| Prioridad | DT | Descripción | Estimación | Sesión objetivo |
+|---|---|---|---|---|
+| 🔴 ALTA | DT-ALTA-migrar-produccion | En el servidor de producción correr `python _migrar_tenants.py` tras desplegar: sin `documentos_emitidos` los 6 reportes contables (ER, TES, CB, AG, HP, HD) fallan. Luego `_test_tenant_schema.py` por tenant. | ~15 min | Al desplegar |
+| 🟡 MEDIA | DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id | `ConfiguracionProduccion(receta_id=...)` sin `panaderia_id` (NOT NULL) en `configurar_stock` (`app.py` ~6327) y `api_configuracion_stock` (~6427): probable 500 con receta sin configuración. Probar en tenant de pruebas antes de corregir. | ~30 min | Antes de Docker |
+| 🟢 BAJA | DT-BAJA-calcular_precio_receta | `/api/calcular_precio_receta` (`app.py` ~5199) y `Receta.calcular_precio_venta` (`models.py` ~1115) sin uso, con la fórmula vieja 45/45. Retirar con aprobación. | ~20 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-filtro-round | `app.py` ~7700 define un filtro Jinja `round` propio que pisa el estándar (`1.8|round|int` da 1). | ~30 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-unidad-stock-ingredientes | El stock de ingredientes se guarda en gramos/ml aunque `unidad_medida` diga kg/litro/unidad. Funciona, pero confunde al leer la BD. | ~1 h (diagnóstico) | Post-lanzamiento |
+| 🟢 BAJA | DT-BAJA-ventas_avanzado-IA | `ventas_avanzado.html:473` aún dice "Inteligencia Artificial"; su PDF solo incluye la pestaña abierta. Proponer a Mauricio. | ~30 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-tenant_actual-dashboard | `dashboard.html:454` lee `session['tenant_actual']`, que el login no guarda. | ~15 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-NIT-vacio | Si la panadería no llenó el NIT en Facturación, los PDF contables muestran "NIT: N/A" (tenant_31). Decidir si ocultar la línea. | ~15 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-labels-produccion_diaria | 2 campos sin label (aviso de DevTools). | ~10 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-div-gestion_financiera | `gestion_financiera.html` tiene 85 `<div` y 83 `</div>`. Corregir al revisar esa pantalla. | ~20 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-categorias-Pan-duplicadas | Categorías "Pan" repetidas en algunos tenants. | ~20 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-tenant_1-licencia | tenant_1 es licencia básica: dev_master es redirigido en reportes Premium. Confirmar que es lo deseado. | ~5 min | Decisión |
 ▲▲▲ FIN DE LA SECCIÓN 7 ▲▲▲			
 ▼▼▼ INICIO DE LA SECCIÓN 8 ▼▼▼
 
@@ -336,6 +429,22 @@ Script de auditoría con ❌ uniforme = bug de matching. Verificar el diagnósti
 No poner texto decorativo dentro de text(f'''...'''). El SQL se ejecuta tal cual.
 
 Nunca pegar contraseñas reales en el chat del instructor.
+
+Antes de cualquier cambio: diagnóstico + aprobación explícita de Mauricio (la lógica actual puede ser correcta).
+
+Gestión de Clientes es exclusiva de dev_master (super_admin): ningún tenant ni perfil la ve.
+
+Reportes del panadero: agrupar por acción, sin ruido, sin quitar información; proponer lista y esperar su elección. Sección Contable: lenguaje profesional de contador (lo usan contadores, bancos y fines legales).
+
+El costo nunca cambia solo el precio al cliente: el precio real de la receta ES el precio del POS. Los toppings pueden ser cero. El cajero no parte tortas.
+
+Encabezado de los PDF: nombre, NIT, etc. salen de Configuración → Facturación (ConfiguracionSistema) de cada tenant; ConfiguracionPanaderia solo como respaldo.
+
+Reportes contables: cifras solo desde GeneradorReportes._datos_contables_periodo. Todo PDF contable usa _encabezado_fiscal (emite consecutivo con flush) y _construir (commit tras doc.build, rollback si falla).
+
+Los templates que extienden layout_erp.html ponen su JS en {% block scripts %} (no existe extra_js: el JS se pierde sin error).
+
+Después de cada commit verificar con git log --stat que entraron TODOS los archivos (git add explícito de cada uno).
 
 Nunca escribir contraseñas en el log ni con print, tampoco dentro de un mensaje completo (ej. logger.info(f"... {mensaje}") cuando mensaje lleva la contraseña). Se muestran solo en pantalla.
 
@@ -470,7 +579,7 @@ E — Tenant virgen	tenant_34, flujo login → POS → venta → cierre → repo
 F — Documentación y limpieza	docs/ESTRUCTURA_TENANT.md, eliminar código huérfano, DTs BAJAS	~6-8 h	🟡 Parte 1 y 2 cerradas (13-14 Nov) — continuación pendiente
 F — Documentación y limpieza | ... | ~6-8 h | 🟡 Parte 1 y 2 cerradas (13-14 Nov) — continuación pendiente |
 G — Responsive | Auditoría y migración al `layout_erp.html`. 12/12 templates migrados. POS standalone con mejoras UX. | ~2-3 h | ✅ 29 Nov |
-| G — Responsive (Parte 5) | Migrar los 9 templates pendientes (`dashboard.html` primero, `produccion_diaria.html` al final). | ~6-8 h | ⏳ Siguiente |
+| G — Responsive (Parte 5) | Todos los templates migrados o aislados; `stock_vitrina` retirado. | ~6-8 h | ✅ 23 Dic |
 | G — Dockerización | requirements.txt completo, .mo commiteados, .env.example, Dockerfile + docker-compose.yml | ~22-32 h | ⏸️ Pendiente |
 ▲▲▲ FIN DE LA SECCIÓN 9 ▲▲▲			
 ▼▼▼ INICIO DE LA SECCIÓN 10 ▼▼▼
@@ -489,7 +598,7 @@ Demo: fases 1-12 completas (~9.972 filas), contraseña demo2026, idioma = pap.
 
 1️⃣1️⃣ Estado actual (resumen ejecutivo)
 Aspecto	Estado
-Último commit	`37e0d4f` en origin/main (pusheado)
+Último commit	`02befcb` en origin/main (pusheado)
 Módulos	11/11 completos (100%)
 Fase A (auditoría modelos)	✅ 12 Nov — 43 modelos ↔ 42 tablas, cero huérfanos
 Fase B (auditoría app.py)	✅ 12 Nov — 229 queries raw clasificadas, 0 huérfanas
@@ -518,11 +627,16 @@ DTs BAJAS C/E (16 Nov)	✅ 16 Nov — C-3-resto implementada como feature (34b44
 | **Fase G-Responsive (Parte 4)** | ✅ 10 Dic — Módulo Activos Fijos y Financiero migrados. CSRF reactivado. |
 | **Finanzas — saldo bancario** | ✅ 10-11 Dic — cierre repetido no duplica el saldo + efectivo suma al conciliar (`ff7c2a0`, `ce94bae`). `control_diario` eliminado (`347938c`). |
 | **BD + Seguridad** | ✅ 17-18 Dic — contadores de ID de tenant_1 (`32754cd`) + contraseñas fuera del log (`37e0d4f`). |
+| **Fase G-Responsive (Parte 5)** | ✅ 18-23 Dic — todos los templates en el layout o aislados. |
+| **Recetas + Producción/tortas** | ✅ 20-23 Dic — precio real = POS, moldes, porciones, varios tamaños. |
+| **Reportes** | ✅ 19-26 Dic — operativos con cifras reales; sección Contable profesional con consecutivo real. |
+| **tenant_1 local** | ✅ 26 Dic — en cero (producción pendiente). |
 ...
 | **DT críticas abiertas** | 0 |
-| **DT medias abiertas** | 6 (IVA-por-producto, Migrar-produccion_diaria, fecha-UTC-toISOString, conciliacion-dia-corte, editar-deposito-fecha-banco, tenant_1-integridad) |
-| **DT bajas abiertas** | 20 (ver sección 7; 7 nuevas del 10-18 Dic). |
-| **Siguiente tarea** | Migrar `dashboard.html` y templates restantes (Fase G-Responsive Parte 5). |
+| **DT altas abiertas** | 1 (migrar-produccion: correr `_migrar_tenants.py` al desplegar) |
+| **DT medias abiertas** | 5 (IVA-por-producto, fecha-UTC-toISOString, editar-deposito-banco, tenant_1-integridad en producción, ConfiguracionProduccion-sin-panaderia_id) |
+| **DT bajas abiertas** | ver sección 7 (11 nuevas del 18-26 Dic). |
+| **Siguiente tarea** | DTs MEDIAS antes de Docker (sección 1, próximos pasos). |
 | **Working tree** | limpio. |
 
 Fase actual	Fase F (parte 1 cerrada, parte 2 cerrada, continuación pendiente)
@@ -533,14 +647,11 @@ Dockerización	Fase G, ~22-32 h (post Fase F parte 2)
 - **Cómo funciona:** El script `csrf-auto-inject.js` (incluido en `_csrf_head.html`) inyecta el token en todos los formularios y en los `fetch` (POST, PUT, DELETE, PATCH).
 - **Para Docker (producción con HTTPS):** No hay que hacer nada extra. El CSRF seguirá funcionando correctamente. Si algún formulario falla, asegurarse de que tenga el `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">` dentro del `<form>`.
 
-### 📊 Estado de Fase G-Responsive (actualizado 18 Dic)
-- ✅ **42 templates** ya están en `layout_erp.html` (100% responsive).
-- 🟡 **9 templates pendientes de migrar:** `dashboard.html`, `agregar_materia_prima.html`, `crear_receta.html`, `configurar_stock_producto.html`, `produccion_diaria.html`, `reporte_activos.html`, `reporte_produccion.html`, `stock_vitrina.html`, `ventas_periodo.html`.
+### 📊 Estado de Fase G-Responsive (actualizado 26 Dic)
+- ✅ **Todos los templates** están en `layout_erp.html` o aislados con prefijo de clase (cerrada el 23 Dic). `stock_vitrina.html` retirado (`/stock_vitrina` redirige a `produccion_diaria?ver=stock`). `reporte_produccion.html` sigue standalone imprimible a propósito.
 - ⚪ **Standalone por diseño (NO migrar):** `login.html`, `punto_venta.html`, `recibo_pos.html`, `recuperar_password.html`, `solicitar_demo.html`.
 - ⚪ **Parciales (NO migrar):** `secciones/*.html` (4 archivos, incluidos en `dashboard.html`).
 - ✅ `control_diario.html` eliminado (`347938c`).
-- ⚠️ **Al migrar `dashboard.html`:** su CSS no está aislado (`*`, `body`, `.card`, `.header`, `.alert`) y choca con el layout; repite flash, Mi Perfil y Cerrar Sesión que ya da el layout; `desbloquearPuntoVenta()` es código muerto (llama a `/api/desbloquear_cierre`, que no existe).
-- ⚠️ **Al migrar `configurar_stock_producto.html`:** la ruta le pasa una variable `config` que tapa el `config` global del layout.
 
 ▲▲▲ FIN DE LA SECCIÓN 11 ▲▲▲
 
@@ -550,7 +661,7 @@ Dockerización	Fase G, ~22-32 h (post Fase F parte 2)
 📞 Cómo continuar en un chat nuevo
 Pegar este archivo como contexto inicial con esta instrucción:
 
-"Soy Mauricio, desarrollador de PanaderíaPro (Bakery ERP). Adjunto el HANDOFF.md v9.26 con el contexto actual. Por favor actúa como instructor guiando paso a paso, con la metodología del HANDOFF: un paso a la vez, diagnóstico antes de modificar, soluciones de raíz, verificación con psql/PowerShell Select-String, commit tras cada fix verificado. Al insertar bloques, muéstrame ANTES → DESPUÉS con número de línea exacto. Tú me das LUZ VERDE cuando los cambios estén 100% validados. Yo aplico los cambios en mi editor. "Primera tarea: **Fase G-Responsive (Parte 5): migrar `templates/dashboard.html` a `layout_erp.html`**. Ver en la sección 11 los riesgos ya detectados (CSS sin aislar, flash/Mi Perfil/Cerrar Sesión duplicados, `desbloquearPuntoVenta()` muerto). Empieza con un diagnóstico del template sin tocar nada. El working tree está limpio."
+"Soy Mauricio, desarrollador de PanaderíaPro (Bakery ERP). Adjunto el HANDOFF.md v9.27 con el contexto actual. Por favor actúa como instructor guiando paso a paso, con la metodología del HANDOFF: un paso a la vez, diagnóstico antes de modificar, soluciones de raíz, verificación con psql/PowerShell Select-String, commit tras cada fix verificado. Al insertar bloques, muéstrame ANTES → DESPUÉS con número de línea exacto. Tú me das LUZ VERDE cuando los cambios estén 100% validados. Yo aplico los cambios en mi editor. "Primera tarea: **DTs MEDIAS antes de Docker** (sección 7): empezar por DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id. Empieza con un diagnóstico sin tocar nada y pídeme aprobación antes de cualquier cambio. El working tree está limpio."
 ▲▲▲ FIN DE LA SECCIÓN 12 ▲▲▲
 
 ▼▼▼ INICIO DE LA SECCIÓN 13 (AQUÍ SE ACTUALIZA EL ROADMAP) ▼▼▼
@@ -563,7 +674,7 @@ Estado actual (14 Nov 2026)
 Aspecto	% Listo
 Funcionalidad (features)	~92%
 Producción-ready (infra)	~40% (Fases A-F cerradas, sube de 35%)
-Deuda técnica	✅ 0 DTs críticas, 6 medias, 20 BAJAS (actualizado 18 Dic)
+Deuda técnica	✅ 0 DTs críticas, 1 alta (al desplegar), 5 medias (actualizado 26 Dic)
 Bloqueantes críticos	3 (bajó de 4)
 Estimación total	~26-40 h (4-5 jornadas de 8 h)
 Cronograma propuesto
@@ -660,4 +771,4 @@ Fase G (Docker): empezá por el docker-compose.yml más simple (Flask + Postgres
 No acumules .bak: agregá *.bak* a .gitignore antes de empezar Fase G.
 ▲▲▲ FIN DE LA SECCIÓN 13 ▲▲▲
 
-Fin del HANDOFF.md — v9.22
+Fin del HANDOFF.md — v9.27

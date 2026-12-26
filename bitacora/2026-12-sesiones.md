@@ -75,3 +75,37 @@
 **Working tree:** limpio.
 
 ---
+
+## Sesión 3 de Diciembre, 2026 (18-26 Dic) — Responsive cerrado, Recetas, Producción/tortas y Reportes profesionales
+
+**Contexto:** Se cerró la Fase G-Responsive y, al revisar cada pantalla, se rehicieron con cifras reales las de Recetas, Producción y Reportes. Regla de la sesión: diagnóstico primero y aprobación de Mauricio antes de cualquier cambio; todo aplica a tenants actuales y futuros.
+
+**Logros principales:**
+1. **Seguridad y responsive (18-19 Dic):** Gestión de Clientes exclusiva de super_admin (`070ee88`). Dashboard en el layout (`66d544b`). CSS aislado en ~20 pantallas (materias primas, recetas, proveedores, cierre de caja, factura electrónica, mantenimientos…). Flash duplicados fuera de 14 pantallas (`0c1219b`). Factura electrónica sin enviar a la DIAN ya no se muestra como válida (`56249f8`).
+2. **Recetas (20 Dic):** el precio real de la receta es el que cobra el POS; el costo, el margen y el precio teórico nunca lo cambian solos (`8f6a18d`). Aviso de utilidad real vs deseada (`6b8b8e1`). Toppings al verificar y descontar en producción (`b36addf`). Merma, costo unitario y punto de equilibrio corregidos; recetas existentes recalculadas con respaldo (`b570cde`). Validaciones y nombre/categoría sincronizados con el POS (`12e2387`).
+3. **Producción y tortas (20-23 Dic):** ordenar desde las alertas y confirmar lo que salió (`f98afe6`); moldes (`ae54ceb`); "Partir torta" en porciones, deshacer corte (`30798c0`, `56ae9f9`); varios tamaños de una torta (`7d6989a`); vitrina por categorías (`073e548`); `produccion_diaria` en el layout (`30f3988`); reporte de producción compacto (`bd16ed6`); configurar cantidades en vitrina más simple (`ddff91e`).
+4. **Reportes operativos (19-24 Dic):** "¿Qué debo producir?" agrupado por acción (`f2ceb3f`); ventas avanzado con datos reales (`3bf9890`, `b227c63`, `9709b03`); ventas por período con cifras reales y `stock_vitrina` retirado (`8005754`); activos con ficha por equipo (`4455440`, `b1aff52`); textos sin "IA/Machine Learning" (`10b69f8`); "¿Cómo está mi inventario?" reemplaza el PDF de inventarios (`131930d`).
+5. **Botones que no funcionaban (`1cf4467`):** `reportes.html`, `mi_perfil.html` y `ventas_del_dia.html` ponían su JS en `{% block extra_js %}`, que `layout_erp.html` no tiene desde `8f663f0` (1 Dic). Retirados además ~1.400 líneas de PDFs viejos de `reportes.py`.
+6. **Sección Contable profesional (24-26 Dic):**
+   - Estado de Resultados (ventas netas − costo de ventas − gastos operacionales − otros gastos) y Tesorería (flujo de efectivo) desde una sola fuente: `_datos_contables_periodo` (`b7c1e18`). Pagos a proveedores de materias primas se informan sin sumar (no duplicar compras).
+   - Conciliación bancaria con partidas conciliatorias y antigüedad; Análisis de Gastos con participación (`9112036`). Flujo de Caja y Libro Diario retirados (fallaban y no tenían botón).
+   - Encabezado fiscal con los datos de Configuración → Facturación, firmas de representante legal y contador, y aclaración de que no sustituye estados certificados.
+   - Historiales de pagos (proveedor, N° factura) y depósitos (estado; anulados no suman) (`48de118`).
+   - Consecutivo real `TIPO-AÑO-000001` por panadería, reinicio anual, sin huecos: tabla `documentos_emitidos` con restricción única y bloqueo por panadería y tipo; el número se confirma solo si el PDF se genera (`c771e03`).
+7. **POS:** `url_for('ventas')` (inexistente) cambiado por `punto_venta` en 6 redirecciones de error; `/producir_receta` y `produccion.html` retirados (`4c64005`, `02befcb`).
+8. **tenant_1 en cero (BD local, 26 Dic):** respaldo `../backups_bd/antes_limpieza_tenant1_20261226_0830.dump` (esquemas tenant_1 y public). Borrados 377 registros (otras panaderías + datos de prueba) en una sola transacción, ensayada antes. Quedan la panadería, 3 usuarios, 4 categorías, contadores del POS y configuración; nombre de Facturación → "Panadería Principal". Verificado: `_test_tenant_schema.py 1` OK; dev_master, admin_1 y tenant_27 abren sus pantallas.
+
+**Lecciones:**
+- Un bloque Jinja que el layout no define no da error: el contenido simplemente no aparece. Revisar `{% block %}` al migrar.
+- Un "parche automático" que inserta `rollback()` en todos los `except` es peligroso: en un reporte con consecutivo deshace el número a mitad del PDF. Revisar cada bloque a mano.
+- Verificar el commit con `git log --stat`: un commit entró solo con el archivo borrado y sin `app.py`.
+
+**DTs nuevas anotadas en HANDOFF (sección 7):** migrar-produccion (ALTA, al desplegar), ConfiguracionProduccion sin panaderia_id, calcular_precio_receta sin uso, filtro `round`, unidad de stock de ingredientes, ventas_avanzado "IA", `tenant_actual` en dashboard, NIT vacío, labels de produccion_diaria, `</div>` de gestion_financiera, categorías "Pan" duplicadas, licencia de tenant_1.
+
+**⚠️ Producción:** correr `python _migrar_tenants.py` al desplegar y diagnosticar tenant_1 del servidor antes de limpiarlo.
+
+**Commits:** `66d544b` … `02befcb` (61 commits; lista en HANDOFF sección 6).
+
+**Working tree:** limpio.
+
+---
