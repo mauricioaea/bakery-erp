@@ -2572,7 +2572,7 @@ def buscar_producto():
                     'nombre': producto.nombre,
                     'precio': float(producto.precio_venta),
                     'stock_actual': producto.stock_actual,
-                    'categoria': getattr(producto.categoria, 'nombre', 'Panadería') if hasattr(producto, 'categoria') and producto.categoria else 'Panadería',
+                    'categoria': producto.categoria_rel.nombre if producto.categoria_rel else 'Panadería',
                     'tipo_producto': getattr(producto, 'tipo_producto', 'produccion'),
                     'es_externo': False
                 })
@@ -3103,6 +3103,11 @@ def registrar_venta():
         # 🆕 OBTENER CONFIGURACIÓN DEL SISTEMA
         config = obtener_configuracion_sistema()
         
+        # Una donación / consumo interno no es una venta: no lleva factura
+        # electrónica ni número POS, ni pide cliente (lleva su número CI)
+        if es_donacion:
+            tipo_documento_solicitado = 'INTERNO'
+
         # 🆕 VALIDACIÓN PARA FACTURA ELECTRÓNICA
         if tipo_documento_solicitado == 'ELECTRONICA':
             if not cliente_id:
@@ -3118,7 +3123,11 @@ def registrar_venta():
                 })
         
         # 🆕 DETERMINAR TIPO DE DOCUMENTO FINAL
-        if tipo_documento_solicitado == 'ELECTRONICA' and tipo_facturacion_vigente(config) == 'ELECTRONICA':
+        if es_donacion:
+            tipo_documento = 'INTERNO'
+            consecutivo_pos = None
+            texto_legal = "Documento interno de consumo interno / donación – No es factura ni documento equivalente POS"
+        elif tipo_documento_solicitado == 'ELECTRONICA' and tipo_facturacion_vigente(config) == 'ELECTRONICA':
             tipo_documento = 'ELECTRONICA'
             consecutivo_pos = None
             texto_legal = "Factura electrónica de venta - Régimen simplificado"
@@ -3272,7 +3281,10 @@ def registrar_venta():
             db.session.add(detalle)
         
         # 🆕 DEFINIR NUMERO_FACTURA
-        if tipo_documento == 'ELECTRONICA':
+        if es_donacion:
+            numero_factura = nueva_venta.numero_consumo_interno
+            mensaje_exito = f'Comprobante de consumo interno #{numero_factura} generado'
+        elif tipo_documento == 'ELECTRONICA':
             numero_factura = f"FE{datetime.now().strftime('%Y%m%d')}{nueva_venta.id:04d}"
             mensaje_exito = f'Factura electrónica #{numero_factura} generada'
         else:
@@ -3946,9 +3958,16 @@ def recibo_pos(venta_id):
         
         # ✅ Obtener configuración de moneda (símbolo, decimales, usa_centavos)
         config_moneda = obtener_configuracion_moneda()
+
+        # Donación / consumo interno: comprobante interno valorado al costo
+        costos = {}
+        if venta.es_donacion:
+            from reportes import costo_unitario_donado
+            costos = {d.id: costo_unitario_donado(d) for d in detalles}
         return render_template('recibo_pos.html',
                              venta=venta,
                              detalles=detalles,
+                             costos=costos,
                              config=config,
                              config_moneda=config_moneda)
                              
@@ -6938,23 +6957,46 @@ def reporte_produccion_diaria():
 
 
 
-@app.route('/api/buscar_por_codigo_barras/<codigo>')
+@app.route('/api/buscar_por_codigo_barras/<path:codigo>')
 @login_required
-@modulo_requerido('productos')
+@modulo_requerido('punto_venta')
 @tenant_required
 def buscar_por_codigo_barras(codigo):
-    """Buscar producto externo por código de barras - MULTI-TENANT"""
+    """Buscar por código de barras para el POS (lector USB o escrito a mano).
+
+    Busca primero en los productos de la panadería y luego en los externos.
+    Devuelve 'id' con la MISMA numeración que usa el POS y /registrar_venta:
+    producto propio = su id; producto externo = id + 10000. Así el escáner
+    vende exactamente el producto escaneado.
+    """
     if 'user_id' not in session:
         return jsonify({'error': 'No autorizado'}), 401
     
     try:
         from models import ProductoExterno
         
-        # ✅ OBTENER TENANT ACTUAL
+        codigo = (codigo or '').strip()
         panaderia_id = current_user.panaderia_id
         logger.debug(f"🔍 Buscando código {codigo} en tenant {panaderia_id}")
         
-        # ✅ FILTRO MULTI-TENANT
+        propio = Producto.query.filter_by(
+            codigo_barras=codigo,
+            panaderia_id=panaderia_id,
+            activo=True
+        ).first()
+        if propio:
+            return jsonify({
+                'success': True,
+                'producto': {
+                    'id': propio.id,
+                    'nombre': propio.nombre,
+                    'precio_venta': float(propio.precio_venta or 0),
+                    'stock_actual': propio.stock_actual,
+                    'categoria': propio.categoria_rel.nombre if propio.categoria_rel else 'Panadería',
+                    'es_externo': False
+                }
+            })
+        
         producto = ProductoExterno.query.filter_by(
             codigo_barras=codigo,
             panaderia_id=panaderia_id,
@@ -6966,12 +7008,14 @@ def buscar_por_codigo_barras(codigo):
             return jsonify({
                 'success': True,
                 'producto': {
-                    'id': producto.id,
+                    'id': producto.id + 10000,
                     'nombre': producto.nombre,
-                    'precio_venta': producto.precio_venta,
+                    'precio_venta': float(producto.precio_venta or 0),
                     'stock_actual': producto.stock_actual,
                     'categoria': producto.categoria,
-                    'marca': producto.marca
+                    'marca': producto.marca,
+                    'es_externo': True,
+                    'producto_externo_id': producto.id
                 }
             })
         else:
@@ -9279,7 +9323,7 @@ def registrar_pago_individual():
         
         db.session.commit()
         
-        flash(f'✅ Pago registrado: ${monto:,.0f} - {categoria} - Saldo actual: ${saldo_actual:,.0f}', 'success')
+        flash(f'✅ Pago registrado: {format_currency(monto)} - {categoria} - Saldo actual: {format_currency(saldo_actual)}', 'success')
         
     except ValueError as e:
         db.session.rollback()
@@ -9326,9 +9370,9 @@ def registrar_cierre_caja():
         
         if diferencia > 1:
             if suma_metodos > venta_total:
-                flash(f'❌ El total ingresado en métodos de pago (${suma_metodos:,.0f}) es SUPERIOR al total de ventas (${venta_total:,.0f}). Diferencia: +${diferencia:,.0f}', 'error')
+                flash(f'❌ El total ingresado en métodos de pago ({format_currency(suma_metodos)}) es SUPERIOR al total de ventas ({format_currency(venta_total)}). Diferencia: +{format_currency(diferencia)}', 'error')
             else:
-                flash(f'❌ El total ingresado en métodos de pago (${suma_metodos:,.0f}) es INFERIOR al total de ventas (${venta_total:,.0f}). Diferencia: -${diferencia:,.0f}', 'error')
+                flash(f'❌ El total ingresado en métodos de pago ({format_currency(suma_metodos)}) es INFERIOR al total de ventas ({format_currency(venta_total)}). Diferencia: -{format_currency(diferencia)}', 'error')
             return redirect(url_for('gestion_financiera'))
         
         # Verificar si ya existe registro para esta fecha - CORREGIDO: current_user.panaderia_id
@@ -9374,9 +9418,9 @@ def registrar_cierre_caja():
         # Mensaje personalizado
         accion = f'corregido (ya existía el del {fecha.strftime("%d/%m/%Y")})' if registro_existente else 'registrado'
         # Al corregir, explicar por qué el saldo no sube por el total de transferencias
-        nota_correccion = f' (este cierre ya había sumado ${aplicado_previo:,.0f} y ahora suma ${transferencias:,.0f})' if registro_existente else ''
-        nota_efectivo = f' - Efectivo por depositar: ${efectivo:,.0f} (suma al saldo al conciliar su depósito)' if efectivo > 0 else ''
-        flash(f'✅ Cierre de caja {accion}! Ingresos: ${venta_total:,.0f} - Saldo actualizado: ${saldo_actual:,.0f}{nota_correccion}{nota_efectivo}', 'success')
+        nota_correccion = f' (este cierre ya había sumado {format_currency(aplicado_previo)} y ahora suma {format_currency(transferencias)})' if registro_existente else ''
+        nota_efectivo = f' - Efectivo por depositar: {format_currency(efectivo)} (suma al saldo al conciliar su depósito)' if efectivo > 0 else ''
+        flash(f'✅ Cierre de caja {accion}! Ingresos: {format_currency(venta_total)} - Saldo actualizado: {format_currency(saldo_actual)}{nota_correccion}{nota_efectivo}', 'success')
         
     except IntegrityError as e:
         db.session.rollback()

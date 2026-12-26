@@ -344,8 +344,11 @@ function mostrarProductosModernos(productos) {
 
     container.innerHTML = html;
     
-    // Enfocar primer input después de cargar
+    // Enfocar primer input después de cargar, salvo que el usuario esté
+    // escribiendo en el buscador o escaneando en la caja de código de barras
     setTimeout(() => {
+        const activo = document.activeElement;
+        if (activo && (activo.id === 'searchInput' || activo.id === 'codigoBarrasInput')) return;
         const primerInput = document.querySelector('.cantidad-input');
         if (primerInput) primerInput.focus();
     }, 100);

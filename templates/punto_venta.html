@@ -1149,17 +1149,9 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                     const config = await configResponse.json();
                     window.modoFacturacionActual = config.tipo_facturacion;
                     
-                    // 🆕 PROCESAR DONACIÓN DIRECTAMENTE SIN CALCULADORA
-                    if (window.modoFacturacionActual === 'ELECTRONICA') {
-                        if (!window.clienteActual) {
-                            solicitarDatosCliente();
-                            return;
-                        } else {
-                            await procesarVentaElectronica();
-                        }
-                    } else {
-                        await procesarVentaPOS();
-                    }
+                    // Una donación no es venta: nunca factura electrónica ni cliente;
+                    // el servidor le da su número interno de consumo (CI)
+                    await procesarVentaPOS();
                     
                 } catch (error) {
                     console.error('Error procesando donación:', error);
@@ -1240,6 +1232,10 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                         document.getElementById('modalMessage').textContent = 'Salida no comercial registrada correctamente';
                         document.getElementById('btnImprimirTexto').textContent = 'Imprimir Comprobante';
                         document.getElementById('modalDocumento').textContent = 'COMPROBANTE DONACIÓN';
+                        window.ultimaVentaId = resultado.venta_id;
+                        window.tipoDocumento = resultado.tipo_documento || 'INTERNO';
+                        const numDon = document.getElementById('modalNumero');
+                        if (numDon) numDon.textContent = resultado.numero_factura || '';
                     } else {
                         // 🛡️ BLINDAJE: Solo llamar a configurarModalVenta si el backend envió los datos completos
                         if (resultado.venta_id && resultado.tipo_documento) {
@@ -1312,6 +1308,10 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                         document.getElementById('modalMessage').textContent = 'Salida no comercial registrada correctamente';
                         document.getElementById('btnImprimirTexto').textContent = 'Imprimir Comprobante';
                         document.getElementById('modalDocumento').textContent = 'COMPROBANTE DONACIÓN';
+                        window.ultimaVentaId = resultado.venta_id;
+                        window.tipoDocumento = resultado.tipo_documento || 'INTERNO';
+                        const numDon = document.getElementById('modalNumero');
+                        if (numDon) numDon.textContent = resultado.numero_factura || '';
                     } else {
                         configurarModalVenta(resultado);
                     }
@@ -1555,44 +1555,10 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
         // 🆕 FUNCIÓN MEJORADA PARA INICIAR PROCESO DE VENTA
         // 🆕 FUNCIÓN MEJORADA PARA INICIAR PROCESO DE VENTA
         function iniciarProcesoVentaMejorado() {
-            console.log('🚀 Iniciando proceso de venta mejorado...');
-            
-            // Verificar si es donación
-            const esDonacion = document.getElementById('modoDonacion').checked;
-            const motivoDonacion = document.getElementById('motivoDonacion').value;
-            
-            if (esDonacion) {
-                console.log('🎁 Procesando DONACIÓN - Saltando calculadora');
-                
-                // Validar motivo
-                if (!motivoDonacion.trim()) {
-                    mostrarNotificacion('❌ Ingresa el motivo de la donación', 'error');
-                    document.getElementById('motivoDonacion').focus();
-                    return;
-                }
-                
-                // 🆕 CONFIRMAR DONACIÓN DIRECTAMENTE
-                if (!confirm('🎁 ¿Confirmar CONSUMO INTERNO / DONACIÓN?\n\nLos productos se descargarán del inventario pero el ingreso será $0.\n¿Continuar?')) {
-                    return;
-                }
-                
-                console.log('✅ Donación confirmada - Procesando directamente...');
-                
-                // 🆕 USAR LA FUNCIÓN DE VENTA NORMAL PERO CON DATOS DE DONACIÓN
-                // Esto activará el flujo de donación en procesarVenta()
-                procesarVenta();
-                
-            } else {
-                console.log('💰 Procesando VENTA NORMAL - Mostrando calculadora');
-                
-                // Usar la función original para ventas normales
-                if (typeof window.iniciarProcesoVenta === 'function') {
-                    window.iniciarProcesoVenta();
-                } else {
-                    console.error('❌ Función iniciarProcesoVenta no disponible');
-                    mostrarNotificacion('❌ Error en el sistema de ventas', 'error');
-                }
-            }
+            // procesarVenta() decide según lo elegido: donación (pide motivo y
+            // confirma), efectivo (calculadora de cambio) o transferencia (directo,
+            // sin calculadora). Antes toda venta normal abría la calculadora.
+            procesarVenta();
         }
 
         // 🆕 FUNCIÓN PARA PROCESAR DONACIÓN DIRECTAMENTE (SI NO ESTÁ DISPONIBLE DESDE pos-moderno.js)
@@ -1920,74 +1886,99 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
     let codigoBarrasBuffer = '';
     let timerCodigoBarras = null;
     
+    // Un lector USB "escribe" el código y oprime Enter. Funciona en la caja
+    // de código de barras y también en la caja "Buscar productos".
     function detectarCodigoBarras(event) {
-        console.log("🔑 Tecla presionada:", event.key);
-        
-        if (event.key === "Enter") {
-            var input = document.getElementById("codigoBarrasInput");
-            var codigo = input.value.trim();
-            console.log("📝 Código ingresado:", codigo);
-            
-            if (codigo.length > 3) {
-                event.preventDefault();
-                console.log("🔍 Buscando código:", codigo);
-                buscarProductoPorCodigo(codigo);
-                input.value = "";
-            } else {
-                console.log("⚠️ Código demasiado corto:", codigo);
-            }
-            return;
-        }
+        if (event.key !== "Enter") return;
+        var input = event.target;
+        var codigo = (input.value || "").trim();
+        var esCajaCodigo = input.id === "codigoBarrasInput";
+        if (codigo.length < 4) return;
+        // En el buscador, un texto con espacios es una búsqueda normal, no un código
+        if (!esCajaCodigo && /\s/.test(codigo)) return;
+        event.preventDefault();
+        buscarProductoPorCodigo(codigo, input, esCajaCodigo);
     }
 
-    function buscarProductoPorCodigo(codigo) {
-        console.log("🔍 Buscando producto por código:", codigo);
-        mostrarNotificacion("🔍 Buscando producto...", "info");
+    function buscarProductoPorCodigo(codigo, input, esCajaCodigo) {
+        if (esCajaCodigo === undefined) esCajaCodigo = true;
+        if (esCajaCodigo) mostrarNotificacion("🔍 Buscando producto...", "info");
         
-        fetch("/api/buscar_por_codigo_barras/" + codigo)
-            .then(function(response) { return response.json(); })
+        fetch("/api/buscar_por_codigo_barras/" + encodeURIComponent(codigo))
+            .then(function(response) {
+                return response.json().catch(function() { return { success: false }; });
+            })
             .then(function(data) {
-                if (data.success) {
-                    var producto = data.producto;
-                    
-                    if (producto.stock_actual <= 0) {
-                        mostrarNotificacion("❌ Producto sin stock disponible", "error");
+                if (!data.success) {
+                    // En el buscador no es error: queda como búsqueda normal
+                    if (esCajaCodigo) {
+                        mostrarNotificacion("❌ Producto no encontrado: " + codigo, "error");
+                        if (input) input.select();
+                    }
+                    return;
+                }
+                var producto = data.producto;
+                var stock = Number(producto.stock_actual) || 0;
+                
+                if (stock <= 0) {
+                    mostrarNotificacion("❌ " + producto.nombre + " sin stock disponible", "error");
+                    if (input) { input.value = ""; }
+                    if (!esCajaCodigo && typeof filtrarProductos === "function") filtrarProductos();
+                    return;
+                }
+                
+                // Mismo formato que al hacer clic en la tarjeta del producto
+                var existente = carrito.find(function(p) {
+                    return p.id === producto.id && p.tipo === "externo";
+                });
+                
+                if (existente) {
+                    if (existente.cantidad + 1 > stock) {
+                        mostrarNotificacion("❌ Stock insuficiente. Ya tienes " + existente.cantidad + " en el carrito", "error");
+                        if (input) { input.value = ""; }
+                        if (!esCajaCodigo && typeof filtrarProductos === "function") filtrarProductos();
                         return;
                     }
-                    
-                    var item = {
+                    existente.cantidad += 1;
+                    existente.stock_maximo = stock;
+                } else {
+                    carrito.push({
                         id: producto.id,
                         nombre: producto.nombre,
                         precio: producto.precio_venta,
                         cantidad: 1,
+                        stock_maximo: stock,
                         tipo: "externo"
-                    };
-                    
-                    var existente = carrito.findIndex(function(p) { 
-                        return p.id === item.id && p.tipo === "externo"; 
                     });
-                    
-                    if (existente !== -1) {
-                        carrito[existente].cantidad += 1;
-                    } else {
-                        carrito.push(item);
-                    }
-                    
-                    actualizarCarrito();
-                    guardarCarritoPersistente();
-                    
-                    mostrarNotificacion("✅ " + producto.nombre + " agregado al carrito", "success");
-                    document.getElementById("codigoBarrasInput").value = "";
-                    codigoBarrasBuffer = "";
-                                } else {
-                    mostrarNotificacion("❌ Producto no encontrado: " + codigo, "error");
                 }
-                }) // <-- Cierre del .then
-            .catch(function(error) { // <-- Manejo de error del fetch
+                
+                actualizarCarrito();
+                if (typeof guardarCarritoPersistente === "function") guardarCarritoPersistente();
+                
+                mostrarNotificacion("✅ " + producto.nombre + " agregado al carrito", "success");
+                if (input) {
+                    input.value = "";
+                    input.focus();
+                }
+                if (!esCajaCodigo && typeof filtrarProductos === "function") filtrarProductos();
+                codigoBarrasBuffer = "";
+            })
+            .catch(function(error) {
                 console.error("Error:", error);
                 mostrarNotificacion("❌ Error al buscar producto", "error");
             });
-    } // <-- Cierre de la función buscarProductoPorCodigo
+    }
+
+    // Al abrir el POS en computador, el cursor queda listo para escanear
+    document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(function() {
+            var caja = document.getElementById("codigoBarrasInput");
+            var activo = document.activeElement;
+            var nadieEscribiendo = !activo || activo === document.body ||
+                (activo.classList && activo.classList.contains('cantidad-input'));
+            if (caja && caja.offsetParent !== null && nadieEscribiendo) caja.focus();
+        }, 800);
+    });
 
     // 🆕 Toggle del menú hamburguesa (solo móvil)
     function toggleMenuMovil() {

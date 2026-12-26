@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Recibo POS #{{ venta.consecutivo_pos }}</title>
+    <title>{% if venta.es_donacion %}Comprobante de consumo interno {{ venta.numero_documento }}{% else %}Recibo POS {{ venta.numero_documento }}{% endif %}</title>
     <style>
         /* ✅ ESTILOS OPTIMIZADOS PARA IMPRESORAS TÉRMICAS */
     @media print {
@@ -190,10 +190,10 @@
             
             <div class="company-name" id="empresaNombre">{{ config.nombre_empresa }}</div>
             <div class="company-info" id="empresaInfo">
-                NIT: <span id="empresaNIT">{{ config.nit_empresa }}</span><br>
-                <span id="empresaDireccion">{{ config.direccion_empresa }}</span><br>
-                <span id="empresaCiudad">{% if config.ciudad_empresa %}{{ config.ciudad_empresa }}{% else %}Pasto{% endif %}</span>
-                Tel: <span id="empresaTelefono">{{ config.telefono_empresa }}</span>
+                {% if config.nit_empresa %}NIT: {{ config.nit_empresa }}<br>{% endif %}
+                {% if config.direccion_empresa %}{{ config.direccion_empresa }}<br>{% endif %}
+                {% if config.ciudad_empresa %}{{ config.ciudad_empresa }}{% endif %}
+                {% if config.telefono_empresa %}Tel: {{ config.telefono_empresa }}{% endif %}
             </div>
         </div>
 
@@ -202,10 +202,70 @@
             <!-- Se llena con JavaScript -->
         </div>
         
+        {% if venta.es_donacion %}
+        <!-- Donación / consumo interno: documento interno, no es venta -->
+        <div class="receipt-title">COMPROBANTE DE CONSUMO INTERNO / DONACIÓN</div>
+        <div class="receipt-info">
+            <strong>No:</strong> {{ venta.numero_documento }}<br>
+            <strong>Fecha:</strong> {{ venta.fecha_hora.strftime('%d/%m/%Y') }}<br>
+            <strong>Hora:</strong> {{ venta.fecha_hora.strftime('%H:%M:%S') }}<br>
+            <strong>Registró:</strong> {{ venta.usuario_asociado.nombre_completo or venta.usuario_asociado.username }}<br>
+            <strong>Motivo:</strong> {{ venta.motivo_donacion or 'Sin motivo registrado' }}
+            {% if venta.estado == 'ANULADA' %}<br><strong>ESTADO: ANULADO</strong>{% endif %}
+        </div>
+
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th>Cant</th>
+                    <th>Costo</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% set ns = namespace(total=0) %}
+                {% for detalle in detalles %}
+                {% set costo = costos.get(detalle.id, 0) %}
+                {% set ns.total = ns.total + costo * detalle.cantidad %}
+                <tr>
+                    <td>
+                        {% if detalle.producto %}{{ detalle.producto.nombre }}
+                        {% elif detalle.producto_externo %}{{ detalle.producto_externo.nombre }}
+                        {% else %}Producto #{{ detalle.producto_id or detalle.producto_externo_id }}{% endif %}
+                    </td>
+                    <td>{{ detalle.cantidad }}</td>
+                    <td>{{ costo|currency }}</td>
+                    <td>{{ (costo * detalle.cantidad)|currency }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="total-section">
+            <div style="display: flex; justify-content: space-between;">
+                <span>VALOR AL COSTO:</span>
+                <span>{{ ns.total|currency }}</span>
+            </div>
+            <div style="font-size: 0.85em; margin-top: 4px;">Sin ingreso: no es una venta.</div>
+        </div>
+
+        <div class="legal-text">
+            Documento interno – No es factura ni documento equivalente POS.<br>
+            Salida de inventario sin valor comercial, valorada al costo.
+        </div>
+
+        <div class="receipt-info" style="margin-top: 18px;">
+            <br>______________________________<br>
+            Autoriza (nombre y C.C.)<br>
+            <br><br>______________________________<br>
+            Recibe (nombre y C.C.)
+        </div>
+        {% else %}
         <!-- Información del Recibo -->
         <div class="receipt-title">RECIBO POS</div>
         <div class="receipt-info">
-            <strong>No:</strong> POS{{ "%06d" % venta.consecutivo_pos }}<br>
+            <strong>No:</strong> {{ venta.numero_documento }}<br>
             <strong>Fecha:</strong> {{ venta.fecha_hora.strftime('%d/%m/%Y') }}<br>
             <strong>Hora:</strong> {{ venta.fecha_hora.strftime('%H:%M:%S') }}<br>
             <strong>Vendedor:</strong> {{ venta.usuario_asociado.username }}
@@ -236,8 +296,8 @@
                         {% endif %}
                     </td>
                     <td>{{ detalle.cantidad }}</td>
-                    <td>{{ config_moneda.simbolo }}{{ ("{:,.%df}" % config_moneda.decimales).format(detalle.precio_unitario) }}</td>
-                    <td>{{ config_moneda.simbolo }}{{ ("{:,.%df}" % config_moneda.decimales).format(detalle.cantidad * detalle.precio_unitario) }}</td>
+                    <td>{{ detalle.precio_unitario|currency }}</td>
+                    <td>{{ (detalle.cantidad * detalle.precio_unitario)|currency }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -247,7 +307,7 @@
         <div class="total-section">
             <div style="display: flex; justify-content: space-between;">
                 <span>TOTAL:</span>
-                <span>{{ config_moneda.simbolo }}{{ ("{:,.%df}" % config_moneda.decimales).format(venta.total) }}</span>
+                <span>{{ venta.total|currency }}</span>
             </div>
         </div>
         
@@ -268,7 +328,7 @@
         <!-- Área de código de barras (placeholder) -->
         <div class="barcode-area">
             [CÓDIGO DE BARRAS]<br>
-            <small>POS{{ "%06d" % venta.consecutivo_pos }}</small>
+            <small>{{ venta.numero_documento }}</small>
         </div>
         
         <!-- Texto Legal -->
@@ -283,13 +343,14 @@
             ¡Gracias por su compra!<br>
             Vuelva pronto
         </div>
+        {% endif %}
     </div>
     
     <!-- Botones de Acción (no se imprimen) -->
     <!-- Botones de Acción (no se imprimen) -->
     <div class="no-print" style="text-align: center; margin: 20px;">
         <button onclick="window.print()" class="btn btn-primary">
-            <i class="fas fa-print"></i> Imprimir Recibo
+            <i class="fas fa-print"></i> {% if venta.es_donacion %}Imprimir Comprobante{% else %}Imprimir Recibo{% endif %}
         </button>
         
         {% if venta.tipo_documento == 'ELECTRONICA' %}

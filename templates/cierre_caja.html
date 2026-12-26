@@ -542,7 +542,7 @@
                     <div class="grid-datos">
                         <div class="dato-item">
                             <div class="dato-valor text-primary">
-                                ${{ "{:,.0f}".format(total_ventas) if total_ventas is defined else 0 }}
+                                {{ (total_ventas if total_ventas is defined else 0)|currency }}
                             </div>
                             <div class="dato-label">{{ _('Total Ventas') }}</div>
                         </div>
@@ -591,9 +591,9 @@
                             <tr>
                                 <td class="product-name">{{ producto.nombre }}</td>
                                 <td class="text-center">{{ producto.cantidad }}</td>
-                                <td class="text-end">${{ "{:,.0f}".format(producto.ingresos) }}</td>
-                                <td class="text-end">${{ "{:,.0f}".format(producto.costo) }}</td>
-                                <td class="text-end">${{ "{:,.0f}".format(producto.utilidad) }}</td>
+                                <td class="text-end">{{ (producto.ingresos)|currency }}</td>
+                                <td class="text-end">{{ (producto.costo)|currency }}</td>
+                                <td class="text-end">{{ (producto.utilidad)|currency }}</td>
                                 <td class="text-center">{{ "%.0f"|format(producto.margen) }}%</td>
                             </tr>
                             {% endfor %}
@@ -624,8 +624,8 @@
                             <tr>
                                 <td class="product-name">{{ producto.nombre }}</td>
                                 <td class="text-center">{{ producto.cantidad }}</td>
-                                <td class="text-end">${{ "{:,.0f}".format(producto.valor_mercado) }}</td>
-                                <td class="text-end">${{ "{:,.0f}".format(producto.costo_real) }}</td>
+                                <td class="text-end">{{ (producto.valor_mercado)|currency }}</td>
+                                <td class="text-end">{{ (producto.costo_real)|currency }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -647,7 +647,7 @@
                             {% else %}
                                 <i class="fas fa-wallet me-1"></i>{{ metodo|title }}:
                             {% endif %}
-                            ${{ "{:,.0f}".format(total) }}
+                            {{ (total)|currency }}
                         </div>
                         {% endfor %}
                     </div>
@@ -661,7 +661,7 @@
                             <strong>{{ _('Margen Real:') }}</strong> {{ "%.0f"|format(margen_promedio) if margen_promedio is defined else 0 }}%
                         </div>
                         <div class="col-3">
-                            <strong>{{ _('Utilidad Neta:') }}</strong> ${{ "{:,.0f}".format(utilidad_neta) if utilidad_neta is defined else 0 }}
+                            <strong>{{ _('Utilidad Neta:') }}</strong> {{ (utilidad_neta if utilidad_neta is defined else 0)|currency }}
                         </div>
                         <div class="col-3">
                             <strong>{{ _('ROI:') }}</strong> 
@@ -689,7 +689,7 @@
                             <h6 style="font-size: 0.85rem; margin-bottom: 5px;"><i class="fas fa-money-bill-wave"></i> {{ _('Total Ventas') }}</h6>
                             <div class="metric-value">
                                 {% if total_ventas is defined %}
-                                    ${{ "{:,.0f}".format(total_ventas) }}
+                                    {{ (total_ventas)|currency }}
                                 {% else %}
                                     $0
                                 {% endif %}
@@ -759,7 +759,7 @@
                                     <div style="border-radius: 6px; padding: 8px; background: white;">
                                         <strong class="text-warning" style="font-size: 1.1rem;">
                                             {% if valor_total_donaciones is defined %}
-                                                ${{ "{:,.0f}".format(valor_total_donaciones) }}
+                                                {{ (valor_total_donaciones)|currency }}
                                             {% else %}
                                                 $0
                                             {% endif %}
@@ -786,7 +786,7 @@
                             <div class="row text-center">
                                 <div class="col-6">
                                     <div style="border-radius: 6px; padding: 8px; background: white;">
-                                        <strong class="text-danger" style="font-size: 1.1rem;">${{ "{:,.0f}".format(total_bajas_turno) }}</strong>
+                                        <strong class="text-danger" style="font-size: 1.1rem;">{{ (total_bajas_turno)|currency }}</strong>
                                         <br>
                                         <small class="text-muted" style="font-size: 0.7rem;">{{ _('Costo Total de Pérdida') }}</small>
                                     </div>
@@ -824,7 +824,7 @@
                                             {% else %}
                                                 <i class="fas fa-wallet me-1"></i>
                                             {% endif %}
-                                            {{ metodo|title }}: ${{ "{:,.0f}".format(total) }}
+                                            {{ metodo|title }}: {{ (total)|currency }}
                                         </div>
                                     </div>
                                     {% endfor %}
@@ -863,21 +863,21 @@
                                                     </div>
                                                     <div class="analisis-item analisis-ingresos">
                                                         <strong class="text-success">
-                                                            ${{ "{:,.0f}".format(producto.ingresos) }}
+                                                            {{ (producto.ingresos)|currency }}
                                                         </strong>
                                                         <br>
                                                         <small class="text-muted">{{ _('Ingresos') }}</small>
                                                     </div>
                                                     <div class="analisis-item analisis-costos">
                                                         <strong class="text-warning">
-                                                            ${{ "{:,.0f}".format(producto.costo) }}
+                                                            {{ (producto.costo)|currency }}
                                                         </strong>
                                                         <br>
                                                         <small class="text-muted">{{ _('Costo') }}</small>
                                                     </div>
                                                     <div class="analisis-item analisis-utilidad">
                                                         <strong class="text-info">
-                                                            ${{ "{:,.0f}".format(producto.utilidad) }}
+                                                            {{ (producto.utilidad)|currency }}
                                                         </strong>
                                                         <br>
                                                         <small class="text-muted">{{ _('Utilidad') }}</small>
@@ -920,21 +920,21 @@
                                                 </div>
                                                 <div class="analisis-item" style="background: #fff3e0; border-left: 3px solid #ff9800;">
                                                     <strong class="text-warning">
-                                                        ${{ "{:,.0f}".format(producto.valor_mercado) }}
+                                                        {{ (producto.valor_mercado)|currency }}
                                                     </strong>
                                                     <br>
                                                     <small class="text-muted">{{ _('Valor Mercado') }}</small>
                                                 </div>
                                                 <div class="analisis-item" style="background: #ffebee; border-left: 3px solid #f44336;">
                                                     <strong class="text-danger">
-                                                        ${{ "{:,.0f}".format(producto.costo_real) }}
+                                                        {{ (producto.costo_real)|currency }}
                                                     </strong>
                                                     <br>
                                                     <small class="text-muted">{{ _('Costo Real') }}</small>
                                                 </div>
                                                 <div class="analisis-item" style="background: #f3e5f5; border-left: 3px solid #9c27b0;">
                                                     <strong class="text-info">
-                                                        ${{ "{:,.0f}".format(producto.valor_mercado - producto.costo_real) }}
+                                                        {{ (producto.valor_mercado - producto.costo_real)|currency }}
                                                     </strong>
                                                     <br>
                                                     <small class="text-muted">{{ _('Pérdida') }}</small>
@@ -970,7 +970,7 @@
                             <h6 style="font-size: 0.8rem; margin-bottom: 5px;"><i class="fas fa-hand-holding-usd"></i> Utilidad</h6>
                             <div class="metric-value">
                                 {% if utilidad_neta is defined %}
-                                    ${{ "{:,.0f}".format(utilidad_neta) }}
+                                    {{ (utilidad_neta)|currency }}
                                 {% else %}
                                     $0
                                 {% endif %}

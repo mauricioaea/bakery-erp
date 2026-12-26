@@ -32,17 +32,17 @@
                     <tbody>
                         {% for venta in ventas %}
                         <tr class="{% if venta.estado == 'ANULADA' %}table-danger opacity-75{% endif %}">
-                            <td><strong>POS-{{ "%06d" % venta.consecutivo_pos }}</strong></td>
+                            <td><strong>{{ venta.numero_documento }}</strong></td>
                             <td>{{ venta.fecha_hora.strftime('%H:%M:%S') }}</td>
                             <td>{{ venta.usuario_asociado.nombre_completo if venta.usuario_asociado else 'N/A' }}</td>
-                            <td>{{ venta.metodo_pago | capitalize }}</td>
+                            <td>{{ '—' if venta.es_donacion else venta.metodo_pago | capitalize }}</td>
                             <td>
                                 {% if venta.estado == 'ANULADA' %}
-                                    <span class="text-muted"><s>${{ "{:,.0f}".format(venta.total) }}</s></span>
+                                    <span class="text-muted"><s>{{ venta.total|currency }}</s></span>
                                 {% elif venta.es_donacion %}
                                     <span class="text-info" title="Donación — sin ingreso"><strong>$0</strong></span>
                                 {% else %}
-                                    ${{ "{:,.0f}".format(venta.total) }}
+                                    {{ venta.total|currency }}
                                 {% endif %}
                             </td>
                             <td>
@@ -75,13 +75,13 @@
                                 {% if venta.estado == 'COMPLETADA' %}
                                     {% if venta.es_donacion %}
                                         <button class="btn btn-sm btn-outline-warning" 
-                                                onclick="abrirModalAnulacion({{ venta.id }}, 'POS-{{ "%06d" % venta.consecutivo_pos }}', true)"
+                                                onclick="abrirModalAnulacion({{ venta.id }}, '{{ venta.numero_documento }}', true)"
                                                 title="Anular donación (requiere rol admin)">
                                             <i class="fas fa-gift"></i> Anular donación
                                         </button>
                                     {% else %}
                                         <button class="btn btn-sm btn-danger" 
-                                                onclick="abrirModalAnulacion({{ venta.id }}, 'POS-{{ "%06d" % venta.consecutivo_pos }}', false)">
+                                                onclick="abrirModalAnulacion({{ venta.id }}, '{{ venta.numero_documento }}', false)">
                                             <i class="fas fa-ban"></i> Anular
                                         </button>
                                     {% endif %}

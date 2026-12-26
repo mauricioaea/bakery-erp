@@ -26,6 +26,17 @@ except ImportError:
     db = None
 
 
+def costo_unitario_donado(detalle):
+    """Costo de una unidad regalada (donación / consumo interno). Misma regla en
+    el Estado de Resultados y en el comprobante de consumo interno: costo de la
+    receta; si no se conoce, 30% del precio de venta; reventa: precio de compra."""
+    if detalle.producto:
+        return detalle.producto.costo_real or (detalle.producto.precio_venta or 0) * 0.3
+    if detalle.producto_externo:
+        return detalle.producto_externo.precio_compra or 0
+    return 0
+
+
 class GeneradorReportes:
     def __init__(self, panaderia_id=None):
         self.styles = getSampleStyleSheet()
@@ -165,13 +176,11 @@ class GeneradorReportes:
             for d in v.detalles:
                 if d.producto:
                     nombre = d.producto.nombre
-                    costo_unit = d.producto.costo_real or (d.producto.precio_venta or 0) * 0.3
                 elif d.producto_externo:
                     nombre = d.producto_externo.nombre
-                    costo_unit = d.producto_externo.precio_compra or 0
                 else:
                     nombre = _('Producto sin identificar')
-                    costo_unit = 0
+                costo_unit = costo_unitario_donado(d)
                 info = consumo_por_producto.setdefault(nombre, {'cantidad': 0, 'costo_unitario': costo_unit, 'costo_total': 0})
                 info['cantidad'] += d.cantidad
                 info['costo_total'] += costo_unit * d.cantidad

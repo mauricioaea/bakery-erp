@@ -1348,6 +1348,36 @@ class Venta(db.Model):
     def __repr__(self):
         return f'<Venta {self.id} - ${self.total} - {self.tipo_documento} - {self.estado}>'
 
+    @property
+    def numero_consumo_interno(self):
+        """Número interno de una donación / consumo interno: CI-AÑO-000001.
+        No usa la numeración del POS (es de ventas). Es la posición de esta
+        donación entre las donaciones del año de la panadería que no tomaron
+        número POS (las anteriores al 26 Dic 2026 conservan su número POS).
+        Las ventas nunca se borran (se anulan), así que no quedan huecos."""
+        if not self.es_donacion or not self.fecha_hora:
+            return None
+        anio = self.fecha_hora.year
+        n = Venta.query.filter(
+            Venta.panaderia_id == self.panaderia_id,
+            Venta.es_donacion.is_(True),
+            Venta.consecutivo_pos.is_(None),
+            extract('year', Venta.fecha_hora) == anio,
+            Venta.id <= self.id
+        ).count()
+        return f"CI-{anio}-{n:06d}"
+
+    @property
+    def numero_documento(self):
+        """Número para mostrar en pantallas y recibos."""
+        if self.consecutivo_pos:
+            return f"POS-{self.consecutivo_pos:06d}"
+        if self.es_donacion:
+            return self.numero_consumo_interno
+        if self.tipo_documento == 'ELECTRONICA':
+            return f"FE-{self.id}"
+        return f"#{self.id}"
+
     def puede_anularse(self, usuario=None):
         """
         Determina si esta venta puede anularse en este momento.
