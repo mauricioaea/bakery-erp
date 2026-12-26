@@ -451,11 +451,7 @@
                 <!-- Badge del tenant -->
                 <div class="tenant-badge-dashboard">
                     <i class="fas fa-store"></i>
-                    {% if session.get('tenant_actual') %}
-                        {{ session.get('tenant_actual') }}
-                    {% else %}
-                        Panadería Principal
-                    {% endif %}
+                    {{ (config.nombre_panaderia or config.nombre_empresa if config else '') or 'PanaderíaPro' }}
                 </div>
                 
                 <!-- BOTÓN GESTIÓN DE CLIENTES - Solo visible para super_admin -->

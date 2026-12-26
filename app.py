@@ -7636,8 +7636,10 @@ def format_currency(value, config_moneda=None):
 
 # Filtro para formatear números con 2 decimales
 @app.template_filter('round')
-def round_filter(value, decimals=2):
-    """Formatear número con decimales específicos"""
+def round_filter(value, decimals=0):
+    """Redondear con decimales específicos (sin argumento: a entero, como el
+    filtro estándar de Jinja; así `valor|round|int` redondea y no corta).
+    Tolera None y texto: los devuelve tal cual."""
     try:
         return round(value, decimals)
     except (ValueError, TypeError):

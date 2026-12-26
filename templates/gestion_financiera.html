@@ -361,10 +361,9 @@
 <div class="container">
     <!-- HEADER -->
     <div class="header">
-        <h1>💰 Control Diario de Dinero</h1>
-        <p class="subtitle">Registro simple de ingresos y gastos - Panadería Semillas</p>
+        <h1>💰 Gestión Financiera</h1>
+        <p class="subtitle">Saldo en el banco, pagos y depósitos</p>
         <div class="nav-buttons">
-            <a href="{{ url_for('dashboard') }}" class="btn btn-primary">🏠 Volver al Dashboard</a>
             <a href="#saldo" class="btn btn-warning">💳 Actualizar Saldo</a>
         </div>
     </div>
@@ -372,7 +371,7 @@
     <!-- SALDO -->
     <div class="card saldo-section">
         <h2>💳 Saldo en Cuenta</h2>
-        <div class="saldo-monto" id="saldoActual">${{ "{:,.0f}".format(saldo_actual) }}</div>
+        <div class="saldo-monto" id="saldoActual">{{ saldo_actual|currency }}</div>
         <p>Saldo actual en cuenta bancaria</p>
         <div style="margin-top: 15px; padding: 10px; background: #e8f5e8; border-radius: 8px;">
             <small>💡 <strong>El saldo se actualiza automáticamente</strong> con las transferencias del cierre de caja, los depósitos conciliados y los pagos</small>
@@ -1262,5 +1261,7 @@
     </div>
 </div>
 
-{% endblock %}
+</div><!-- cierra .container -->
+</div><!-- cierra .financiera-page (los modales usan sus estilos) -->
 
+{% endblock %}

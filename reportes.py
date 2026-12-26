@@ -241,7 +241,7 @@ class GeneradorReportes:
         if config_sis and config_sis.nombre_empresa:
             return {
                 'nombre': config_sis.nombre_empresa,
-                'nit': config_sis.nit_empresa or 'N/A',
+                'nit': config_sis.nit_empresa or '',
                 'direccion': config_sis.direccion_empresa or '',
                 'ciudad': config_sis.ciudad_empresa or '',
                 'telefono': config_sis.telefono_empresa or '',
@@ -251,13 +251,13 @@ class GeneradorReportes:
         if config_pan:
             return {
                 'nombre': config_pan.nombre_panaderia or 'Panaderia',
-                'nit': config_pan.nit or 'N/A',
+                'nit': config_pan.nit or '',
                 'direccion': config_pan.direccion or '',
                 'ciudad': '',
                 'telefono': config_pan.telefono_contacto or '',
                 'regimen': '',
             }
-        return {'nombre': 'Panaderia', 'nit': 'N/A', 'direccion': '', 'ciudad': '', 'telefono': '', 'regimen': ''}
+        return {'nombre': 'Panaderia', 'nit': '', 'direccion': '', 'ciudad': '', 'telefono': '', 'regimen': ''}
 
     def _emitir_documento(self, panaderia_id, tipo, fecha_inicio, fecha_fin):
         """Toma el siguiente consecutivo real (TIPO-AÑO-000001) y deja el registro
@@ -309,10 +309,14 @@ class GeneradorReportes:
         e_periodo = ParagraphStyle('EncPeriodo', parent=self.styles['Normal'], fontSize=10, alignment=1)
 
         out = [Paragraph(f['nombre'], e_negrita)]
-        linea_nit = f"NIT: {f['nit']}"
+        # Sin NIT registrado en Facturación no se muestra la línea (antes salía "NIT: N/A")
+        partes = []
+        if f['nit']:
+            partes.append(f"NIT: {f['nit']}")
         if f['regimen']:
-            linea_nit += f" | {_('Régimen')}: {f['regimen']}"
-        out.append(Paragraph(linea_nit, e_normal))
+            partes.append(f"{_('Régimen')}: {f['regimen']}")
+        if partes:
+            out.append(Paragraph(' | '.join(partes), e_normal))
         if f['direccion']:
             out.append(Paragraph(f['direccion'] + (f", {f['ciudad']}" if f['ciudad'] else ''), e_normal))
         if f['telefono']:
