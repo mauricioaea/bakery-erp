@@ -1176,26 +1176,22 @@ class GeneradorReportes:
 
     def generar_reporte_historial_pagos(self, panaderia_id, fecha_inicio, fecha_fin,
                                          categoria='', proveedor_id=''):
-        """Genera PDF del historial de pagos (PagoIndividual) con filtros opcionales."""
+        """Historial de pagos (PagoIndividual) con los filtros de la vista - CON FILTRO MULTI-TENANT."""
         from models import PagoIndividual, Proveedor
-        
 
         buffer = BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1*inch)
-        elements = []
-
-        elements.append(Paragraph(self.nombre_empresa, self.estilo_titulo))
-        elements.append(Paragraph(_("HISTORIAL DE PAGOS"), self.estilo_titulo))
-        elements.append(Paragraph(
-            _('Período: %(ini)s a %(fin)s') % {'ini': fecha_inicio, 'fin': fecha_fin},
-            self.styles['Normal']
-        ))
-        elements.append(Spacer(1, 15))
+        doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=0.8*inch, bottomMargin=0.8*inch,
+                                leftMargin=0.6*inch, rightMargin=0.6*inch)
+        m = self._m
+        elements = self._encabezado_fiscal(panaderia_id, _("HISTORIAL DE PAGOS"), fecha_inicio, fecha_fin, 'HP')
+        estilo_celda = ParagraphStyle('CeldaHP', parent=self.styles['Normal'], fontSize=7, leading=8.5)
+        estilo_nota = ParagraphStyle('NotaHP', parent=self.styles['Normal'], fontSize=8,
+                                     textColor=colors.HexColor('#444444'), spaceAfter=3)
 
         # --- Filtros aplicados (informativo) ---
         filtros_texto = []
         if categoria:
-            filtros_texto.append(_("<b>Categoría:</b> %(val)s") % {'val': categoria})
+            filtros_texto.append(_("<b>Categoría:</b> %(val)s") % {'val': self._nombre_categoria(categoria)})
         if proveedor_id:
             try:
                 prov = Proveedor.query.get(int(proveedor_id))
@@ -1220,289 +1216,287 @@ class GeneradorReportes:
                 query = query.filter(PagoIndividual.proveedor_id == int(proveedor_id))
             except (ValueError, TypeError):
                 pass
-
-        pagos = query.order_by(
-            PagoIndividual.fecha_pago.asc(),
-            PagoIndividual.id.asc()
-        ).all()
+        pagos = query.order_by(PagoIndividual.fecha_pago.asc(), PagoIndividual.id.asc()).all()
 
         if not pagos:
-            elements.append(Paragraph(
-                _("No hay pagos para el período y filtros seleccionados."),
-                self.styles['Normal']
-            ))
-        else:
-            # --- KPIs ---
-            total_monto = sum(float(p.monto or 0) for p in pagos)
-            total_cantidad = len(pagos)
-            promedio = total_monto / total_cantidad if total_cantidad > 0 else 0
+            elements.append(Paragraph(_("No hay pagos para el período y filtros seleccionados."), self.styles['Normal']))
+            elements += self._pie_formal()
+            doc.build(elements)
+            buffer.seek(0)
+            return buffer
 
-            kpi_data = [
-                [_('Total Pagado'), _('Cantidad de Pagos'), _('Promedio por Pago')],
-                [f"${total_monto:,.0f}", f"{total_cantidad}", f"${promedio:,.0f}"]
-            ]
-            kpi_tabla = Table(kpi_data, colWidths=[2.0*inch, 2.0*inch, 2.0*inch])
-            kpi_tabla.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 9),
-                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#f8f9fa')),
-                ('FONTNAME', (0, 1), (-1, 1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 1), (-1, 1), 11),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ]))
-            elements.append(kpi_tabla)
-            elements.append(Spacer(1, 20))
+        ids_prov = {p.proveedor_id for p in pagos if p.proveedor_id}
+        proveedores = {pr.id: pr.nombre for pr in Proveedor.query.filter(Proveedor.id.in_(ids_prov)).all()} if ids_prov else {}
 
-            # --- Desglose por categoría ---
-            desglose = query.with_entities(
-                PagoIndividual.categoria,
-                func.sum(PagoIndividual.monto).label('total'),
-                func.count(PagoIndividual.id).label('cantidad')
-            ).group_by(PagoIndividual.categoria).order_by(
-                func.sum(PagoIndividual.monto).desc()
-            ).all()
+        def concepto_limpio(p):
+            """El concepto se guarda como 'CATEGORIA - descripción': se muestra solo la descripción."""
+            if p.descripcion:
+                return p.descripcion
+            c = (p.concepto or '').strip()
+            cat = (p.categoria or '').strip()
+            if cat and c.startswith(cat + ' - '):
+                c = c[len(cat) + 3:]
+            elif cat and c == cat:
+                c = ''
+            return c or '-'
 
-            if desglose:
-                elements.append(Paragraph(_("DESGLOSE POR CATEGORÍA"), self.estilo_subtitulo))
-                desg_data = [[_('Categoría'), _('Cantidad'), _('Total')]]
-                for cat, tot, cant in desglose:
-                    desg_data.append([
-                        (cat or '-').replace('_', ' ').title(),
-                        str(int(cant or 0)),
-                        f"${float(tot or 0):,.0f}"
-                    ])
-                desg_tabla = Table(desg_data, colWidths=[3.0*inch, 1.5*inch, 1.5*inch])
-                desg_tabla.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
-                    ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                    ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                    ('FONTSIZE', (0, 0), (-1, 0), 9),
-                    ('ALIGN', (0, 0), (0, -1), 'LEFT'),
-                    ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
-                    ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
-                    ('FONTSIZE', (0, 1), (-1, -1), 8),
-                    ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                    ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#f8f9fa')),
-                    ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ]))
-                elements.append(desg_tabla)
-                elements.append(Spacer(1, 20))
+        # --- Resumen ---
+        total_monto = sum(float(p.monto or 0) for p in pagos)
+        total_cantidad = len(pagos)
+        promedio = total_monto / total_cantidad if total_cantidad else 0
+        kpi = Table([
+            [_('Total pagado'), _('Número de pagos'), _('Promedio por pago')],
+            [m(total_monto), f"{total_cantidad:,}".replace(',', '.'), m(promedio)],
+        ], colWidths=[2.3*inch, 2.3*inch, 2.3*inch])
+        kpi.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 9),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#f8f9fa')),
+            ('FONTNAME', (0, 1), (-1, 1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 1), (-1, 1), 11),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ]))
+        elements.append(kpi)
+        elements.append(Spacer(1, 20))
 
-            # --- Detalle de pagos (sin paginar) ---
-            elements.append(Paragraph(_("DETALLE DE PAGOS"), self.estilo_subtitulo))
+        # --- Desglose por categoría ---
+        por_cat = {}
+        for p in pagos:
+            nombre = self._nombre_categoria(p.categoria)
+            tot, cant = por_cat.get(nombre, (0, 0))
+            por_cat[nombre] = (tot + float(p.monto or 0), cant + 1)
+        elements.append(Paragraph(_("DESGLOSE POR CATEGORÍA"), self.estilo_subtitulo))
+        desg = [[_('Categoría'), _('Cantidad'), _('Total'), _('Participación')]]
+        for nombre, (tot, cant) in sorted(por_cat.items(), key=lambda x: x[1][0], reverse=True):
+            pct = f"{(tot / total_monto * 100):.1f}%".replace('.', ',') if total_monto else '-'
+            desg.append([nombre, str(cant), m(tot), pct])
+        desg.append([_('TOTAL'), str(total_cantidad), m(total_monto), '100%'])
+        t = Table(desg, colWidths=[3.1*inch, 1.0*inch, 1.6*inch, 1.2*inch])
+        t.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8.5),
+            ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#ecf0f1')),
+        ]))
+        elements.append(t)
+        elements.append(Spacer(1, 20))
 
-            det_data = [[_('Fecha'), _('Categoría'), _('Concepto'), _('Método'), _('Monto')]]
-            for p in pagos:
-                det_data.append([
-                    p.fecha_pago.strftime('%d/%m/%Y') if p.fecha_pago else '-',
-                    (p.categoria or '-').replace('_', ' ').title(),
-                    ((p.concepto or p.descripcion or '-'))[:40],
-                    (p.metodo_pago or '-'),
-                    f"${float(p.monto or 0):,.0f}"
-                ])
-            det_data.append([
-                'TOTAL', '', '', '',
-                f"${total_monto:,.0f}"
+        # --- Detalle ---
+        elements.append(Paragraph(_("DETALLE DE PAGOS"), self.estilo_subtitulo))
+        det = [[_('Fecha'), _('Categoría'), _('Concepto'), _('Proveedor'), _('N° factura'), _('Método'), _('Monto')]]
+        for p in pagos:
+            det.append([
+                p.fecha_pago.strftime('%d/%m/%Y') if p.fecha_pago else '-',
+                Paragraph(self._nombre_categoria(p.categoria), estilo_celda),
+                Paragraph(concepto_limpio(p), estilo_celda),
+                Paragraph(proveedores.get(p.proveedor_id, '-'), estilo_celda),
+                Paragraph(p.numero_factura or p.referencia or '-', estilo_celda),
+                (p.metodo_pago or '-').capitalize(),
+                m(p.monto),
             ])
+        det.append([_('TOTAL'), '', '', '', '', '', m(total_monto)])
+        t = Table(det, colWidths=[0.72*inch, 1.2*inch, 1.65*inch, 1.05*inch, 0.75*inch, 0.8*inch, 0.83*inch], repeatRows=1)
+        t.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 7.5),
+            ('FONTSIZE', (0, 1), (-1, -1), 7),
+            ('ALIGN', (6, 0), (6, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, -1), (-1, -1), 8),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#ecf0f1')),
+        ]))
+        elements.append(t)
 
-            det_tabla = Table(
-                det_data,
-                colWidths=[0.8*inch, 1.3*inch, 2.2*inch, 1.0*inch, 1.0*inch],
-                repeatRows=1
-            )
-            det_tabla.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 8),
-                ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-                ('FONTNAME', (0, 1), (-1, -2), 'Helvetica'),
-                ('FONTSIZE', (0, 1), (-1, -1), 7),
-                ('ALIGN', (0, 1), (2, -1), 'LEFT'),
-                ('ALIGN', (3, 1), (-1, -1), 'RIGHT'),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                ('BACKGROUND', (0, 1), (-1, -2), colors.HexColor('#f8f9fa')),
-                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#34495e')),
-                ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, -1), (-1, -1), 8),
-            ]))
-            elements.append(det_tabla)
+        # --- Nota ---
+        proveedores_mp = sum(float(p.monto or 0) for p in pagos
+                             if (p.categoria or '').strip().upper() in self.CATEGORIAS_PROVEEDOR)
+        if proveedores_mp > 0:
+            elements.append(Spacer(1, 14))
+            elements.append(Paragraph(_("NOTAS"), self.estilo_subtitulo))
+            elements.append(Paragraph('1. ' + _('Los pagos a proveedores de materias primas (%(x)s) corresponden a compras de inventario; en el Estado de Resultados se reconocen en el costo de ventas y no como gasto.') % {'x': m(proveedores_mp)}, estilo_nota))
 
-        elements.append(Spacer(1, 30))
-        elements.append(Paragraph(
-            _('Generado el: %(fecha)s') % {'fecha': datetime.now().strftime('%d/%m/%Y %H:%M')},
-            ParagraphStyle('Footer', parent=self.styles['Normal'],
-                           fontSize=8, textColor=colors.gray)
-        ))
-
+        elements += self._pie_formal()
         doc.build(elements)
         buffer.seek(0)
         return buffer
 
     def generar_reporte_historial_depositos(self, panaderia_id, fecha_inicio, fecha_fin,
                                              banco='', estado=''):
-        """Genera PDF del historial de depósitos bancarios (DepositoBancario) con filtros opcionales."""
+        """Historial de depósitos bancarios con los filtros de la vista - CON FILTRO MULTI-TENANT.
+        Los anulados se listan pero no suman, salvo que se filtre por ANULADO."""
         from models import DepositoBancario
-        
 
         buffer = BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1*inch)
-        elements = []
+        doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=0.8*inch, bottomMargin=0.8*inch,
+                                leftMargin=0.6*inch, rightMargin=0.6*inch)
+        m = self._m
+        elements = self._encabezado_fiscal(panaderia_id, _("HISTORIAL DE DEPÓSITOS BANCARIOS"),
+                                           fecha_inicio, fecha_fin, 'HD')
+        estilo_celda = ParagraphStyle('CeldaHD', parent=self.styles['Normal'], fontSize=7, leading=8.5)
+        estilo_nota = ParagraphStyle('NotaHD', parent=self.styles['Normal'], fontSize=8,
+                                     textColor=colors.HexColor('#444444'), spaceAfter=3)
+        NOMBRE_ESTADO = {'REGISTRADO': _('Pendiente de confirmar'),
+                         'CONCILIADO': _('Confirmado'),
+                         'ANULADO': _('Anulado')}
 
-        elements.append(Paragraph(self.nombre_empresa, self.estilo_titulo))
-        elements.append(Paragraph(_("HISTORIAL DE DEPÓSITOS BANCARIOS"), self.estilo_titulo))
-        elements.append(Paragraph(
-            _('Período: %(ini)s a %(fin)s') % {'ini': fecha_inicio, 'fin': fecha_fin},
-            self.styles['Normal']
-        ))
-        elements.append(Spacer(1, 15))
-
-        # --- Filtros aplicados (informativo) ---
         filtros_texto = []
         if banco:
             filtros_texto.append(_("<b>Banco:</b> %(val)s") % {'val': banco})
         if estado:
-            filtros_texto.append(_("<b>Estado:</b> %(val)s") % {'val': estado})
+            filtros_texto.append(_("<b>Estado:</b> %(val)s") % {'val': NOMBRE_ESTADO.get(estado, estado)})
         if filtros_texto:
             elements.append(Paragraph(" | ".join(filtros_texto), self.styles['Normal']))
             elements.append(Spacer(1, 10))
 
         # --- Query base (mismos filtros que la vista HTML) ---
+        hasta = datetime.combine(fecha_fin + timedelta(days=1), datetime.min.time())
         query = DepositoBancario.query.filter(
             DepositoBancario.panaderia_id == panaderia_id,
             DepositoBancario.fecha_deposito >= fecha_inicio,
-            DepositoBancario.fecha_deposito <= fecha_fin
+            DepositoBancario.fecha_deposito < hasta
         )
         if banco:
             query = query.filter(DepositoBancario.banco == banco)
         if estado:
             query = query.filter(DepositoBancario.estado == estado)
-
-        depositos = query.order_by(
-            DepositoBancario.fecha_deposito.asc(),
-            DepositoBancario.id.asc()
-        ).all()
+        depositos = query.order_by(DepositoBancario.fecha_deposito.asc(), DepositoBancario.id.asc()).all()
 
         if not depositos:
-            elements.append(Paragraph(
-                _("No hay depósitos para el período y filtros seleccionados."),
-                self.styles['Normal']
-            ))
+            elements.append(Paragraph(_("No hay depósitos para el período y filtros seleccionados."), self.styles['Normal']))
+            elements += self._pie_formal()
+            doc.build(elements)
+            buffer.seek(0)
+            return buffer
+
+        solo_anulados = (estado == 'ANULADO')
+
+        def suma(d):
+            return solo_anulados or d.estado != 'ANULADO'
+
+        vigentes = [d for d in depositos if suma(d)]
+        anulados = [d for d in depositos if not suma(d)]
+        total = sum(float(d.monto or 0) for d in vigentes)
+        confirmado = sum(float(d.monto or 0) for d in vigentes if d.estado == 'CONCILIADO')
+        pendiente = sum(float(d.monto or 0) for d in vigentes if d.estado == 'REGISTRADO')
+
+        # --- Resumen ---
+        if solo_anulados:
+            resumen = [[_('Total anulado'), _('Número de depósitos')],
+                       [m(total), str(len(vigentes))]]
+            anchos = [3.45*inch, 3.45*inch]
         else:
-            total_monto = sum(float(d.monto or 0) for d in depositos)
-            total_cantidad = len(depositos)
-            promedio = total_monto / total_cantidad if total_cantidad > 0 else 0
+            resumen = [[_('Total consignado'), _('Confirmado'), _('Pendiente de confirmar'), _('Número de depósitos')],
+                       [m(total), m(confirmado), m(pendiente), str(len(vigentes))]]
+            anchos = [1.75*inch, 1.7*inch, 1.75*inch, 1.7*inch]
+        t = Table(resumen, colWidths=anchos)
+        t.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 8.5),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#f8f9fa')),
+            ('FONTNAME', (0, 1), (-1, 1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 1), (-1, 1), 10.5),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ]))
+        elements.append(t)
+        elements.append(Spacer(1, 20))
 
-            kpi_data = [
-                [_('Total Depositado'), _('Cantidad de Depósitos'), _('Promedio por Depósito')],
-                [f"${total_monto:,.0f}", f"{total_cantidad}", f"${promedio:,.0f}"]
-            ]
-            kpi_tabla = Table(kpi_data, colWidths=[2.0*inch, 2.0*inch, 2.0*inch])
-            kpi_tabla.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 9),
-                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#f8f9fa')),
-                ('FONTNAME', (0, 1), (-1, 1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 1), (-1, 1), 11),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ]))
-            elements.append(kpi_tabla)
-            elements.append(Spacer(1, 20))
+        # --- Desglose por banco ---
+        por_banco = {}
+        for d in vigentes:
+            nombre = d.banco or _('Sin banco')
+            tot, cant = por_banco.get(nombre, (0, 0))
+            por_banco[nombre] = (tot + float(d.monto or 0), cant + 1)
+        elements.append(Paragraph(_("DESGLOSE POR BANCO"), self.estilo_subtitulo))
+        desg = [[_('Banco'), _('Cantidad'), _('Total'), _('Participación')]]
+        for nombre, (tot, cant) in sorted(por_banco.items(), key=lambda x: x[1][0], reverse=True):
+            pct = f"{(tot / total * 100):.1f}%".replace('.', ',') if total else '-'
+            desg.append([nombre, str(cant), m(tot), pct])
+        desg.append([_('TOTAL'), str(len(vigentes)), m(total), '100%'])
+        t = Table(desg, colWidths=[3.1*inch, 1.0*inch, 1.6*inch, 1.2*inch])
+        t.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8.5),
+            ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#ecf0f1')),
+        ]))
+        elements.append(t)
+        elements.append(Spacer(1, 20))
 
-            # --- Desglose por banco ---
-            desglose = query.with_entities(
-                DepositoBancario.banco,
-                func.sum(DepositoBancario.monto).label('total'),
-                func.count(DepositoBancario.id).label('cantidad')
-            ).group_by(DepositoBancario.banco).order_by(
-                func.sum(DepositoBancario.monto).desc()
-            ).all()
-
-            if desglose:
-                elements.append(Paragraph(_("DESGLOSE POR BANCO"), self.estilo_subtitulo))
-                desg_data = [[_('Banco'), _('Cantidad'), _('Total')]]
-                for b, tot, cant in desglose:
-                    desg_data.append([
-                        b or '-',
-                        str(int(cant or 0)),
-                        f"${float(tot or 0):,.0f}"
-                    ])
-                desg_tabla = Table(desg_data, colWidths=[3.0*inch, 1.5*inch, 1.5*inch])
-                desg_tabla.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
-                    ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                    ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                    ('FONTSIZE', (0, 0), (-1, 0), 9),
-                    ('ALIGN', (0, 0), (0, -1), 'LEFT'),
-                    ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
-                    ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
-                    ('FONTSIZE', (0, 1), (-1, -1), 8),
-                    ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                    ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#f8f9fa')),
-                    ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ]))
-                elements.append(desg_tabla)
-                elements.append(Spacer(1, 20))
-
-            # --- Detalle de depósitos ---
-            elements.append(Paragraph(_("DETALLE DE DEPÓSITOS"), self.estilo_subtitulo))
-
-            det_data = [[_('Fecha'), _('Banco'), _('Referencia'), _('Método'), _('Monto')]]
-            for d in depositos:
-                det_data.append([
-                    d.fecha_deposito.strftime('%d/%m/%Y') if d.fecha_deposito else '-',
-                    d.banco or '-',
-                    ((d.referencia or d.descripcion or '-'))[:25],
-                    (d.metodo_deposito or '-'),
-                    f"${float(d.monto or 0):,.0f}"
-                ])
-            det_data.append([
-                'TOTAL', '', '', '',
-                f"${total_monto:,.0f}"
+        # --- Detalle ---
+        elements.append(Paragraph(_("DETALLE DE DEPÓSITOS"), self.estilo_subtitulo))
+        det = [[_('Fecha'), _('Banco'), _('Descripción'), _('Referencia'), _('Medio'), _('Estado'), _('Monto')]]
+        filas_anuladas = []
+        for d in depositos:
+            f = d.fecha_deposito
+            f = f.date() if isinstance(f, datetime) else f
+            if not suma(d):
+                filas_anuladas.append(len(det))
+            det.append([
+                f.strftime('%d/%m/%Y'),
+                Paragraph(d.banco or '-', estilo_celda),
+                Paragraph(d.descripcion or '-', estilo_celda),
+                Paragraph(d.referencia or '-', estilo_celda),
+                (d.metodo_deposito or '-').capitalize(),
+                Paragraph(NOMBRE_ESTADO.get(d.estado, d.estado or '-'), estilo_celda),
+                m(d.monto),
             ])
+        det.append([_('TOTAL'), '', '', '', '', '', m(total)])
+        t = Table(det, colWidths=[0.72*inch, 0.95*inch, 1.45*inch, 0.95*inch, 0.8*inch, 1.0*inch, 1.03*inch], repeatRows=1)
+        estilo = [
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 7.5),
+            ('FONTSIZE', (0, 1), (-1, -1), 7),
+            ('ALIGN', (6, 0), (6, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, -1), (-1, -1), 8),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#ecf0f1')),
+        ]
+        for i in filas_anuladas:
+            estilo += [('TEXTCOLOR', (0, i), (-1, i), colors.HexColor('#999999')),
+                       ('BACKGROUND', (0, i), (-1, i), colors.HexColor('#f4f4f4'))]
+        t.setStyle(TableStyle(estilo))
+        elements.append(t)
 
-            det_tabla = Table(
-                det_data,
-                colWidths=[0.8*inch, 1.5*inch, 2.0*inch, 1.0*inch, 1.0*inch],
-                repeatRows=1
-            )
-            det_tabla.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 8),
-                ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-                ('FONTNAME', (0, 1), (-1, -2), 'Helvetica'),
-                ('FONTSIZE', (0, 1), (-1, -1), 7),
-                ('ALIGN', (0, 1), (2, -1), 'LEFT'),
-                ('ALIGN', (3, 1), (-1, -1), 'RIGHT'),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
-                ('BACKGROUND', (0, 1), (-1, -2), colors.HexColor('#f8f9fa')),
-                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#34495e')),
-                ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
-                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, -1), (-1, -1), 8),
-            ]))
-            elements.append(det_tabla)
+        # --- Notas ---
+        notas = []
+        if anulados:
+            notas.append(_('Depósitos anulados: %(n)s por %(x)s. Se listan para referencia y no suman al total.') % {
+                'n': len(anulados), 'x': m(sum(float(d.monto or 0) for d in anulados))})
+        if pendiente > 0 and not solo_anulados:
+            notas.append(_('Los depósitos de efectivo pendientes de confirmar se incorporan al saldo bancario cuando se confirman en Gestión Financiera.'))
+        if notas:
+            elements.append(Spacer(1, 14))
+            elements.append(Paragraph(_("NOTAS"), self.estilo_subtitulo))
+            for i, nota in enumerate(notas, 1):
+                elements.append(Paragraph(f'{i}. ' + nota, estilo_nota))
 
-        elements.append(Spacer(1, 30))
-        elements.append(Paragraph(
-            _('Generado el: %(fecha)s') % {'fecha': datetime.now().strftime('%d/%m/%Y %H:%M')},
-            ParagraphStyle('Footer', parent=self.styles['Normal'],
-                           fontSize=8, textColor=colors.gray)
-        ))
-
+        elements += self._pie_formal()
         doc.build(elements)
         buffer.seek(0)
         return buffer

@@ -9883,8 +9883,11 @@ def historial_depositos():
     offset = (pagina - 1) * por_pagina
     depositos = query.order_by(DepositoBancario.fecha_deposito.desc(), DepositoBancario.id.desc()).offset(offset).limit(por_pagina).all()
     
-    # Totales del período
-    totales = query.with_entities(
+    # Totales del período: los anulados no suman, salvo que se filtre por ANULADO
+    query_totales = query
+    if estado_filtro != 'ANULADO':
+        query_totales = query.filter(db.or_(DepositoBancario.estado.is_(None), DepositoBancario.estado != 'ANULADO'))
+    totales = query_totales.with_entities(
         func.sum(DepositoBancario.monto).label('total'),
         func.count(DepositoBancario.id).label('cantidad')
     ).first()
@@ -9893,8 +9896,8 @@ def historial_depositos():
     total_cantidad = int(totales.cantidad or 0) if totales else 0
     promedio = total_monto / total_cantidad if total_cantidad > 0 else 0
     
-    # Desglose por banco
-    desglose = query.with_entities(
+    # Desglose por banco (mismo criterio que los totales)
+    desglose = query_totales.with_entities(
         DepositoBancario.banco,
         func.sum(DepositoBancario.monto).label('total'),
         func.count(DepositoBancario.id).label('cantidad')

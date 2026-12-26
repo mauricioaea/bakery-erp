@@ -200,8 +200,8 @@
     <div class="row g-3 mb-3">
         <div class="col-md-4">
             <div class="stat-card">
-                <div class="label">Total del Período</div>
-                <div class="valor">${{ "{:,.0f}".format(total_monto) }}</div>
+                <div class="label">Total del Período{% if estado_filtro != 'ANULADO' %} <small class="text-muted">(sin anulados)</small>{% endif %}</div>
+                <div class="valor">{{ total_monto|currency }}</div>
             </div>
         </div>
         <div class="col-md-4">
@@ -213,7 +213,7 @@
         <div class="col-md-4">
             <div class="stat-card">
                 <div class="label">Promedio por Depósito</div>
-                <div class="valor">${{ "{:,.0f}".format(promedio) }}</div>
+                <div class="valor">{{ promedio|currency }}</div>
             </div>
         </div>
     </div>
@@ -227,7 +227,7 @@
             <div class="col-md-6">
                 <div class="desglose-item">
                     <span>{{ d.banco or 'Sin banco' }} <small class="text-muted">({{ d.cantidad }} depósitos)</small></span>
-                    <strong>${{ "{:,.0f}".format(d.total or 0) }}</strong>
+                    <strong>{{ (d.total or 0)|currency }}</strong>
                 </div>
             </div>
             {% endfor %}
