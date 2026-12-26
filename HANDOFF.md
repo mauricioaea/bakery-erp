@@ -1,4 +1,4 @@
-# 🗂️ CONTEXTO MAESTRO — PanaderíaPro (Bakery ERP) — v9.27
+# 🗂️ CONTEXTO MAESTRO — PanaderíaPro (Bakery ERP) — v9.28
 
 **Última actualización:** 26 de Diciembre, 2026
 **Último commit:** `02befcb` (fix(pos): url_for punto_venta y retiro de la ruta producir_receta)
@@ -9,7 +9,7 @@
 ---
 
 ▼▼▼ INICIO DEL BLOQUE DE SESIONES (AQUÍ SE AGREGA LA SESIÓN NUEVA ARRIBA DEL TODO) ▼▼▼
-**Sesión 18-26 Dic:** **Fase G-Responsive cerrada (todos los templates en el layout) + Recetas, Producción/tortas y Reportes rehechos con cifras reales + sección Contable profesional.** Gestión de Clientes exclusiva de super_admin (`070ee88`). CSS aislado en ~20 pantallas y flash duplicados fuera (`0c1219b`). Recetas: precio real = precio del POS, utilidad deseada, toppings al producir, merma/punto de equilibrio corregidos (`8f6a18d`…`12e2387`). Producción: moldes, partir tortas en porciones, varios tamaños, vitrina por categorías, `produccion_diaria` en el layout (`ae54ceb`…`ddff91e`). Reportes operativos sin textos de IA falsos y con cifras reales: ¿Qué debo producir?, ventas por período, activos, ¿Cómo está mi inventario? (`f2ceb3f`…`131930d`). Botones que no funcionaban por `{% block extra_js %}` inexistente en el layout (`1cf4467`). Contable: Estado de Resultados, Tesorería, Conciliación y Análisis de Gastos con lenguaje de contador, encabezado fiscal, firmas y consecutivo real por panadería (`b7c1e18`, `9112036`, `c771e03`); Flujo de Caja y Libro Diario retirados. Historiales de pagos/depósitos profesionales, anulados no suman (`48de118`). `url_for('ventas')` corregido y `/producir_receta` retirada (`4c64005`, `02befcb`). tenant_1 limpiado en la BD local (377 registros, con respaldo). ⚠️ En producción: correr `python _migrar_tenants.py`. Detalle: `bitacora/2026-12-sesiones.md` (Sesión 3).
+**Sesión 18-26 Dic:** **Fase G-Responsive cerrada (todos los templates en el layout) + Recetas, Producción/tortas y Reportes rehechos con cifras reales + sección Contable profesional.** Gestión de Clientes exclusiva de super_admin (`070ee88`). CSS aislado en ~20 pantallas y flash duplicados fuera (`0c1219b`). Recetas: precio real = precio del POS, utilidad deseada, toppings al producir, merma/punto de equilibrio corregidos (`8f6a18d`…`12e2387`). Producción: moldes, partir tortas en porciones, varios tamaños, vitrina por categorías, `produccion_diaria` en el layout (`ae54ceb`…`ddff91e`). Reportes operativos sin textos de IA falsos y con cifras reales: ¿Qué debo producir?, ventas por período, activos, ¿Cómo está mi inventario? (`f2ceb3f`…`131930d`). Botones que no funcionaban por `{% block extra_js %}` inexistente en el layout (`1cf4467`). Contable: Estado de Resultados, Tesorería, Conciliación y Análisis de Gastos con lenguaje de contador, encabezado fiscal, firmas y consecutivo real por panadería (`b7c1e18`, `9112036`, `c771e03`); Flujo de Caja y Libro Diario retirados. Historiales de pagos/depósitos profesionales, anulados no suman (`48de118`). `url_for('ventas')` corregido y `/producir_receta` retirada (`4c64005`, `02befcb`). tenant_1 limpiado en la BD local (377 registros, con respaldo). POS 26 Dic: método de pago respeta lo elegido en cualquier dispositivo (`eea82ce`), comprobante de consumo interno/donación y calculadora solo con efectivo, categorías reales y lector de código de barras corregido (`5d11160`), código muerto retirado y escáner para compras de externos. ⚠️ En producción: correr `python _migrar_tenants.py` y `migrations/sql/2026-12-26_llaves_foraneas.sql`. Detalle: `bitacora/2026-12-sesiones.md` (Sesión 3).
 **Sesión 10-18 Dic:** **Saldo bancario + contadores de ID + contraseñas en el log.** Eliminada la pantalla legacy `control_diario` (`347938c`). Repetir un cierre de caja ya no duplica el saldo: se corrige por la diferencia (`ff7c2a0`). Nueva regla: las transferencias del cierre suman al instante, el efectivo suma al **conciliar su depósito**, los pagos restan al instante; `mover_saldo_banco()` es el único punto que toca el saldo (`ce94bae`). 22 contadores de ID atrasados en `tenant_1` corregidos con migración para todos los tenants (`32754cd`). Las contraseñas ya no se escriben en el log (8 líneas) y las 42 que había en `logs/panaderia.log` se reemplazaron por `[OCULTA]` (`37e0d4f`). 11 DTs nuevas anotadas (sección 7). Detalle: `bitacora/2026-12-sesiones.md` (Sesión 2).
 **Sesión 10 Dic:** **Migración Módulo Activos Fijos + Financiero (Fase G).** Se migraron a `layout_erp.html`: `activos_fijos`, `lista_activos`, `editar_activo`, `registrar_activo`, `detalle_mantenimiento` y `gestion_financiera`. Se reactivó el CSRF (`WTF_CSRF_ENABLED = True`) y se restauró `csrf-auto-inject.js` en `_csrf_head.html` (los formularios y fetch ahora envían el token). Fix del buscador de activos (ahora busca en todos los activos, no solo en 6). Fix del formulario de registro (faltaba `metodo_pago`). Se eliminaron botones "Volver al Dashboard" innecesarios. **DT-BAJA:** `control_diario.html` quedó sin migrar (huérfano, no usado en `app.py`), pendiente de diagnosticar/borrar. Commits: `79cb903` y `9435a15`.
 **Sesión 1 Dic:** **Cierre Fase G-Responsive (parcial) + fixes POS + Login.** 
@@ -171,6 +171,15 @@
 ▼▼▼ INICIO DE LA SECCIÓN 6 ▼▼▼
 ## 6️⃣ Últimos commits (AQUÍ SE AGREGA EL COMMIT NUEVO ARRIBA DEL TODO)
 ```text
+5d11160 feat(pos): comprobante de donacion, calculadora solo efectivo, categorias reales y lector de codigo de barras
+a1dac0e fix(ui): nombre real de cada panaderia, textos ajenos y NIT vacio
+eea82ce fix(pos): el metodo de pago y la donacion respetan lo elegido en cualquier dispositivo
+52c0fea fix(bd): llaves foraneas faltantes en tenants antiguos
+cd032e7 fix(depositos): editar un deposito guarda la fecha y el banco
+5f62131 fix(fechas): "hoy" con la hora de la panaderia, no UTC
+971269c refactor(produccion): retira /configurar_stock y /api/configuracion_stock
+663d4e6 refactor(produccion): retira /configurar_stock y /api/configuracion_stock
+a17f000 docs(handoff): HANDOFF v9.27 + bitacora sesion 3 Dic (18-26 Dic)
 02befcb fix(pos): url_for punto_venta y retiro de la ruta producir_receta
 4c64005 fix(pos): volver al Punto de Venta ante errores; retira /producir_receta
 c771e03 feat(reportes): consecutivo real por panaderia en los reportes contables
@@ -283,6 +292,12 @@ c36bbca docs: HANDOFF v9.13 + bitacora sesion 8 Nov (F3 logging cerrada)
 Cerradas del 18 al 26 Dic:
 
 Prioridad	DT	Descripción	Commit
+✅ ALTA	Lector de código de barras vendía otro producto	Escanear un externo mandaba su id sin +10000 y el servidor vendía el producto de panadería con ese id (Coca-Cola -> Pan de Yema). La API devuelve la numeración del POS, busca también productos propios y usa permiso punto_venta (el cajero puede escanear).	5d11160
+✅ MEDIA	Categorías del POS	/buscar_producto leía producto.categoria (no existe, es categoria_rel): todo salía "Panadería"; Pastelería no aparecía.	5d11160
+✅ MEDIA	Selector de método de pago	Desde 41c8faa el radio oculto del celular (siempre efectivo) pisaba lo elegido en computador; el interruptor de donación del celular se ignoraba. Ahora los controles de los dos dispositivos se reflejan.	eea82ce
+✅ MEDIA	Comprobante de consumo interno / donación	La donación no toma número POS: CI-AÑO-000001, tipo INTERNO, valorada al costo, con firmas. Calculadora de cambio solo con efectivo.	5d11160
+✅ BAJA	Código muerto del POS y de recetas	pos-moderno.js −913 líneas (configTicket, generarTicketHTML, configurador de tickets, cierre diario, donación vieja); /api/calcular_precio_receta, calcular_precio_venta y factura.html retirados.	(este commit)
+✅ BAJA	Escáner para compras de externos	Productos Externos: escanear abre la compra con último precio y proveedor de siempre; código desconocido ofrece crear el producto; Enter del lector ya no envía los formularios.	(este commit)
 ✅ MEDIA	Llaves foráneas de tenant_1 y tenant_27	Migración 2026-12-26_llaves_foraneas.sql (todos los tenants, idempotente, NOT VALID + VALIDATE: no borra datos). 70 agregadas en local.	(este commit)
 ✅ MEDIA	DT-MEDIA-fecha-UTC-toISOString	fechaLocalISO() en static/js/fecha-local.js (layout + POS); 29 usos cambiados.	5f62131
 ✅ MEDIA	DT-MEDIA-editar-deposito-fecha-banco	Editar depósito guarda fecha y banco; to_dict() devuelve el banco y el modal lo muestra.	(este commit)
@@ -356,7 +371,7 @@ Prioridad	DT	Descripción
 🟡 DTs BAJAS Fase F pendientes (AQUÍ SE AGREGA LO NUEVO DEBAJO)
 Prioridad	DT	Descripción	Estimación
 🟡 MEDIA | DT-MEDIA-IVA-por-producto | El POS maneja IVA 0% global. Para producción fiscal, agregar `tasa_iva` a `ProductoExterno`, migrar BD y actualizar lógica. | ~2-3 h |
-🟢 BAJA | DT-BAJA-Auditar-factura.html | `templates/factura.html` es sospechoso de huérfano. El `git log` muestra modificaciones recientes. Auditar antes de borrar. | ~15 min |
+~~🟢 BAJA~~ ✅ | ~~DT-BAJA-Auditar-factura.html~~ (cerrada: huérfana, retirada 26 Dic) | `templates/factura.html` es sospechoso de huérfano. El `git log` muestra modificaciones recientes. Auditar antes de borrar. | ~15 min |
 🟢 BAJA | DT-BAJA-i18n-templates-externos | `dashboard_externos.html` y otros no tienen `{{ _() }}` en sus cadenas. | ~30 min |
 🟢 BAJA | DT-BAJA-Auditar-permisos-personalizados | Auditar `permisos_requeridos()` en `app.py` para confirmar que prioriza `permisos_usuario` sobre el rol. | ~30 min |
 🟢 BAJA | DT-BAJA-Banner-demo-tapa-offcanvas | El banner amarillo del demo (solo en tenant_27) tapa el offcanvas del carrito móvil. | ~15 min |
@@ -374,8 +389,8 @@ Prioridad	DT	Descripción	Estimación
 | ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-fecha-UTC-toISOString~~ (cerrada 5f62131) | `new Date().toISOString()` devuelve la fecha UTC: desde las 7 p. m. en Colombia propone el día siguiente. 10 archivos (templates + `static/js`). | ~1-2 h | Antes de Docker |
 | ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-editar-deposito-fecha-banco~~ (cerrada) | Editar un depósito no guarda el banco; `to_dict()` tampoco lo devuelve (la fecha ya se guarda, `app.py` ~10604; volver a probar). | ~45 min | Antes de Docker |
 | 🟡 MEDIA | DT-MEDIA-tenant_1-integridad | BD local limpia y con llaves foráneas (26 Dic: tenant_1 78/79, la 79 es `pagos_individuales.usuario_id`, columna que tenant_1 no tiene y el ORM no usa; tenant_27 79/79). Falta: diagnosticar y limpiar tenant_1 en el servidor de producción. | ~1-2 h | Antes de Docker |
-| 🟢 BAJA | DT-BAJA-Semillas-fijo | "Panadería Semillas" escrito fijo en `gestion_financiera.html:375` y `static/js/pos-moderno.js:31`. Quitar también "Volver al Dashboard" (`gestion_financiera.html:377`). | ~10 min | Fase G-Responsive |
-| 🟢 BAJA | DT-BAJA-api-cierre_diario | `static/js/pos-moderno.js` (líneas 1585 y 1691) llama a `/api/cierre_diario/...`, que no existe. | ~20 min | Fase G-Responsive |
+| ~~🟢 BAJA~~ ✅ | ~~DT-BAJA-Semillas-fijo~~ (cerrada a1dac0e + retiro configTicket 26 Dic) | "Panadería Semillas" escrito fijo en `gestion_financiera.html:375` y `static/js/pos-moderno.js:31`. Quitar también "Volver al Dashboard" (`gestion_financiera.html:377`). | ~10 min | Fase G-Responsive |
+| ~~🟢 BAJA~~ ✅ | ~~DT-BAJA-api-cierre_diario~~ (cerrada: código muerto retirado de pos-moderno.js 26 Dic) | `static/js/pos-moderno.js` (líneas 1585 y 1691) llama a `/api/cierre_diario/...`, que no existe. | ~20 min | Fase G-Responsive |
 | 🟢 BAJA | DT-BAJA-reutilizacion-ID-tenant | Al eliminar un tenant, `setval('tenants_id_seq', MAX(id))` (`app.py:12577`) hace que el siguiente reutilice un ID ya usado (pasó con el 35). Verificar que no herede restos. | ~30 min | Antes de Docker |
 | 🟢 BAJA | DT-BAJA-panaderias-sin-contador | En tenant_27, 31 y 34 `panaderias.id` no tiene secuencia (el ID lo pone `crear_tenant_saas`). Confirmar que es intencional. | ~15 min | Antes de Docker |
 | 🟢 BAJA | DT-BAJA-saldo-demo-tenant_27 | tenant_27 tiene 20.000 de más en el saldo por el cierre repetido del 2 Dic (antes del fix). Dato demo. | ~10 min | Al regenerar el demo |
@@ -386,15 +401,17 @@ Prioridad	DT	Descripción	Estimación
 | 🔴 ALTA | DT-ALTA-migrar-produccion | En el servidor de producción, tras desplegar: (1) `python _migrar_tenants.py` (sin `documentos_emitidos` los 6 reportes contables ER, TES, CB, AG, HP, HD fallan); (2) `migrations/sql/2026-12-26_llaves_foraneas.sql` y revisar sus NOTICE; (3) `_test_tenant_schema.py` por tenant. | ~15 min | Al desplegar |
 | ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id~~ (cerrada 971269c) | `ConfiguracionProduccion(receta_id=...)` sin `panaderia_id` (NOT NULL) en `configurar_stock` (`app.py` ~6327) y `api_configuracion_stock` (~6427): probable 500 con receta sin configuración. Probar en tenant de pruebas antes de corregir. | ~30 min | Antes de Docker |
 | 🟡 MEDIA | DT-MEDIA-zona-horaria-servidor | El servidor usa su hora local (`date.today()`, `datetime.now()`), p. ej. al rechazar depósitos con fecha futura y en los reportes. En Docker el contenedor arranca en UTC: fijar `TZ=America/Bogota` (o zona por tenant para multi-país). | ~1 h | Fase G — Docker |
-| 🟢 BAJA | DT-BAJA-calcular_precio_receta | `/api/calcular_precio_receta` (`app.py` ~5199) y `Receta.calcular_precio_venta` (`models.py` ~1115) sin uso, con la fórmula vieja 45/45. Retirar con aprobación. | ~20 min | Limpieza |
-| 🟢 BAJA | DT-BAJA-filtro-round | `app.py` ~7700 define un filtro Jinja `round` propio que pisa el estándar (`1.8|round|int` da 1). | ~30 min | Limpieza |
+| ~~🟢 BAJA~~ ✅ | ~~DT-BAJA-calcular_precio_receta~~ (cerrada: ruta y función retiradas 26 Dic) | `/api/calcular_precio_receta` (`app.py` ~5199) y `Receta.calcular_precio_venta` (`models.py` ~1115) sin uso, con la fórmula vieja 45/45. Retirar con aprobación. | ~20 min | Limpieza |
+| ~~🟢 BAJA~~ ✅ | ~~DT-BAJA-filtro-round~~ (cerrada a1dac0e) | `app.py` ~7700 define un filtro Jinja `round` propio que pisa el estándar (`1.8|round|int` da 1). | ~30 min | Limpieza |
 | 🟢 BAJA | DT-BAJA-unidad-stock-ingredientes | El stock de ingredientes se guarda en gramos/ml aunque `unidad_medida` diga kg/litro/unidad. Funciona, pero confunde al leer la BD. | ~1 h (diagnóstico) | Post-lanzamiento |
 | 🟢 BAJA | DT-BAJA-ventas_avanzado-IA | `ventas_avanzado.html:473` aún dice "Inteligencia Artificial"; su PDF solo incluye la pestaña abierta. Proponer a Mauricio. | ~30 min | Limpieza |
 | 🟢 BAJA | DT-BAJA-tenant_actual-dashboard | `dashboard.html:454` lee `session['tenant_actual']`, que el login no guarda. | ~15 min | Limpieza |
-| 🟢 BAJA | DT-BAJA-NIT-vacio | Si la panadería no llenó el NIT en Facturación, los PDF contables muestran "NIT: N/A" (tenant_31). Decidir si ocultar la línea. | ~15 min | Limpieza |
+| ~~🟢 BAJA~~ ✅ | ~~DT-BAJA-NIT-vacio~~ (cerrada a1dac0e) | Si la panadería no llenó el NIT en Facturación, los PDF contables muestran "NIT: N/A" (tenant_31). Decidir si ocultar la línea. | ~15 min | Limpieza |
 | 🟢 BAJA | DT-BAJA-labels-produccion_diaria | 2 campos sin label (aviso de DevTools). | ~10 min | Limpieza |
-| 🟢 BAJA | DT-BAJA-div-gestion_financiera | `gestion_financiera.html` tiene 85 `<div` y 83 `</div>`. Corregir al revisar esa pantalla. | ~20 min | Limpieza |
+| ~~🟢 BAJA~~ ✅ | ~~DT-BAJA-div-gestion_financiera~~ (cerrada a1dac0e) | `gestion_financiera.html` tiene 85 `<div` y 83 `</div>`. Corregir al revisar esa pantalla. | ~20 min | Limpieza |
 | 🟢 BAJA | DT-BAJA-categorias-Pan-duplicadas | Categorías "Pan" repetidas en algunos tenants. | ~20 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-categorias-fijas-externos | `productos_externos.html`: el formulario de crear y los filtros tienen categorías fijas (Bebidas, Helados, Snacks, Otros). La Demo tiene externos en "Pasabocas" que no se pueden filtrar ni crear. Tomar la lista de la BD. | ~30 min | Limpieza |
+| 🟢 BAJA | DT-BAJA-tenant_31-licencia-vencida | tenant_31 (pruebas) tiene la licencia vencida desde 2026-12-04: todo redirige. Renovar si se va a usar para pruebas. | ~5 min | Al probar |
 | 🟢 BAJA | DT-BAJA-tenant_1-licencia | tenant_1 es licencia básica: dev_master es redirigido en reportes Premium. Confirmar que es lo deseado. | ~5 min | Decisión |
 ▲▲▲ FIN DE LA SECCIÓN 7 ▲▲▲			
 ▼▼▼ INICIO DE LA SECCIÓN 8 ▼▼▼

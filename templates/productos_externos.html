@@ -183,6 +183,19 @@
         <h2>🍹 Productos Externos</h2>
         <p class="text-muted">Gestión de bebidas, helados y otros productos externos</p>
 
+        <!-- ESCÁNER PARA COMPRAS: escanea un producto y se abre su compra -->
+        <div class="row g-2 mb-2">
+            <div class="col-md-5 col-sm-12">
+                <div class="input-group">
+                    <span class="input-group-text bg-warning text-dark"><i class="fas fa-barcode"></i></span>
+                    <input type="text" id="escanerCompra" class="form-control"
+                           placeholder="Escanea el código para registrar una compra..."
+                           autocomplete="off" onkeydown="escanearParaCompra(event)">
+                </div>
+                <small class="text-muted">Se abre la compra con el último precio y el proveedor de siempre</small>
+            </div>
+        </div>
+
         <!-- BARRA DE BÚSQUEDA Y FILTROS -->
         <div class="row g-2 mb-3">
             <div class="col-md-5 col-sm-12">
@@ -269,7 +282,7 @@
                         </div>
                         <div class="col-md-3 col-sm-6">
                             <label class="form-label">Código de Barras</label>
-                            <input type="text" name="codigo_barras" class="form-control" placeholder="Opcional">
+                            <input type="text" name="codigo_barras" class="form-control" placeholder="Opcional" autocomplete="off" onkeydown="if (event.key === 'Enter') event.preventDefault();">
                         </div>
                         <div class="col-md-4 col-sm-6">
                             <label class="form-label">Descripción</label>
@@ -435,11 +448,11 @@
                         <div class="row g-2">
                             <div class="col-md-6">
                                 <label class="form-label">Cantidad *</label>
-                                <input type="number" name="cantidad" class="form-control" min="1" required>
+                                <input type="number" name="cantidad" class="form-control" min="1" required onkeydown="enterGuardaCompra(event)">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Precio Compra *</label>
-                                <input type="number" name="precio_compra" class="form-control" step="0.01" min="0" required>
+                                <input type="number" name="precio_compra" class="form-control" step="0.01" min="0" required onkeydown="enterGuardaCompra(event)">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">📅 Fecha Vencimiento</label>
@@ -493,7 +506,7 @@
                             </div>
                             <div class="col-md-6 col-sm-12">
                                 <label class="form-label">Código de Barras</label>
-                                <input type="text" id="editar_codigo_barras" name="codigo_barras" class="form-control">
+                                <input type="text" id="editar_codigo_barras" name="codigo_barras" class="form-control" autocomplete="off" onkeydown="if (event.key === 'Enter') event.preventDefault();">
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Descripción</label>
@@ -567,11 +580,22 @@
         function abrirModalCompra(productoId) {
             const producto = productos.find(p => p.id === productoId);
             if (producto) {
+                const form = document.getElementById('formCompraExterna');
                 document.getElementById('compra_producto_id').value = producto.id;
                 document.getElementById('compra_producto_nombre').value = producto.nombre;
-                document.querySelector('#formCompraExterna input[name="precio_compra"]').value = producto.precio_compra;
+                form.querySelector('input[name="precio_compra"]').value = producto.precio_compra;
+                form.querySelector('input[name="cantidad"]').value = '';
+                // Proveedor de siempre de este producto (si sigue en la lista)
+                const selProveedor = form.querySelector('select[name="proveedor_id"]');
+                const idProv = producto.proveedor_id ? String(producto.proveedor_id) : '';
+                selProveedor.value = [...selProveedor.options].some(o => o.value === idProv) ? idProv : '';
                 
-                const modal = new bootstrap.Modal(document.getElementById('modalCompra'));
+                const modalEl = document.getElementById('modalCompra');
+                // El cursor queda en "Cantidad": solo falta escribirla
+                modalEl.addEventListener('shown.bs.modal', function () {
+                    form.querySelector('input[name="cantidad"]').focus();
+                }, { once: true });
+                const modal = new bootstrap.Modal(modalEl);
                 modal.show();
             } else {
                 alert('❌ Producto no encontrado');
@@ -622,8 +646,53 @@
             }
         }
 
+        // Escáner para compras: busca el código en los productos de esta página
+        function escanearParaCompra(event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            const caja = event.target;
+            const codigo = caja.value.trim();
+            if (!codigo) return;
+            caja.value = '';
+            const producto = productos.find(p => (p.codigo_barras || '').trim() === codigo);
+            if (producto) {
+                abrirModalCompra(producto.id);
+                return;
+            }
+            if (confirm('No hay ningún producto con el código "' + codigo + '".\n\n¿Quieres crearlo como producto nuevo?')) {
+                const form = document.getElementById('formProductoExterno');
+                form.querySelector('input[name="codigo_barras"]').value = codigo;
+                form.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                form.querySelector('input[name="nombre"]').focus();
+            } else {
+                caja.focus();
+            }
+        }
+
+        // Enter en Cantidad o Precio = Registrar Compra
+        function enterGuardaCompra(event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            registrarCompra();
+        }
+
         async function registrarCompra() {
-            const formData = new FormData(document.getElementById('formCompraExterna'));
+            if (window._guardandoCompra) return;
+            const formCompra = document.getElementById('formCompraExterna');
+            const cantidad = parseInt(formCompra.querySelector('input[name="cantidad"]').value, 10);
+            const precio = parseFloat(formCompra.querySelector('input[name="precio_compra"]').value);
+            if (!(cantidad >= 1)) {
+                alert('Escribe cuántas unidades compraste');
+                formCompra.querySelector('input[name="cantidad"]').focus();
+                return;
+            }
+            if (!(precio >= 0)) {
+                alert('Escribe el precio de compra');
+                formCompra.querySelector('input[name="precio_compra"]').focus();
+                return;
+            }
+            window._guardandoCompra = true;
+            const formData = new FormData(formCompra);
             const fechaVencimiento = document.querySelector('#formCompraExterna input[name="fecha_vencimiento"]').value;
             if (fechaVencimiento) {
                 formData.append('fecha_vencimiento', fechaVencimiento);
@@ -641,15 +710,24 @@
                     alert(result.message);
                     window.location.reload();
                 } else {
+                    window._guardandoCompra = false;
                     alert('Error: ' + result.message);
                 }
             } catch (error) {
+                window._guardandoCompra = false;
                 alert('Error de conexión: ' + error.message);
             }
         }
 
         // MEJORA: Inicializar tooltips para mejor experiencia mobile
         document.addEventListener('DOMContentLoaded', function() {
+            // En computador el cursor queda listo para escanear una compra
+            const escaner = document.getElementById('escanerCompra');
+            if (escaner && window.innerWidth >= 768) escaner.focus();
+            // Al cerrar la compra sin guardar, vuelve al escáner
+            document.getElementById('modalCompra').addEventListener('hidden.bs.modal', function () {
+                if (escaner && window.innerWidth >= 768) escaner.focus();
+            });
             var tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
             var tooltipList = tooltipTriggerList.map(function(tooltipTriggerEl) {
                 return new bootstrap.Tooltip(tooltipTriggerEl);

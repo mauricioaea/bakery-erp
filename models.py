@@ -1111,39 +1111,6 @@ class Receta(db.Model):
             return self.costo_total / self.unidades_obtenidas
         return 0
     
-    # Agregar método a la clase Receta para calcular costos con ganancia
-def calcular_precio_venta(self):
-    """Calcular precio de venta con CIF 45% y ganancia 45%"""
-    # Costo total de materia prima
-    costo_mp = self.calcular_costo_total()
-    
-    # Costo Indirecto de Fabricación (CIF 45%)
-    cif = costo_mp * 0.45
-    
-    # Costo total (MP + CIF)
-    costo_total = costo_mp + cif
-    
-    # Ganancia (45% sobre costo total)
-    ganancia = costo_total * 0.45
-    
-    # Precio total de preparación
-    precio_total = costo_total + ganancia
-    
-    # Precio por unidad
-    if self.unidades_produccion > 0:
-        precio_unidad = precio_total / self.unidades_produccion
-    else:
-        precio_unidad = 0
-    
-    return {
-        'costo_materia_prima': costo_mp,
-        'cif': cif,
-        'costo_total': costo_total,
-        'ganancia': ganancia,
-        'precio_total_preparacion': precio_total,
-        'precio_venta_unidad': precio_unidad
-    }
-    
 class HistorialCompra(db.Model):
     __tablename__ = 'historial_compras'
     panaderia_id = db.Column(db.Integer, nullable=False)

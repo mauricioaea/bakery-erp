@@ -95,6 +95,14 @@
 7. **POS:** `url_for('ventas')` (inexistente) cambiado por `punto_venta` en 6 redirecciones de error; `/producir_receta` y `produccion.html` retirados (`4c64005`, `02befcb`).
 8. **tenant_1 en cero (BD local, 26 Dic):** respaldo `../backups_bd/antes_limpieza_tenant1_20261226_0830.dump` (esquemas tenant_1 y public). Borrados 377 registros (otras panaderías + datos de prueba) en una sola transacción, ensayada antes. Quedan la panadería, 3 usuarios, 4 categorías, contadores del POS y configuración; nombre de Facturación → "Panadería Principal". Verificado: `_test_tenant_schema.py 1` OK; dev_master, admin_1 y tenant_27 abren sus pantallas.
 
+9. **Fechas, depósitos y BD (26 Dic):** `fechaLocalISO()` en `static/js/fecha-local.js`: "hoy" con la hora de la panadería, no UTC (`5f62131`). Editar un depósito guarda fecha y banco (`cd032e7`). 70 llaves foráneas faltantes agregadas a los tenants antiguos con `migrations/sql/2026-12-26_llaves_foraneas.sql` (`52c0fea`).
+10. **Punto de Venta (26 Dic):**
+   - Método de pago: desde `41c8faa` el radio oculto del celular (siempre efectivo) pisaba lo elegido; ahora computador, tableta y celular envían lo elegido (`eea82ce`). La transferencia NO suma sola al banco: se suma a mano en el cierre de caja (decisión de Mauricio).
+   - Donación / consumo interno: sin número POS, `CI-AÑO-000001`, tipo INTERNO, comprobante valorado al costo con firmas. Calculadora de cambio solo con efectivo. Montos con formato de moneda (`5d11160`).
+   - Categorías reales en el POS (Pastelería no aparecía) y lector de código de barras: escanear un externo vendía otro producto; ahora busca propios y externos, el cajero puede escanear, funciona en el buscador y no roba el cursor (`5d11160`).
+   - Código muerto retirado: 913 líneas de `pos-moderno.js`, `/api/calcular_precio_receta`, `calcular_precio_venta`, `factura.html`.
+11. **Productos Externos:** escáner para compras (abre la compra con último precio y proveedor de siempre; código desconocido ofrece crear el producto).
+
 **Lecciones:**
 - Un bloque Jinja que el layout no define no da error: el contenido simplemente no aparece. Revisar `{% block %}` al migrar.
 - Un "parche automático" que inserta `rollback()` en todos los `except` es peligroso: en un reporte con consecutivo deshace el número a mitad del PDF. Revisar cada bloque a mano.
@@ -104,7 +112,7 @@
 
 **⚠️ Producción:** correr `python _migrar_tenants.py` al desplegar y diagnosticar tenant_1 del servidor antes de limpiarlo.
 
-**Commits:** `66d544b` … `02befcb` (61 commits; lista en HANDOFF sección 6).
+**Commits:** `66d544b` … `5d11160` (70 commits; lista en HANDOFF sección 6) + commit de cierre (código muerto y escáner de compras).
 
 **Working tree:** limpio.
 
