@@ -645,7 +645,7 @@
         if (!hayMasDepositos) return;
 
         const fechaInicio = '2026-01-01';
-        const fechaFin = new Date().toISOString().split('T')[0];
+        const fechaFin = fechaLocalISO();
 
         fetch(`/depositos_bancarios?fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`)
             .then(response => response.json())
@@ -786,7 +786,7 @@
             titulo.textContent = 'Nuevo Depósito Bancario';
             form.reset();
             document.getElementById('depositoId').value = '';
-            document.getElementById('fechaDeposito').value = new Date().toISOString().split('T')[0];
+            document.getElementById('fechaDeposito').value = fechaLocalISO();
             setModalModoLectura(false);
             document.getElementById('infoAnulacion').style.display = 'none';
         } else if ((accion === 'editar' || accion === 'ver') && id) {
@@ -921,7 +921,7 @@
 
     window.abrirModalConciliacion = function() {
         document.getElementById('modalConciliacion').style.display = 'block';
-        document.getElementById('fecha_corte').value = new Date().toISOString().split('T')[0];
+        document.getElementById('fecha_corte').value = fechaLocalISO();
     }
 
     window.guardarDeposito = function(event) {

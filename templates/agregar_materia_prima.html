@@ -843,7 +843,7 @@
         }
 
         document.addEventListener('DOMContentLoaded', function() {
-            const hoy = new Date().toISOString().split('T')[0];
+            const hoy = fechaLocalISO();
             document.getElementById('fecha_vencimiento').min = hoy;
             
             document.getElementById('unidad_compra').addEventListener('input', actualizarTextosUnidadCompra);

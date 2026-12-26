@@ -636,31 +636,31 @@
             
             switch(this.value) {
                 case 'hoy':
-                    fechaInicio.value = hoy.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
+                    fechaInicio.value = fechaLocalISO(hoy);
+                    fechaFin.value = fechaLocalISO(hoy);
                     break;
                 case 'ayer':
                     const ayer = new Date(hoy);
                     ayer.setDate(hoy.getDate() - 1);
-                    fechaInicio.value = ayer.toISOString().split('T')[0];
-                    fechaFin.value = ayer.toISOString().split('T')[0];
+                    fechaInicio.value = fechaLocalISO(ayer);
+                    fechaFin.value = fechaLocalISO(ayer);
                     break;
                 case 'semana':
                     const inicioSemana = new Date(hoy);
                     inicioSemana.setDate(hoy.getDate() - hoy.getDay());
-                    fechaInicio.value = inicioSemana.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
+                    fechaInicio.value = fechaLocalISO(inicioSemana);
+                    fechaFin.value = fechaLocalISO(hoy);
                     break;
                 case 'mes':
                     const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-                    fechaInicio.value = inicioMes.toISOString().split('T')[0];
-                    fechaFin.value = hoy.toISOString().split('T')[0];
+                    fechaInicio.value = fechaLocalISO(inicioMes);
+                    fechaFin.value = fechaLocalISO(hoy);
                     break;
                 case 'mes_anterior':
                     const inicioMesAnterior = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
                     const finMesAnterior = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
-                    fechaInicio.value = inicioMesAnterior.toISOString().split('T')[0];
-                    fechaFin.value = finMesAnterior.toISOString().split('T')[0];
+                    fechaInicio.value = fechaLocalISO(inicioMesAnterior);
+                    fechaFin.value = fechaLocalISO(finMesAnterior);
                     break;
             }
         });

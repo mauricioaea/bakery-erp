@@ -1552,7 +1552,7 @@ function mostrarErrorProductos(error) {
 // =============================================
 
 function abrirReporteCierreCaja() {
-    const hoy = new Date().toISOString().split('T')[0];
+    const hoy = fechaLocalISO();
     window.open(`/reporte/cierre_caja?fecha=${hoy}`, '_blank');
 }
 
@@ -2417,7 +2417,7 @@ function llenarDropdownCategorias() {
 // Función para obtener la fecha actual en formato YYYY-MM-DD
 function obtenerFechaActual() {
     const ahora = new Date();
-    return ahora.toISOString().split('T')[0];
+    return fechaLocalISO(ahora);
 }
 
 // Función para inicializar contadores del día

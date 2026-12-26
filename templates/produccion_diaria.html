@@ -1713,7 +1713,7 @@
             document.getElementById('modalHistorial').classList.add('active');
             
             // Establecer fechas por defecto (hoy)
-            const hoy = new Date().toISOString().split('T')[0];
+            const hoy = fechaLocalISO();
             document.getElementById('fechaInicioHistorial').value = hoy;
             document.getElementById('fechaFinHistorial').value = hoy;
             
@@ -1759,7 +1759,7 @@
         }
 
         function consultarHistorialHoy() {
-            const hoy = new Date().toISOString().split('T')[0];
+            const hoy = fechaLocalISO();
             document.getElementById('fechaInicioHistorial').value = hoy;
             document.getElementById('fechaFinHistorial').value = hoy;
             consultarHistorial();
@@ -1873,7 +1873,7 @@
         // MODAL REPORTE CON FECHAS
         // ============================================
         function abrirModalReporte() {
-            const hoy = new Date().toISOString().split('T')[0];
+            const hoy = fechaLocalISO();
             document.getElementById('reporteFechaInicio').value = hoy;
             document.getElementById('reporteFechaFin').value = hoy;
             document.getElementById('modalReporte').classList.add('active');
@@ -1889,7 +1889,7 @@
 
         // Atajos de fecha
         function seleccionarReporteHoy() {
-            const hoy = new Date().toISOString().split('T')[0];
+            const hoy = fechaLocalISO();
             document.getElementById('reporteFechaInicio').value = hoy;
             document.getElementById('reporteFechaFin').value = hoy;
         }
@@ -1897,7 +1897,7 @@
         function seleccionarReporteAyer() {
             const ayer = new Date();
             ayer.setDate(ayer.getDate() - 1);
-            const fecha = ayer.toISOString().split('T')[0];
+            const fecha = fechaLocalISO(ayer);
             document.getElementById('reporteFechaInicio').value = fecha;
             document.getElementById('reporteFechaFin').value = fecha;
         }
@@ -1907,8 +1907,8 @@
             const inicio = new Date();
             inicio.setDate(hoy.getDate() - 7);
             
-            document.getElementById('reporteFechaInicio').value = inicio.toISOString().split('T')[0];
-            document.getElementById('reporteFechaFin').value = hoy.toISOString().split('T')[0];
+            document.getElementById('reporteFechaInicio').value = fechaLocalISO(inicio);
+            document.getElementById('reporteFechaFin').value = fechaLocalISO(hoy);
         }
 
         function seleccionarReporteMes() {
@@ -1916,8 +1916,8 @@
             const inicio = new Date();
             inicio.setDate(hoy.getDate() - 30);
             
-            document.getElementById('reporteFechaInicio').value = inicio.toISOString().split('T')[0];
-            document.getElementById('reporteFechaFin').value = hoy.toISOString().split('T')[0];
+            document.getElementById('reporteFechaInicio').value = fechaLocalISO(inicio);
+            document.getElementById('reporteFechaFin').value = fechaLocalISO(hoy);
         }
 
         function generarReporte() {

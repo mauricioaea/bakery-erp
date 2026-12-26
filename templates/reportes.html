@@ -507,7 +507,7 @@
     }
 
     function formatearFecha(fecha) {
-        return fecha.toISOString().split('T')[0];
+        return fechaLocalISO(fecha);
     }
 
     function establecerPeriodo(periodo) {
@@ -551,7 +551,7 @@
         const modal = document.getElementById('modalConciliacion');
         const fechaCorte = document.getElementById('fecha_corte');
         if (modal && fechaCorte) {
-            fechaCorte.value = new Date().toISOString().split('T')[0];
+            fechaCorte.value = fechaLocalISO();
             new bootstrap.Modal(modal).show();
         }
     }
