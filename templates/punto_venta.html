@@ -1212,14 +1212,7 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                 return;
             }
 
-            // 🆕 Sincronizar método de pago móvil con escritorio (si existe)
-            const metodoPagoMovil = document.querySelector('input[name="metodoPagoMovil"]:checked');
-            if (metodoPagoMovil) {
-                const radioEscritorio = document.querySelector(`input[name="metodoPago"][value="${metodoPagoMovil.value}"]`);
-                if (radioEscritorio) {
-                    radioEscritorio.checked = true;
-                }
-            }
+            // El método de pago ya está igual en escritorio y celular (se copia al elegirlo)
 
             const metodoPago = document.querySelector('input[name="metodoPago"]:checked').value;
             const esDonacion = document.getElementById('modoDonacion').checked || document.getElementById('modoDonacionMovil').checked;
@@ -1292,14 +1285,7 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
         }
         // VENTA POS
         async function procesarVentaPOS() {
-            // 🆕 Sincronizar método de pago móvil con escritorio (si existe)
-            const metodoPagoMovil = document.querySelector('input[name="metodoPagoMovil"]:checked');
-            if (metodoPagoMovil) {
-                const radioEscritorio = document.querySelector(`input[name="metodoPago"][value="${metodoPagoMovil.value}"]`);
-                if (radioEscritorio) {
-                    radioEscritorio.checked = true;
-                }
-            }
+            // El método de pago ya está igual en escritorio y celular (se copia al elegirlo)
             
             const metodoPago = document.querySelector('input[name="metodoPago"]:checked').value;
             const esDonacion = document.getElementById('modoDonacion').checked;
@@ -1469,7 +1455,7 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                 totalElement.classList.add('text-warning');
                 subtotalElement.classList.add('text-warning');
                 
-                mostrarNotificacion('🔶 Modo donación activado - Total: $0', 'warning');
+                if (!window._sincronizandoDonacion) mostrarNotificacion('🔶 Modo donación activado - Total: $0', 'warning');
                 
                 document.querySelectorAll('.metodo-pago-container .btn').forEach(btn => {
                     btn.classList.add('disabled');
@@ -1490,6 +1476,7 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
             
         // 🆕 ACTUALIZAR VARIABLE GLOBAL DE DONACIÓN
             window.esDonacion = esDonacion;
+            copiarModoDonacion('modoDonacionMovil', esDonacion, toggleModoDonacionMovil);
         }
 
         // 🆕 Toggle de donación móvil (sincroniza con el de escritorio)
@@ -1507,7 +1494,7 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                 totalElement.classList.add('text-warning');
                 subtotalElement.classList.add('text-warning');
                 
-                mostrarNotificacion('🔶 Modo donación activado - Total: $0', 'warning');
+                if (!window._sincronizandoDonacion) mostrarNotificacion('🔶 Modo donación activado - Total: $0', 'warning');
                 
                 document.querySelectorAll('.metodos-pago-movil .btn').forEach(btn => {
                     btn.classList.add('disabled');
@@ -1528,7 +1515,42 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
             
             // 🆕 ACTUALIZAR VARIABLE GLOBAL DE DONACIÓN
             window.esDonacion = esDonacion;
+            copiarModoDonacion('modoDonacion', esDonacion, toggleModoDonacion);
         }
+
+        // =============================================
+        // UNA SOLA ELECCIÓN EN CUALQUIER DISPOSITIVO
+        // La pantalla tiene controles de escritorio y de celular (el carrito
+        // móvil). Lo que el usuario elija en uno se copia al otro en el momento
+        // de elegirlo, así el cobro respeta su decisión: efectivo, transferencia
+        // o consumo interno / donación. (Antes, al cobrar se copiaba el control
+        // del celular encima del de escritorio y todo quedaba en efectivo.)
+        // =============================================
+        function copiarModoDonacion(idOtro, esDonacion, toggleOtro) {
+            const otro = document.getElementById(idOtro);
+            if (!otro || otro.checked === esDonacion) return;
+            otro.checked = esDonacion;
+            window._sincronizandoDonacion = true;
+            try { toggleOtro(); } finally { window._sincronizandoDonacion = false; }
+        }
+
+        function sincronizarMetodoPago(valor) {
+            document.querySelectorAll('input[name="metodoPago"], input[name="metodoPagoMovil"]').forEach(radio => {
+                radio.checked = (radio.value === valor);
+            });
+        }
+
+        document.addEventListener('change', function(e) {
+            if (e.target.name === 'metodoPago' || e.target.name === 'metodoPagoMovil') {
+                sincronizarMetodoPago(e.target.value);
+            }
+        });
+
+        document.addEventListener('input', function(e) {
+            const pares = { motivoDonacion: 'motivoDonacionMovil', motivoDonacionMovil: 'motivoDonacion' };
+            const otro = pares[e.target.id] && document.getElementById(pares[e.target.id]);
+            if (otro) otro.value = e.target.value;
+        });
 
         // 🆕 FUNCIÓN MEJORADA PARA INICIAR PROCESO DE VENTA
         // 🆕 FUNCIÓN MEJORADA PARA INICIAR PROCESO DE VENTA
@@ -1780,11 +1802,14 @@ function mostrarNotificacion(mensaje, tipo = 'info') {
                     motivoInput.value = '';
                 }
                 
-                // 2. RESETEAR MÉTODO DE PAGO A EFECTIVO
-                const efectivoRadio = document.getElementById('efectivo');
-                if (efectivoRadio) {
-                    efectivoRadio.checked = true;
-                }
+                ['modoDonacionMovil'].forEach(id => { const el = document.getElementById(id); if (el) el.checked = false; });
+                const campoMotivoMovil = document.getElementById('campoMotivoDonacionMovil');
+                if (campoMotivoMovil) campoMotivoMovil.style.display = 'none';
+                const motivoMovil = document.getElementById('motivoDonacionMovil');
+                if (motivoMovil) motivoMovil.value = '';
+
+                // 2. RESETEAR MÉTODO DE PAGO A EFECTIVO (escritorio y celular)
+                sincronizarMetodoPago('efectivo');
                 
                 // 3. RESETEAR VARIABLES GLOBALES
                 window.carrito = [];
