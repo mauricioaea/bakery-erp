@@ -65,8 +65,8 @@
 
 ### 📋 Próximos pasos
 
-1. **Producción (servidor):** correr `python _migrar_tenants.py` (sin la tabla `documentos_emitidos` los 6 reportes contables fallan) y diagnosticar `tenant_1` antes de limpiarlo allá.
-2. **DTs MEDIAS antes de Docker** (sección 7): llaves foráneas de `tenant_1`; al montar Docker, zona horaria del servidor.
+1. **Producción (servidor):** correr `python _migrar_tenants.py` (sin la tabla `documentos_emitidos` los 6 reportes contables fallan) y `psql ... -f migrations/sql/2026-12-26_llaves_foraneas.sql` (leer los NOTICE: avisa si hay datos viejos huérfanos, no borra nada); luego diagnosticar `tenant_1` antes de limpiarlo allá.
+2. **DTs MEDIAS:** al montar Docker, zona horaria del servidor (sección 7).
 3. **Fase G — Dockerización** (~22-32 h).
 4. **Features en espera (decisión de Mauricio):** factura electrónica (plan fases 0-4, proveedor intercambiable), encargos con abono, paso "Decorar"/nombre de Toppings.
 ▲▲▲ FIN DE LA SECCIÓN 1 ▲▲▲
@@ -283,6 +283,7 @@ c36bbca docs: HANDOFF v9.13 + bitacora sesion 8 Nov (F3 logging cerrada)
 Cerradas del 18 al 26 Dic:
 
 Prioridad	DT	Descripción	Commit
+✅ MEDIA	Llaves foráneas de tenant_1 y tenant_27	Migración 2026-12-26_llaves_foraneas.sql (todos los tenants, idempotente, NOT VALID + VALIDATE: no borra datos). 70 agregadas en local.	(este commit)
 ✅ MEDIA	DT-MEDIA-fecha-UTC-toISOString	fechaLocalISO() en static/js/fecha-local.js (layout + POS); 29 usos cambiados.	5f62131
 ✅ MEDIA	DT-MEDIA-editar-deposito-fecha-banco	Editar depósito guarda fecha y banco; to_dict() devuelve el banco y el modal lo muestra.	(este commit)
 ✅ MEDIA	DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id	Rutas huérfanas /configurar_stock y /api/configuracion_stock retiradas con su template.	663d4e6, 971269c
@@ -372,7 +373,7 @@ Prioridad	DT	Descripción	Estimación
 |---|---|---|---|---|
 | ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-fecha-UTC-toISOString~~ (cerrada 5f62131) | `new Date().toISOString()` devuelve la fecha UTC: desde las 7 p. m. en Colombia propone el día siguiente. 10 archivos (templates + `static/js`). | ~1-2 h | Antes de Docker |
 | ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-editar-deposito-fecha-banco~~ (cerrada) | Editar un depósito no guarda el banco; `to_dict()` tampoco lo devuelve (la fecha ya se guarda, `app.py` ~10604; volver a probar). | ~45 min | Antes de Docker |
-| 🟡 MEDIA | DT-MEDIA-tenant_1-integridad | BD local limpia el 26 Dic (ver sección 3). Falta: (1) diagnosticar y limpiar tenant_1 en el servidor de producción; (2) tenant_1 tiene solo 9 llaves foráneas frente a 74-77 de los demás tenants. | ~1-2 h | Antes de Docker |
+| 🟡 MEDIA | DT-MEDIA-tenant_1-integridad | BD local limpia y con llaves foráneas (26 Dic: tenant_1 78/79, la 79 es `pagos_individuales.usuario_id`, columna que tenant_1 no tiene y el ORM no usa; tenant_27 79/79). Falta: diagnosticar y limpiar tenant_1 en el servidor de producción. | ~1-2 h | Antes de Docker |
 | 🟢 BAJA | DT-BAJA-Semillas-fijo | "Panadería Semillas" escrito fijo en `gestion_financiera.html:375` y `static/js/pos-moderno.js:31`. Quitar también "Volver al Dashboard" (`gestion_financiera.html:377`). | ~10 min | Fase G-Responsive |
 | 🟢 BAJA | DT-BAJA-api-cierre_diario | `static/js/pos-moderno.js` (líneas 1585 y 1691) llama a `/api/cierre_diario/...`, que no existe. | ~20 min | Fase G-Responsive |
 | 🟢 BAJA | DT-BAJA-reutilizacion-ID-tenant | Al eliminar un tenant, `setval('tenants_id_seq', MAX(id))` (`app.py:12577`) hace que el siguiente reutilice un ID ya usado (pasó con el 35). Verificar que no herede restos. | ~30 min | Antes de Docker |
@@ -382,7 +383,7 @@ Prioridad	DT	Descripción	Estimación
 🆕 DTs nuevas (18-26 Dic) — con sesión objetivo
 | Prioridad | DT | Descripción | Estimación | Sesión objetivo |
 |---|---|---|---|---|
-| 🔴 ALTA | DT-ALTA-migrar-produccion | En el servidor de producción correr `python _migrar_tenants.py` tras desplegar: sin `documentos_emitidos` los 6 reportes contables (ER, TES, CB, AG, HP, HD) fallan. Luego `_test_tenant_schema.py` por tenant. | ~15 min | Al desplegar |
+| 🔴 ALTA | DT-ALTA-migrar-produccion | En el servidor de producción, tras desplegar: (1) `python _migrar_tenants.py` (sin `documentos_emitidos` los 6 reportes contables ER, TES, CB, AG, HP, HD fallan); (2) `migrations/sql/2026-12-26_llaves_foraneas.sql` y revisar sus NOTICE; (3) `_test_tenant_schema.py` por tenant. | ~15 min | Al desplegar |
 | ~~🟡 MEDIA~~ ✅ | ~~DT-MEDIA-ConfiguracionProduccion-sin-panaderia_id~~ (cerrada 971269c) | `ConfiguracionProduccion(receta_id=...)` sin `panaderia_id` (NOT NULL) en `configurar_stock` (`app.py` ~6327) y `api_configuracion_stock` (~6427): probable 500 con receta sin configuración. Probar en tenant de pruebas antes de corregir. | ~30 min | Antes de Docker |
 | 🟡 MEDIA | DT-MEDIA-zona-horaria-servidor | El servidor usa su hora local (`date.today()`, `datetime.now()`), p. ej. al rechazar depósitos con fecha futura y en los reportes. En Docker el contenedor arranca en UTC: fijar `TZ=America/Bogota` (o zona por tenant para multi-país). | ~1 h | Fase G — Docker |
 | 🟢 BAJA | DT-BAJA-calcular_precio_receta | `/api/calcular_precio_receta` (`app.py` ~5199) y `Receta.calcular_precio_venta` (`models.py` ~1115) sin uso, con la fórmula vieja 45/45. Retirar con aprobación. | ~20 min | Limpieza |
@@ -638,7 +639,7 @@ DTs BAJAS C/E (16 Nov)	✅ 16 Nov — C-3-resto implementada como feature (34b44
 ...
 | **DT críticas abiertas** | 0 |
 | **DT altas abiertas** | 1 (migrar-produccion: correr `_migrar_tenants.py` al desplegar) |
-| **DT medias abiertas** | 3 (IVA-por-producto, tenant_1-integridad en producción, zona-horaria-servidor para Docker) |
+| **DT medias abiertas** | 3 (IVA-por-producto, tenant_1-integridad solo en producción, zona-horaria-servidor para Docker) |
 | **DT bajas abiertas** | ver sección 7 (11 nuevas del 18-26 Dic). |
 | **Siguiente tarea** | DTs MEDIAS antes de Docker (sección 1, próximos pasos). |
 | **Working tree** | limpio. |
@@ -665,7 +666,7 @@ Dockerización	Fase G, ~22-32 h (post Fase F parte 2)
 📞 Cómo continuar en un chat nuevo
 Pegar este archivo como contexto inicial con esta instrucción:
 
-"Soy Mauricio, desarrollador de PanaderíaPro (Bakery ERP). Adjunto el HANDOFF.md v9.27 con el contexto actual. Por favor actúa como instructor guiando paso a paso, con la metodología del HANDOFF: un paso a la vez, diagnóstico antes de modificar, soluciones de raíz, verificación con psql/PowerShell Select-String, commit tras cada fix verificado. Al insertar bloques, muéstrame ANTES → DESPUÉS con número de línea exacto. Tú me das LUZ VERDE cuando los cambios estén 100% validados. Yo aplico los cambios en mi editor. "Primera tarea: **DTs MEDIAS antes de Docker** (sección 7): empezar por las llaves foráneas de tenant_1 (DT-MEDIA-tenant_1-integridad). Empieza con un diagnóstico sin tocar nada y pídeme aprobación antes de cualquier cambio. El working tree está limpio."
+"Soy Mauricio, desarrollador de PanaderíaPro (Bakery ERP). Adjunto el HANDOFF.md v9.27 con el contexto actual. Por favor actúa como instructor guiando paso a paso, con la metodología del HANDOFF: un paso a la vez, diagnóstico antes de modificar, soluciones de raíz, verificación con psql/PowerShell Select-String, commit tras cada fix verificado. Al insertar bloques, muéstrame ANTES → DESPUÉS con número de línea exacto. Tú me das LUZ VERDE cuando los cambios estén 100% validados. Yo aplico los cambios en mi editor. "Primera tarea: revisar con Mauricio qué sigue: Fase G — Dockerización (sección 9) o las DTs BAJAS de limpieza (sección 7). Empieza con un diagnóstico sin tocar nada y pídeme aprobación antes de cualquier cambio. El working tree está limpio."
 ▲▲▲ FIN DE LA SECCIÓN 12 ▲▲▲
 
 ▼▼▼ INICIO DE LA SECCIÓN 13 (AQUÍ SE ACTUALIZA EL ROADMAP) ▼▼▼
