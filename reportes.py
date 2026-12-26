@@ -10,7 +10,7 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch
 from models import db, RegistroDiario, PagoIndividual, SaldoBanco, Venta, Producto, Proveedor, DepositoBancario, ConfiguracionPanaderia
-from sqlalchemy import func, extract
+from sqlalchemy import func, extract, text
 
 # Importación para multi-tenant
 from flask_login import current_user
@@ -259,6 +259,41 @@ class GeneradorReportes:
             }
         return {'nombre': 'Panaderia', 'nit': 'N/A', 'direccion': '', 'ciudad': '', 'telefono': '', 'regimen': ''}
 
+    def _emitir_documento(self, panaderia_id, tipo, fecha_inicio, fecha_fin):
+        """Toma el siguiente consecutivo real (TIPO-AÑO-000001) y deja el registro
+        del documento SIN confirmar: _construir() lo confirma solo si el PDF se
+        genera bien; si algo falla se deshace y el número no se gasta."""
+        import zlib
+        from models import DocumentoEmitido
+        try:
+            from flask_login import current_user as _usuario
+            usuario_id = _usuario.id if getattr(_usuario, 'is_authenticated', False) else None
+        except Exception:
+            usuario_id = None
+        anio = datetime.now().year
+        # Un número a la vez por panadería y tipo (se libera en commit/rollback)
+        db.session.execute(text("SELECT pg_advisory_xact_lock(:a, :b)"),
+                           {'a': int(panaderia_id), 'b': zlib.crc32(tipo.encode()) % 2147483647})
+        ultimo = db.session.query(func.max(DocumentoEmitido.numero)).filter(
+            DocumentoEmitido.panaderia_id == panaderia_id,
+            DocumentoEmitido.tipo == tipo,
+            DocumentoEmitido.anio == anio
+        ).scalar() or 0
+        registro = DocumentoEmitido(panaderia_id=panaderia_id, tipo=tipo, anio=anio, numero=ultimo + 1,
+                                    usuario_id=usuario_id, fecha_inicio=fecha_inicio, fecha_fin=fecha_fin)
+        db.session.add(registro)
+        db.session.flush()
+        return registro.consecutivo
+
+    def _construir(self, doc, elementos):
+        """Arma el PDF y, si sale bien, confirma el registro del documento emitido."""
+        try:
+            doc.build(elementos)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
     def _encabezado_fiscal(self, panaderia_id, titulo, fecha_inicio, fecha_fin, prefijo, linea_fecha=None):
         """Encabezado formal: razón social, NIT, dirección, título, período, consecutivo y emisión."""
         f = self._datos_fiscales(panaderia_id)
@@ -290,7 +325,8 @@ class GeneradorReportes:
             linea_fecha = _("Período: %(ini)s a %(fin)s") % {
                 'ini': fecha_inicio.strftime('%d/%m/%Y'), 'fin': fecha_fin.strftime('%d/%m/%Y')}
         out.append(Paragraph(linea_fecha, e_periodo))
-        out.append(Paragraph(_("Consecutivo: %(val)s") % {'val': ahora.strftime(prefijo + '-%Y%m%d-%H%M')}, e_meta))
+        consecutivo = self._emitir_documento(panaderia_id, prefijo, fecha_inicio, fecha_fin)
+        out.append(Paragraph(_("Consecutivo: %(val)s") % {'val': consecutivo}, e_meta))
         out.append(Paragraph(_("Emitido: %(fecha)s") % {'fecha': ahora.strftime('%d/%m/%Y %H:%M')}, e_meta))
         out.append(Spacer(1, 20))
         return out
@@ -345,7 +381,7 @@ class GeneradorReportes:
             elements.append(Paragraph(_('SIN MOVIMIENTOS EN EL PERÍODO'), self.estilo_subtitulo))
             elements.append(Paragraph(_("No se encontraron ventas, gastos ni pérdidas registradas en las fechas seleccionadas."), self.styles['Normal']))
             elements += self._pie_formal()
-            doc.build(elements)
+            self._construir(doc, elements)
             buffer.seek(0)
             return buffer
 
@@ -437,7 +473,7 @@ class GeneradorReportes:
             elements.append(Paragraph(f'{i}. ' + nota, estilo_nota))
 
         elements += self._pie_formal()
-        doc.build(elements)
+        self._construir(doc, elements)
         buffer.seek(0)
         return buffer
 
@@ -602,11 +638,12 @@ class GeneradorReportes:
                 elements.append(Paragraph(f'{i}. ' + nota, estilo_nota))
 
             elements += self._pie_formal()
-            doc.build(elements)
+            self._construir(doc, elements)
             buffer.seek(0)
             return buffer
 
         except Exception as e:
+            db.session.rollback()  # no gastar el consecutivo si el reporte falla
             print(f"Error en generar_reporte_conciliacion_bancaria: {str(e)}")
             # Crear un PDF de error mínimo
             error_buffer = BytesIO()
@@ -715,7 +752,7 @@ class GeneradorReportes:
                     elements.append(Spacer(1, 10))
                     elements.append(Paragraph(nota_proveedores, estilo_nota))
                 elements += self._pie_formal()
-                doc.build(elements)
+                self._construir(doc, elements)
                 buffer.seek(0)
                 return buffer
 
@@ -827,11 +864,12 @@ class GeneradorReportes:
                 elements.append(Paragraph(f'{i}. ' + nota, estilo_nota))
 
             elements += self._pie_formal()
-            doc.build(elements)
+            self._construir(doc, elements)
             buffer.seek(0)
             return buffer
 
         except Exception as e:
+            db.session.rollback()  # no gastar el consecutivo si el reporte falla
             print(f"❌ Error en generar_reporte_analisis_gastos: {str(e)}")
             import traceback
             traceback.print_exc()
@@ -1160,11 +1198,12 @@ class GeneradorReportes:
             story += self._pie_formal()
 
             # Build PDF
-            doc.build(story)
+            self._construir(doc, story)
             buffer.seek(0)
             return buffer.getvalue()
             
         except Exception as e:
+            db.session.rollback()  # no gastar el consecutivo si el reporte falla
             print(f"Error en generar_reporte_tesoreria_unificado: {e}")
             import traceback
             traceback.print_exc()
@@ -1221,7 +1260,7 @@ class GeneradorReportes:
         if not pagos:
             elements.append(Paragraph(_("No hay pagos para el período y filtros seleccionados."), self.styles['Normal']))
             elements += self._pie_formal()
-            doc.build(elements)
+            self._construir(doc, elements)
             buffer.seek(0)
             return buffer
 
@@ -1329,7 +1368,7 @@ class GeneradorReportes:
             elements.append(Paragraph('1. ' + _('Los pagos a proveedores de materias primas (%(x)s) corresponden a compras de inventario; en el Estado de Resultados se reconocen en el costo de ventas y no como gasto.') % {'x': m(proveedores_mp)}, estilo_nota))
 
         elements += self._pie_formal()
-        doc.build(elements)
+        self._construir(doc, elements)
         buffer.seek(0)
         return buffer
 
@@ -1377,7 +1416,7 @@ class GeneradorReportes:
         if not depositos:
             elements.append(Paragraph(_("No hay depósitos para el período y filtros seleccionados."), self.styles['Normal']))
             elements += self._pie_formal()
-            doc.build(elements)
+            self._construir(doc, elements)
             buffer.seek(0)
             return buffer
 
@@ -1497,6 +1536,6 @@ class GeneradorReportes:
                 elements.append(Paragraph(f'{i}. ' + nota, estilo_nota))
 
         elements += self._pie_formal()
-        doc.build(elements)
+        self._construir(doc, elements)
         buffer.seek(0)
         return buffer

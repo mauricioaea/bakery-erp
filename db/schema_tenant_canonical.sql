@@ -19,5 +19,21 @@ CREATE TABLE IF NOT EXISTS {schema_name}.consecutivos_pos (
 );
 
 -- =============================================
+-- documentos_emitidos (consecutivo real de los reportes contables)
+-- =============================================
+CREATE TABLE IF NOT EXISTS {schema_name}.documentos_emitidos (
+    id SERIAL PRIMARY KEY,
+    panaderia_id INTEGER NOT NULL,
+    tipo VARCHAR(5) NOT NULL,
+    anio INTEGER NOT NULL,
+    numero INTEGER NOT NULL,
+    fecha_emision TIMESTAMP NOT NULL DEFAULT NOW(),
+    usuario_id INTEGER,
+    fecha_inicio DATE,
+    fecha_fin DATE,
+    CONSTRAINT uq_documento_emitido UNIQUE (panaderia_id, tipo, anio, numero)
+);
+
+-- =============================================
 -- (Futuras tablas se agregan aquí, migrando desde app.py)
 -- =============================================

@@ -2693,6 +2693,30 @@ class ConsecutivoPOS(db.Model):
     def __repr__(self):
         return f'<ConsecutivoPOS: {self.numero_actual}>'
 
+class DocumentoEmitido(db.Model):
+    """Registro de cada reporte contable emitido (consecutivo real por panadería).
+    Numeración: TIPO-AÑO-000001, por panadería y tipo, reinicia cada 1 de enero.
+    La restricción única impide que dos documentos tengan el mismo número."""
+    __tablename__ = 'documentos_emitidos'
+    __table_args__ = (
+        db.UniqueConstraint('panaderia_id', 'tipo', 'anio', 'numero', name='uq_documento_emitido'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    panaderia_id = db.Column(db.Integer, nullable=False)
+    tipo = db.Column(db.String(5), nullable=False)        # ER, TES, CB, AG, HP, HD
+    anio = db.Column(db.Integer, nullable=False)
+    numero = db.Column(db.Integer, nullable=False)
+    fecha_emision = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    usuario_id = db.Column(db.Integer, nullable=True)
+    fecha_inicio = db.Column(db.Date, nullable=True)      # período del reporte (o fecha de corte)
+    fecha_fin = db.Column(db.Date, nullable=True)
+
+    @property
+    def consecutivo(self):
+        return f"{self.tipo}-{self.anio}-{self.numero:06d}"
+
+
 class ConfiguracionSistema(db.Model):
     """Configuración global del sistema"""
     __tablename__ = 'configuracion_sistema'
